@@ -1,0 +1,2 @@
+# SYSTEM\backend>npm i nodejs express dotenv cors jsonwebtoken bcryptjs cookie-parser multer
+backend/uploads/

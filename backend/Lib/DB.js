@@ -1,0 +1,46 @@
+import mongoose from 'mongoose';
+import bcryptjs from 'bcryptjs';
+import { UserModel } from '../Model/UserModel.js';
+import { seedSectorsIfEmpty } from '../Utils/seedSectors.js';
+
+const seedSuperAdmin = async () => {
+    try {
+        const existingAdmin = await UserModel.findOne({ role: 'superadmin' });
+        if (existingAdmin) return;
+
+        const hashedPassword = bcryptjs.hashSync(
+            process.env.ADMIN_PASSWORD || 'BatiAdmin2026!',
+            10
+        );
+
+        const superAdmin = new UserModel({
+            userName: process.env.ADMIN_NAME || 'Kentiba Master',
+            email: process.env.ADMIN_EMAIL || 'tekisha5050@gmail.com',
+            password: hashedPassword,
+            role: 'superadmin',
+            sector: 'Office of the Mayor (Kentiba Office)',
+            status: 'approved',
+            termsAccepted: true
+        });
+
+        await superAdmin.save();
+        console.log('🚀 Default Kentiba Superadmin account initialized successfully.');
+    } catch (error) {
+        console.error('Failed to auto-seed superadmin:', error.message);
+    }
+};
+
+export const DBconnection = async () => {
+    try {
+        const conn = await mongoose.connect(process.env.MOGO_URL);
+        console.log(`the Connection is created is succesfully on this host ${conn.connection.host}`);
+
+        // 1. Auto-check and seed master Superadmin upon connection
+        await seedSuperAdmin();
+
+        // 2. Auto-seed 20 official sectors for Bati City Administration
+        await seedSectorsIfEmpty();
+    } catch (error) {
+        console.log('mongo connection is failed:', error.message);
+    }
+};
