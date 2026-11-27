@@ -7,7 +7,7 @@ import path from 'path';
 import cors from 'cors'
 import postrouter from './Route/PostRoute.js';
 import SectorRoute from './Route/SectorRoute.js';
-import civicRequestRouter from './Route/CivicRequestRoute.js';
+import chatRoute from './Route/chatRoute.js'
 
 dotenv.config();
 const PORT = process.env.PORT || 5000;
@@ -31,6 +31,7 @@ app.get('/baseApi', (req, res) => {
 app.use('/baseApi/UserRouter', UserRouter);
 app.use('/baseApi/PostRouter', postrouter);
 app.use('/baseApi/SectorRouter', SectorRoute);
+app.use('/baseApi/ChatRouter', chatRoute);
 
 
 // 2. Error-handling middleware MUST be (err, req, res, next)

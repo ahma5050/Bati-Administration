@@ -4,6 +4,7 @@ import ManagAllUser from '@/components/ManagAllUser'
 import ManagPost from '@/components/ManagPost'
 import Setting from '@/components/Setting'
 import SideBar from '@/components/SideBar'
+import AdminChatManagement from '@/components/AdminChatManagement'
 import React, { useEffect, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import Profile from './Profile'
@@ -39,6 +40,7 @@ const Dashboard = () => {
                 {tab === 'posts' && <ManagPost />}
                 {tab === 'CreatSectore' && <CreatSectore />}
                 {tab === 'users' && <ManagAllUser />}
+                {tab === 'chat-admin' && <AdminChatManagement />}
                 {tab === 'settings' && <Setting />}
                 {tab === 'profile' && <Profile />}
                 {tab === 'Storys' && <Storys />}

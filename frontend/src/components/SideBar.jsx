@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useSelector, useDispatch } from 'react-redux';
-    import { HiOutlineRectangleStack } from 'react-icons/hi2';
+import { HiOutlineRectangleStack } from 'react-icons/hi2';
 import {
     HiChartPie,
     HiDocumentText,
@@ -12,7 +12,7 @@ import {
     HiPencilSquare,
     HiBuildingOffice2,
     HiHome,
-    HiShieldCheck
+    HiChatBubbleLeftRight
 } from 'react-icons/hi2';
 import { IoCreateOutline } from 'react-icons/io5';
 import { signOutSuccess } from '@/redux/user/userSlice';
@@ -25,6 +25,7 @@ const NAV_ITEMS = [
     // Restricted strictly to Kentiba Super Admin:
     { label: '20 Sectors Registry', tab: 'CreatSectore', icon: HiBuildingOffice2, roles: ['superadmin'] },
     { label: 'Citizens & Roles', tab: 'users', icon: HiUsers, roles: ['superadmin'] },
+    { label: 'Chat Management', tab: 'chat-admin', icon: HiChatBubbleLeftRight, roles: ['superadmin'] },
     { label: 'My Profile', tab: 'profile', icon: HiUser, roles: ['superadmin', 'admin', 'user'] },
     { label: 'Settings', tab: 'settings', icon: HiCog, roles: ['superadmin', 'admin', 'user'] },
     { label: 'Stories', tab: 'Storys', icon: HiOutlineRectangleStack, roles: ['superadmin', 'admin'] },
@@ -113,8 +114,8 @@ export default function SideBar() {
                                 key={item.tab}
                                 to={`/dashboard?tab=${item.tab}`}
                                 className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all duration-200 ${isActive
-                                        ? 'bg-indigo-600/20 text-indigo-400 border border-indigo-500/30 shadow-sm'
-                                        : 'text-slate-400 hover:bg-slate-800/60 hover:text-slate-200 border border-transparent'
+                                    ? 'bg-indigo-600/20 text-indigo-400 border border-indigo-500/30 shadow-sm'
+                                    : 'text-slate-400 hover:bg-slate-800/60 hover:text-slate-200 border border-transparent'
                                     }`}
                             >
                                 <Icon className={`w-5 h-5 flex-shrink-0 ${isActive ? 'text-indigo-400' : 'text-slate-400'}`} />
@@ -160,7 +161,7 @@ export default function SideBar() {
                 </div>
 
                 {/* Professional Authority Level Box with Indigo Action Button */}
-                <div className="bg-slate-900/80 backdrop-blur-sm rounded-xl p-3 border border-slate-800/80 flex items-center justify-between shadow-inner">
+                <div className="bg-slate-900/80 rounded-xl p-3 border border-slate-800/80 flex items-center justify-between shadow-inner">
                     <div className="flex flex-col gap-0.5 overflow-hidden pr-1">
                         <span className="text-[9px] uppercase tracking-widest text-slate-500 font-bold">
                             Authority & Sector

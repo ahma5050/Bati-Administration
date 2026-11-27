@@ -2,6 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import Post from '../Model/PostModel.js';
 import Story from '../Model/StoryMdel.js';
+import { UserModel } from '../Model/UserModel.js';
 
 const generateSlug = (title) => {
     const baseSlug = String(title || 'bulletin')
@@ -616,4 +617,78 @@ export const getStoryStats = async (req, res) => {
         console.error('SERVER STORY STATS ERROR:', err);
         return res.status(500).json({ message: err.message });
     }
+};
+
+
+
+export const toggleSavePost = async (req, res, next) => {
+    try {
+        const { postId } = req.params;
+        const userId = req.user?.id || req.body.userId;
+
+        if (!userId) {
+            return res.status(401).json({ message: 'Authentication required.' });
+        }
+
+        const user = await UserModel.findById(userId).select('savedPosts');
+        if (!user) {
+            return res.status(404).json({ message: 'User not found.' });
+        }
+
+        const alreadySaved = user.savedPosts.some((id) => String(id) === String(postId));
+
+        const updatedUser = await UserModel.findByIdAndUpdate(
+            userId,
+            alreadySaved
+                ? { $pull: { savedPosts: postId } }
+                : { $addToSet: { savedPosts: postId } },
+            { new: true }
+        ).select('savedPosts');
+
+        return res.status(200).json({
+            saved: !alreadySaved,
+            savedPosts: updatedUser.savedPosts.map((id) => String(id)),
+        });
+    } catch (error) {
+        next(error);
+    }
+};
+
+export const getSavedPosts = async (req, res, next) => {
+    try {
+        const userId = req.user?.id || req.query.userId;
+        if (!userId) {
+            return res.status(401).json({ message: 'Authentication required.' });
+        }
+
+        const user = await UserModel.findById(userId).select('savedPosts');
+        if (!user) {
+            return res.status(404).json({ message: 'User not found.' });
+        }
+
+        return res.status(200).json({
+            savedPosts: user.savedPosts.map((id) => String(id)),
+        });
+    } catch (error) {
+        next(error);
+    }
+};
+
+// controllers/post.controller.js
+export const clearSavedPosts = async (req, res) => {
+  try {
+    const userId = req.body?.userId || req.query?.userId || req.user?.id || req.user?._id;
+    if (!userId) {
+      return res.status(400).json({ message: 'userId is required to clear saved posts.' });
+    }
+
+    await UserModel.findByIdAndUpdate(userId, { $set: { savedPosts: [] } });
+
+    return res.status(200).json({
+      message: 'Cleared all saved posts.',
+      savedPosts: [],
+    });
+  } catch (err) {
+    return res.status(500).json({ message: 'Failed to clear saved posts.' });
+  }
 };

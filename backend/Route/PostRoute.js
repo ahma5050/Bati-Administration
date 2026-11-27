@@ -2,6 +2,7 @@ import express from 'express';
 import { upload } from '../Middleware/upload.js';
 import {
     addComment,
+    clearSavedPosts,
     createPost,
     createStory,
     deleteComment,
@@ -11,11 +12,13 @@ import {
     getAllPosts,
     getAllStories,
     getPostById,
+    getSavedPosts,
     getStoryStats,
     likeComment,
     likePost,
     likeStory,
     sharePost,
+    toggleSavePost,
     updatePost,
     viewStory
 } from '../Controller/PostController.js';
@@ -47,5 +50,8 @@ postrouter.post('/stories/create', upload.array('media', 10), createStory); // S
 postrouter.put('/stories/like/:storyId', likeStory);
 postrouter.put('/stories/view/:storyId', viewStory);
 postrouter.get('/stories/stats', getStoryStats);
+postrouter.get('/saved', getSavedPosts);
+postrouter.put('/save/:postId', toggleSavePost);
+postrouter.delete('/saved/clear', clearSavedPosts);
 
 export default postrouter;

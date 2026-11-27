@@ -99,7 +99,7 @@ import Profile from './pages/Profile'
 import ForgotPassword from './components/ForgotPassword'
 import ResetPassword from './components/ResetPassword'
 import Dashboard from './pages/Dashboard'
-
+import ChatPage from '@/pages/ChatPage'; // adjust path to match your project
 
 // component never have route or url and never be called in app.jsx the only called or prop in needed page
 
@@ -122,6 +122,8 @@ const App = () => {
       <Route path="/reset-password/:token" element={<ResetPassword />} />
       <Route path="/dashboard" element={<Dashboard />} />
       <Route path="/Dashboard" element={<Dashboard />} />
+      <Route path="/chat" element={<ChatPage />} />
+      <Route path="/chat/:conversationId" element={<ChatPage />} />
     </Routes>
   )
 }
