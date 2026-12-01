@@ -1,7 +1,9 @@
 import mongoose from 'mongoose';
+import crypto from 'node:crypto';
 
 const UserSchema = new mongoose.Schema(
     {
+        userID: { type: String, default: () => crypto.randomUUID(), unique: true, index: true },
         userName: { type: String, required: true, trim: true },
         email: { type: String, unique: true, required: true, lowercase: true, trim: true },
         password: { type: String, required: true },
@@ -10,7 +12,11 @@ const UserSchema = new mongoose.Schema(
         // Account control & Permissions for City Administration
         status: { type: String, enum: ['approved', 'rejected', 'pending'], default: 'approved' },
         role: { type: String, enum: ['user', 'admin', 'superadmin'], default: 'user' },
+        accountClass: { type: String, enum: ['CITIZEN', 'MUNICIPAL_PERSONNEL'], default: 'CITIZEN' },
         sector: { type: String, default: '', trim: true },
+        sectorID: { type: String, default: null, index: true },
+        isVerified: { type: Boolean, default: false },
+        verificationHash: { type: String, default: null },
         termsAccepted: { type: Boolean, required: true, default: false },
 
         // Chat moderation & block state

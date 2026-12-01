@@ -1,7 +1,11 @@
+import mongoose from 'mongoose';
 import { UserModel } from '../Model/UserModel.js';
+import SectorModel from '../Model/SectorModel.js';
 import bcryptjs, { genSalt } from 'bcryptjs';
 import { generetToken } from '../Middleware/Tokengenereter.js';
 import { ErrorHandller } from '../Utils/Error.js';
+import { emitSecurityAudit } from '../Utils/auditQueue.js';
+import { signUserVerification, getPublicVerificationKey } from '../Utils/cryptoVerification.js';
 import crypto from 'node:crypto';
 import nodemailer from 'nodemailer';
 
@@ -30,12 +34,16 @@ export const signup = async (req, res, next) => {
         const salt = await bcryptjs.genSalt(10);
         const hashedpassword = await bcryptjs.hash(password, salt);
 
-        // Include termsAccepted in the database document
+        // Public signup strictly creates Verified Citizen (civilian) accounts;
+        // Municipal Personnel must be provisioned by administrative heads.
         const newuser = {
             userName,
             email,
             password: hashedpassword,
-            role,
+            role: 'user',
+            accountClass: 'CITIZEN',
+            sector: '',
+            sectorID: null,
             termsAccepted
         };
 
@@ -67,16 +75,44 @@ export const login = async (req, res, next) => { // FIXED: Added 'next' here
         const user = await UserModel.findOne({ email });
         // FIXED: Changed message because !user means they DO NOT exist
         if (!user) {
+            emitSecurityAudit({
+                eventType: 'AUTH_FAILURE',
+                severity: 'WARN',
+                targetResource: '/baseApi/UserRouter/login',
+                ipAddress: req.ip,
+                message: `Failed login attempt for unknown email: ${email}`,
+            });
             return next(ErrorHandller(400, 'User does not exist...'));
         }
 
         const testedpassword = await bcryptjs.compare(password, user.password);
         if (!testedpassword) {
+            emitSecurityAudit({
+                eventType: 'AUTH_FAILURE',
+                severity: 'WARN',
+                actorId: user._id,
+                actorRole: user.role,
+                actorSector: user.sector,
+                targetResource: '/baseApi/UserRouter/login',
+                ipAddress: req.ip,
+                message: `Invalid password attempt for ${email}`,
+            });
             return next(ErrorHandller(401, 'Invalid password...'));
         }
 
         const token = generetToken(user);
         const { password: AHMED, ...rest } = user._doc; //=const rest={username ,email, role role} from user document
+
+        emitSecurityAudit({
+            eventType: 'AUTH_SUCCESS',
+            severity: 'INFO',
+            actorId: user._id,
+            actorRole: user.role,
+            actorSector: user.sector,
+            targetResource: '/baseApi/UserRouter/login',
+            ipAddress: req.ip,
+            message: `User ${user.email} authenticated successfully.`,
+        });
 
 
         return res.status(200)
@@ -392,45 +428,148 @@ export const getUsers = async (req, res, next) => {
     }
 };
 
-// 2. Update user role (Strictly restricted to 'superadmin')
+// 2. Update user role (Strictly restricted to 'superadmin' + One-Head-Per-Department rule)
 export const updateUserRole = async (req, res, next) => {
     if (req.user.role !== 'superadmin') {
         return res.status(403).json({ success: false, message: 'Unauthorized: Only Superadmin (Kentiba Office) can change user roles and sector assignments.' });
     }
 
+    let session = null;
     try {
-        const { role, sector } = req.body;
+        session = await mongoose.startSession();
+        session.startTransaction();
+    } catch {
+        session = null;
+    }
+    const opts = session ? { session } : {};
+
+    try {
+        const { role, sector, sectorID } = req.body;
+        const targetUserId = req.params.userId;
 
         if (!['user', 'admin', 'superadmin'].includes(role)) {
+            if (session) await session.abortTransaction();
             return res.status(400).json({ success: false, message: 'Invalid role specified.' });
         }
 
-        const updateFields = { role };
-        if (role === 'admin' && sector !== undefined) {
-            updateFields.sector = sector;
-        } else if (role === 'user') {
-            updateFields.sector = '';
-        } else if (role === 'superadmin') {
-            updateFields.sector = 'Office of the Mayor (Kentiba Office)';
-        }
-
-        const updatedUser = await UserModel.findByIdAndUpdate(
-            req.params.userId,
-            { $set: updateFields },
-            { new: true }
-        ).select('-password');
-
-        if (!updatedUser) {
+        const targetUser = await UserModel.findById(targetUserId, null, opts);
+        if (!targetUser) {
+            if (session) await session.abortTransaction();
             return res.status(404).json({ success: false, message: 'User not found.' });
         }
 
+        let resolvedSectorName = '';
+        let resolvedSectorID = null;
+
+        if (role === 'admin') {
+            const sectorDoc = await SectorModel.findOne(
+                sectorID ? { $or: [{ sectorID }, { name: sector }] } : { name: sector },
+                null,
+                opts
+            );
+
+            resolvedSectorName = sectorDoc?.name || sector || '';
+            resolvedSectorID = sectorDoc?.sectorID || sectorID || null;
+
+            if (!resolvedSectorName) {
+                if (session) await session.abortTransaction();
+                return res.status(400).json({
+                    success: false,
+                    message: 'A valid sector is required when promoting a user to Sector Admin.',
+                });
+            }
+
+            // Transactional check enforcing strict one-head-per-department rule
+            const existingHead = await UserModel.findOne(
+                {
+                    _id: { $ne: targetUserId },
+                    role: 'admin',
+                    $or: [
+                        ...(resolvedSectorID ? [{ sectorID: resolvedSectorID }] : []),
+                        { sector: resolvedSectorName },
+                    ],
+                },
+                null,
+                opts
+            );
+
+            if (existingHead) {
+                if (session) await session.abortTransaction();
+                emitSecurityAudit({
+                    eventType: 'PERMISSION_ESCALATION',
+                    severity: 'WARN',
+                    actorId: req.user?.id,
+                    actorRole: req.user?.role,
+                    targetResource: `/baseApi/UserRouter/update-role/${targetUserId}`,
+                    targetId: targetUserId,
+                    ipAddress: req.ip,
+                    message: `One-head-per-department violation blocked for sector "${resolvedSectorName}" (current head: ${existingHead.userName}).`,
+                });
+                return res.status(409).json({
+                    success: false,
+                    message: `Sector "${resolvedSectorName}" already has an assigned Sector Admin (${existingHead.userName}). Demote the current head before assigning a new one.`,
+                });
+            }
+
+            if (sectorDoc) {
+                sectorDoc.sectorHeadUserID = targetUser._id;
+                sectorDoc.headName = targetUser.userName;
+                await sectorDoc.save(opts);
+            }
+        } else if (role === 'superadmin') {
+            resolvedSectorName = 'Office of the Mayor (Kentiba Office)';
+            resolvedSectorID = null;
+        }
+
+        // Clear previous sector head link if demoting from admin
+        if (targetUser.role === 'admin' && (role !== 'admin' || targetUser.sector !== resolvedSectorName)) {
+            await SectorModel.updateMany(
+                { sectorHeadUserID: targetUser._id },
+                { $set: { sectorHeadUserID: null } },
+                opts
+            );
+        }
+
+        targetUser.role = role;
+        targetUser.accountClass = role === 'user' ? 'CITIZEN' : 'MUNICIPAL_PERSONNEL';
+        targetUser.sector = resolvedSectorName;
+        targetUser.sectorID = resolvedSectorID;
+
+        if (targetUser.isVerified) {
+            targetUser.verificationHash = signUserVerification({
+                userID: targetUser.userID || targetUser._id,
+                name: targetUser.userName,
+                role: targetUser.role,
+                sectorID: targetUser.sectorID,
+                isVerified: true,
+            });
+        }
+
+        await targetUser.save(opts);
+        if (session) await session.commitTransaction();
+
+        emitSecurityAudit({
+            eventType: 'ROLE_CHANGE',
+            severity: 'INFO',
+            actorId: req.user?.id,
+            actorRole: req.user?.role,
+            targetResource: `/baseApi/UserRouter/update-role/${targetUserId}`,
+            targetId: targetUserId,
+            ipAddress: req.ip,
+            message: `User ${targetUser.email} role updated to ${role} (${resolvedSectorName || 'Citizen'}).`,
+        });
+
+        const { password: _, ...userResponse } = targetUser._doc;
         res.status(200).json({
             success: true,
             message: 'Role and sector assignment updated successfully.',
-            user: updatedUser,
+            user: userResponse,
         });
     } catch (error) {
+        if (session) await session.abortTransaction();
         next(error);
+    } finally {
+        if (session) session.endSession();
     }
 };
 
@@ -514,5 +653,175 @@ export const deleteUser = async (req, res, next) => {
         });
     } catch (error) {
         next(error);
+    }
+};
+
+// 3. Issue or Revoke Cryptographic Verification Badge (Super Admin Only)
+export const verifyUserAccount = async (req, res, next) => {
+    if (req.user.role !== 'superadmin') {
+        return res.status(403).json({
+            success: false,
+            message: 'Unauthorized: Only Superadmin can issue cryptographic verification badges.',
+        });
+    }
+
+    try {
+        const { userId } = req.params;
+        const { isVerified = true } = req.body;
+
+        const user = await UserModel.findById(userId);
+        if (!user) {
+            return res.status(404).json({ success: false, message: 'User not found.' });
+        }
+
+        if (!user.userID) {
+            user.userID = crypto.randomUUID();
+        }
+
+        user.isVerified = Boolean(isVerified);
+        user.verificationHash = user.isVerified
+            ? signUserVerification({
+                  userID: user.userID,
+                  name: user.userName,
+                  role: user.role,
+                  sectorID: user.sectorID,
+                  isVerified: true,
+              })
+            : null;
+
+        await user.save();
+
+        emitSecurityAudit({
+            eventType: user.isVerified ? 'VERIFICATION_ISSUED' : 'VERIFICATION_REVOKED',
+            severity: 'INFO',
+            actorId: req.user?.id,
+            actorRole: req.user?.role,
+            targetResource: `/baseApi/UserRouter/verify-account/${userId}`,
+            targetId: user.userID,
+            ipAddress: req.ip,
+            message: `Cryptographic verification ${user.isVerified ? 'issued' : 'revoked'} for ${user.email}.`,
+        });
+
+        const { password: _, ...userResponse } = user._doc;
+        return res.status(200).json({
+            success: true,
+            message: user.isVerified
+                ? 'Cryptographic verification badge issued.'
+                : 'Verification badge revoked.',
+            user: userResponse,
+        });
+    } catch (error) {
+        return next(error);
+    }
+};
+
+// 4. Public endpoint exposing Super Admin SPKI public key for client-side verification
+export const getVerificationPublicKey = (_req, res) => {
+    return res.status(200).json({
+        success: true,
+        ...getPublicVerificationKey(),
+    });
+};
+
+// 5. Provision Municipal Personnel directly by Super Admin / Sector Head
+export const provisionPersonnel = async (req, res, next) => {
+    try {
+        const { userName, email, password, sector, role = 'admin' } = req.body;
+        if (!userName || !email || !password) {
+            return res.status(400).json({ success: false, message: 'userName, email, and password are required.' });
+        }
+
+        const existing = await UserModel.findOne({ email });
+        if (existing) {
+            return res.status(400).json({ success: false, message: 'An account with this email already exists.' });
+        }
+
+        const isSuperAdmin = req.user?.role === 'superadmin';
+        const assignedSector = isSuperAdmin ? (sector || req.user?.sector) : req.user?.sector;
+        const sectorDoc = assignedSector ? await SectorModel.findOne({ name: assignedSector }) : null;
+
+        const salt = await bcryptjs.genSalt(10);
+        const hashedPassword = await bcryptjs.hash(password, salt);
+
+        const assignedRole = isSuperAdmin && ['admin', 'user'].includes(role) ? role : 'user';
+        const userID = crypto.randomUUID();
+        const verificationHash = signUserVerification({
+            userID,
+            name: userName,
+            role: assignedRole,
+            sectorID: sectorDoc?.sectorID || null,
+            isVerified: true,
+        });
+
+        const personnel = await UserModel.create({
+            userID,
+            userName,
+            email,
+            password: hashedPassword,
+            role: assignedRole,
+            accountClass: 'MUNICIPAL_PERSONNEL',
+            sector: assignedSector || '',
+            sectorID: sectorDoc?.sectorID || null,
+            isVerified: true,
+            verificationHash,
+            termsAccepted: true,
+        });
+
+        emitSecurityAudit({
+            eventType: 'ROLE_CHANGE',
+            severity: 'INFO',
+            actorId: req.user?.id,
+            actorRole: req.user?.role,
+            actorSector: assignedSector,
+            targetResource: '/baseApi/UserRouter/provision-personnel',
+            targetId: personnel.userID,
+            ipAddress: req.ip,
+            message: `Municipal personnel account provisioned for ${personnel.email} (${assignedSector || 'General'}).`,
+        });
+
+        const { password: _, ...rest } = personnel._doc;
+        return res.status(201).json({
+            success: true,
+            message: 'Municipal personnel account provisioned successfully.',
+            user: rest,
+        });
+    } catch (err) {
+        return next(err);
+    }
+};
+
+// 6. Unilateral Suspend / Reactivate User or Sector Admin (Super Admin Only)
+export const suspendUserAccount = async (req, res, next) => {
+    try {
+        const { userId } = req.params;
+        const { suspended = true } = req.body;
+        const user = await UserModel.findByIdAndUpdate(
+            userId,
+            { $set: { status: suspended ? 'rejected' : 'approved' } },
+            { new: true }
+        ).select('-password');
+
+        if (!user) {
+            return res.status(404).json({ success: false, message: 'User not found.' });
+        }
+
+        emitSecurityAudit({
+            eventType: 'ROLE_CHANGE',
+            severity: suspended ? 'WARN' : 'INFO',
+            actorId: req.user?.id,
+            actorRole: 'SUPER_ADMIN',
+            targetResource: `/baseApi/UserRouter/suspend/${userId}`,
+            targetId: user.userID || user._id,
+            ipAddress: req.ip,
+            message: `Super Admin ${suspended ? 'suspended' : 'reactivated'} account ${user.email}.`,
+        });
+
+        return res.status(200).json({
+            success: true,
+            message: suspended ? 'Account suspended.' : 'Account reactivated.',
+            user,
+        });
+    } catch (err) {
+        return next(err);
     }
 };

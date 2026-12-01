@@ -8,6 +8,10 @@ import cors from 'cors'
 import postrouter from './Route/PostRoute.js';
 import SectorRoute from './Route/SectorRoute.js';
 import chatRoute from './Route/chatRoute.js'
+import TicketRouter from './Route/TicketRoute.js';
+import AuditRouter from './Route/AuditRoute.js';
+import MSRIRouter from './Route/MSRIroute.js';
+import { startAuditRotationScheduler } from './Utils/auditRotation.js';
 
 dotenv.config();
 const PORT = process.env.PORT || 5000;
@@ -19,7 +23,7 @@ app.use(express.json()); // express accept incoming data and convert to js objec
 app.use(cookieParser())
 app.use(cors({
     origin:'http://localhost:5173',
-    methods:['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+    methods:['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     credentials:true
 })) 
 app.use('/uploads', express.static(path.join(process.cwd(), 'uploads')));
@@ -32,6 +36,12 @@ app.use('/baseApi/UserRouter', UserRouter);
 app.use('/baseApi/PostRouter', postrouter);
 app.use('/baseApi/SectorRouter', SectorRoute);
 app.use('/baseApi/ChatRouter', chatRoute);
+app.use('/baseApi/TicketRouter', TicketRouter);
+app.use('/api/tickets', TicketRouter);
+app.use('/baseApi/AuditRouter', AuditRouter);
+app.use('/api/audit', AuditRouter);
+app.use('/baseApi/MSRIRouter', MSRIRouter);
+app.use('/api/msri', MSRIRouter);
 
 
 // 2. Error-handling middleware MUST be (err, req, res, next)
@@ -55,6 +65,7 @@ console.log('error...!', statusCode)
 // 3. Connect to DB, then start server
 DBconnection()
     .then(() => {
+        startAuditRotationScheduler();
         app.listen(PORT, () => console.log(`The server is running on port ${PORT}`));
     })
     .catch((error) => {

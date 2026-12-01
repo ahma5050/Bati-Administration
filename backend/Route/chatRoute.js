@@ -3,6 +3,7 @@ import multer from 'multer';
 import fs from 'fs';
 import path from 'path';
 import { verifyToken } from '../Utils/veriyUser.js';
+import { emitSecurityAudit } from '../Utils/auditQueue.js';
 import {
     heartbeat,
     getOrCreateThread,
@@ -59,7 +60,23 @@ router.patch(
     setConversationAutoDelete
 );
 
-router.post('/send', upload.single('media'), sendMessage);
+// Deprecate unstructured chat message creation in favor of Structured Civic Ticketing (/api/tickets)
+router.post('/send', (req, res) => {
+    emitSecurityAudit({
+        eventType: 'CHAT_DEPRECATED_ATTEMPT',
+        severity: 'INFO',
+        actorId: req.body?.senderId || null,
+        targetResource: '/baseApi/ChatRouter/send',
+        ipAddress: req.ip,
+        message: 'Unstructured chat send blocked: redirected to /api/tickets.',
+    });
+    return res.status(410).json({
+        success: false,
+        deprecated: true,
+        message: 'Unstructured chat has been deprecated. Please submit a structured civic ticket via /api/tickets.',
+        redirectTo: '/tickets',
+    });
+});
 router.post('/mark-read', markAsRead);
 router.post('/mark-unread', markAsUnread);
 

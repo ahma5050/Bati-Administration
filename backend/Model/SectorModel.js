@@ -1,7 +1,14 @@
 import mongoose from 'mongoose';
+import crypto from 'node:crypto';
 
 const sectorSchema = new mongoose.Schema(
     {
+        sectorID: {
+            type: String,
+            default: () => crypto.randomUUID(),
+            unique: true,
+            index: true,
+        },
         name: { 
             type: String, 
             required: true, 
@@ -14,6 +21,11 @@ const sectorSchema = new mongoose.Schema(
             unique: true, 
             uppercase: true, 
             trim: true 
+        },
+        sectorHeadUserID: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: 'UserModel',
+            default: null,
         },
         headName: { 
             type: String, 
@@ -49,6 +61,37 @@ const sectorSchema = new mongoose.Schema(
             type: String,
             enum: ['active', 'inactive'],
             default: 'active'
+        },
+        profilePic: {
+            type: String,
+            default: '',
+            trim: true
+        },
+        profileImage: {
+            type: String,
+            default: '',
+            trim: true
+        },
+        operatingHours: {
+            start: {
+                type: String,
+                default: '08:00',
+                trim: true
+            },
+            end: {
+                type: String,
+                default: '17:00',
+                trim: true
+            },
+            days: {
+                type: [String],
+                default: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri']
+            },
+            timezone: {
+                type: String,
+                default: 'Africa/Addis_Ababa',
+                trim: true
+            }
         }
     }, 
     { timestamps: true }
