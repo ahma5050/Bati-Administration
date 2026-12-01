@@ -234,6 +234,7 @@ import { Link, useNavigate } from 'react-router-dom';
 // Added signupStart to imports
 import { clearErrors, signupStart, signupFail, signupSuccess } from '@/redux/user/userSlice';
 import GoogleAuth from '@/components/GoogleAuth';
+import BackButton from '@/components/BackButton';
 
 const Signup = () => {
   const navigate = useNavigate();
@@ -310,6 +311,9 @@ const Signup = () => {
   return (
     <div className='bg-slate-950 w-full min-h-screen flex justify-center items-center text-slate-100 px-4'>
       <div className='flex flex-col items-center gap-6 p-8 max-w-md w-full bg-slate-900/80 backdrop-blur-md rounded-2xl shadow-2xl border border-slate-800'>
+        <div className='w-full flex justify-start'>
+          <BackButton fallbackTo='/' />
+        </div>
 
         {/* Logo & Header */}
         <div className='text-center flex flex-col items-center'>

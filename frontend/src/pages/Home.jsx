@@ -3351,9 +3351,14 @@ import {
   HiArrowUp,
   HiSquares2X2,
   HiChevronDown,
-  HiBuildingOffice2
+  HiBuildingOffice2,
+  HiClock,
+  HiMapPin,
+  HiEnvelope,
+  HiPhone,
+  HiUser
 } from 'react-icons/hi2';
-import { DEFAULT_20_SECTORS } from '@/lib/sectors';
+import { DEFAULT_20_SECTORS, getSectorOperatingStatus } from '@/lib/sectors';
 
 const CATEGORIES = [
   { id: 'all', label: 'All Updates' },
@@ -3520,6 +3525,7 @@ const Home = () => {
   // Feed States
   const [openCommentsPostId, setOpenCommentsPostId] = useState(null);
   const [openMenuPostKey, setOpenMenuPostKey] = useState(null);
+  const [openHoursPostKey, setOpenHoursPostKey] = useState(null);
   const [expandedPosts, setExpandedPosts] = useState({});
   const [commentInput, setCommentInput] = useState('');
   const [downloadingPostId, setDownloadingPostId] = useState(null);
@@ -3730,6 +3736,7 @@ const Home = () => {
 
   // Sector Profile + Archive Overlay State
   const [activeSectorArchive, setActiveSectorArchive] = useState(null);
+  const [isSectorProfileModalOpen, setIsSectorProfileModalOpen] = useState(false);
 
   // Watched Stories Tracking
   const watchedStorageKey = `bati_watched_stories_${currentUserId || 'guest'}`;
@@ -3751,12 +3758,15 @@ const Home = () => {
     }
   }, [watchedStorageKey]);
 
-  // Close open 3-dot menu or quick hub popover when clicking outside
+  // Close open 3-dot menu, hours popover, or quick hub popover when clicking outside
   useEffect(() => {
-    if (!openMenuPostKey && !isQuickHubOpen) return;
+    if (!openMenuPostKey && !openHoursPostKey && !isQuickHubOpen) return;
     const handleOutsideClick = (e) => {
       if (openMenuPostKey) {
         setOpenMenuPostKey(null);
+      }
+      if (openHoursPostKey) {
+        setOpenHoursPostKey(null);
       }
       if (isQuickHubOpen && quickHubRef.current && !quickHubRef.current.contains(e.target)) {
         setIsQuickHubOpen(false);
@@ -3765,7 +3775,7 @@ const Home = () => {
     };
     window.addEventListener('click', handleOutsideClick);
     return () => window.removeEventListener('click', handleOutsideClick);
-  }, [openMenuPostKey, isQuickHubOpen]);
+  }, [openMenuPostKey, openHoursPostKey, isQuickHubOpen]);
 
   // Share Modal (Fallback when native device share is unavailable)
   const [sharePostItem, setSharePostItem] = useState(null);
@@ -3919,35 +3929,17 @@ const Home = () => {
     setOpenMenuPostKey(null);
 
     if (!currentUserId) {
-      showToast('Please sign in to send messages.');
+      showToast('Please sign in to submit a Civic Ticket.');
       return;
     }
 
-    const targetId =
-      typeof targetUser === 'object' && targetUser !== null
-        ? targetUser?._id || targetUser?.id || targetUser?.userId
-        : targetUser;
-
-    if (!targetId) {
-      showToast('Recipient account information is not available.');
-      return;
-    }
-    if (String(targetId) === String(currentUserId)) {
-      showToast('You cannot send a message to yourself.');
-      return;
-    }
-
-    const params = new URLSearchParams({
-      targetUserId: String(targetId),
-      targetName: String(targetUser?.name || getPostAuthorName(post) || 'User'),
-    });
-    if (targetUser?.role) params.set('targetRole', String(targetUser.role));
+    const params = new URLSearchParams();
     if (targetUser?.sector || post?.sector) {
-      params.set('targetSector', String(targetUser?.sector || post?.sector));
+      params.set('sector', String(targetUser?.sector || post?.sector));
     }
     if (post?._id) params.set('postId', String(post._id));
 
-    navigate(`/chat?${params.toString()}`);
+    navigate(`/tickets?${params.toString()}`);
   };
 
   const formatTimeAgo = (dateString) => {
@@ -4272,7 +4264,12 @@ const Home = () => {
     const postObj = typeof postOrSectorName === 'object' ? postOrSectorName : fallbackPost;
 
     const matchedSector = sectorsList?.find((s) => s.name === sectorName);
-    const logoUrl = postObj?.sectorAvatar || matchedSector?.avatar || matchedSector?.logo;
+    const logoUrl =
+      matchedSector?.profileImage ||
+      matchedSector?.profilePic ||
+      postObj?.sectorAvatar ||
+      matchedSector?.avatar ||
+      matchedSector?.logo;
 
     if (logoUrl) {
       return (
@@ -4282,10 +4279,6 @@ const Home = () => {
           className="w-full h-full object-cover rounded-full"
         />
       );
-    }
-
-    if (matchedSector?.icon) {
-      return <span className="text-sm leading-none">{matchedSector.icon}</span>;
     }
 
     const words = sectorName
@@ -4304,6 +4297,7 @@ const Home = () => {
   const handleOpenSectorArchive = (e, post) => {
     e.stopPropagation();
     const sectorName = post.sector || 'Bati City Administration';
+    setIsSectorProfileModalOpen(false);
     setActiveSectorArchive({
       sectorName,
       clickedPostId: post._id,
@@ -4312,6 +4306,7 @@ const Home = () => {
   };
 
   const handleExitSectorArchive = () => {
+    setIsSectorProfileModalOpen(false);
     setActiveSectorArchive(null);
   };
 
@@ -4951,15 +4946,19 @@ const Home = () => {
     const downloadAllowed = isPostDownloadAllowed(post);
     const canManageDownload = isSuperAdmin || isPostAuthor;
     const postMediaList = getPostMediaItems(post);
+    const postSectorMeta = sectorsList?.find(
+      (s) => s.name === (post.sector || 'Bati City Administration')
+    );
+    const sectorOpStatus = getSectorOperatingStatus(postSectorMeta);
 
     return (
       <article
         id={domId || undefined}
         key={menuKey}
-        className="bg-slate-900 border border-slate-800 rounded-2xl shadow-lg overflow-hidden"
+        className="relative bg-slate-900 border border-slate-800 rounded-2xl shadow-lg"
       >
-        <div className="p-4 pb-2.5 flex items-start justify-between gap-3 relative">
-          <div className="flex items-center gap-3">
+        <div className="p-4 pb-2.5 flex items-start justify-between gap-2 sm:gap-3 relative">
+          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
             <button
               type="button"
               title={
@@ -4975,24 +4974,98 @@ const Home = () => {
             >
               {getSectorBadgeContent(post)}
             </button>
-            <div>
+            <div className="min-w-0 flex-1">
               <div className="flex items-center gap-1.5 flex-wrap">
-                <span className="text-sm font-bold text-white leading-snug">
+                <span className="text-sm font-bold text-white leading-snug break-words">
                   {post.sector || 'Bati City Administration'}
                 </span>
                 <HiCheckBadge className="w-4 h-4 text-sky-400 flex-shrink-0" />
               </div>
-              <div className="flex items-center gap-1.5 text-[11px] text-slate-400">
+              <div className="flex items-center gap-1.5 text-[11px] text-slate-400 flex-wrap mt-0.5">
                 <span>{formatTimeAgo(post.createdAt)}</span>
                 <span>•</span>
                 <span className="text-indigo-400 font-medium capitalize">
                   {post.category || 'Official Bulletin'}
                 </span>
+                <span>•</span>
+                <div
+                  className="relative inline-flex items-center group/hours"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setOpenHoursPostKey((prev) => (prev === menuKey ? null : menuKey))
+                    }
+                    aria-expanded={openHoursPostKey === menuKey}
+                    className={`inline-flex items-center gap-1 text-[10px] font-semibold whitespace-nowrap transition cursor-pointer hover:underline ${
+                      sectorOpStatus.isOpen
+                        ? 'text-emerald-400'
+                        : 'text-slate-400 hover:text-indigo-300'
+                    }`}
+                  >
+                    <HiClock className="w-3 h-3 shrink-0" />
+                    <span>
+                      {sectorOpStatus.isOpen ? 'Official Sector • Active' : 'Official Sector • Hours'}
+                    </span>
+                  </button>
+
+                  {/* Hover / Click Institutional Hours Popover */}
+                  <div
+                    className={`absolute left-0 top-full mt-1.5 w-56 rounded-xl bg-slate-950 border border-slate-800 shadow-2xl p-3 z-30 text-left space-y-2 transition-all duration-150 ${
+                      openHoursPostKey === menuKey
+                        ? 'opacity-100 pointer-events-auto translate-y-0'
+                        : 'opacity-0 pointer-events-none -translate-y-1 group-hover/hours:opacity-100 group-hover/hours:pointer-events-auto group-hover/hours:translate-y-0'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2 border-b border-slate-800 pb-1.5">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-400">
+                        Institutional Status
+                      </span>
+                      <span
+                        className={`px-1.5 py-0.5 rounded-full text-[9px] font-bold ${
+                          sectorOpStatus.isOpen
+                            ? 'bg-emerald-500/15 text-emerald-400'
+                            : 'bg-slate-800 text-slate-300'
+                        }`}
+                      >
+                        {sectorOpStatus.isOpen ? 'Active' : 'Closed'}
+                      </span>
+                    </div>
+                    <div className="space-y-1 text-[11px]">
+                      <div className="flex justify-between gap-2">
+                        <span className="text-slate-400">Hours:</span>
+                        <span className="font-semibold text-white">{sectorOpStatus.hoursLabel}</span>
+                      </div>
+                      <div className="flex justify-between gap-2">
+                        <span className="text-slate-400">Days:</span>
+                        <span className="font-medium text-slate-200">{sectorOpStatus.daysLabel}</span>
+                      </div>
+                      <div className="flex justify-between gap-2">
+                        <span className="text-slate-400">Zone:</span>
+                        <span className="font-mono text-[10px] text-slate-300">{sectorOpStatus.timezone}</span>
+                      </div>
+                    </div>
+                    {enableSectorClick && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          setOpenHoursPostKey(null);
+                          handleOpenSectorArchive(e, post);
+                          setIsSectorProfileModalOpen(true);
+                        }}
+                        className="w-full pt-1.5 border-t border-slate-800 text-left text-[10px] font-bold text-indigo-400 hover:text-indigo-300 transition cursor-pointer"
+                      >
+                        Open Full Sector Profile &rarr;
+                      </button>
+                    )}
+                  </div>
+                </div>
               </div>
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1.5 shrink-0">
             {canMessageAuthor && (
               <button
                 type="button"
@@ -5007,7 +5080,7 @@ const Home = () => {
                 className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-indigo-500/15 hover:bg-indigo-600 text-indigo-300 hover:text-white border border-indigo-500/30 text-[11px] font-semibold transition cursor-pointer"
               >
                 <HiChatBubbleLeftRight className="w-3.5 h-3.5" />
-                <span>Message</span>
+                <span>Civic Ticket</span>
               </button>
             )}
 
@@ -5072,7 +5145,7 @@ const Home = () => {
                       className="w-full px-3.5 py-2 text-left text-slate-200 hover:bg-slate-900 flex items-center gap-2.5 font-medium transition cursor-pointer"
                     >
                       <HiChatBubbleLeftRight className="w-4 h-4 text-indigo-400 flex-shrink-0" />
-                      <span>Message Poster</span>
+                      <span>Civic Ticket</span>
                     </button>
                   )}
 
@@ -5224,7 +5297,7 @@ const Home = () => {
                     )}
 
                     {isLastVisibleWithMore && (
-                      <div className="absolute inset-0 bg-slate-950/75 flex items-center justify-center text-lg font-black text-white font-mono">
+                      <div className="absolute inset-0 bg-slate-800/75 flex items-center justify-center text-lg font-black text-white font-mono">
                         +{remainingCount}
                       </div>
                     )}
@@ -5303,7 +5376,7 @@ const Home = () => {
         </div>
 
         {isCommentsOpen && (
-          <div className="px-4 py-4 bg-slate-950/80 border-t border-slate-800/90 space-y-3.5">
+          <div className="px-4 py-4 bg-slate-950/80 border-t border-slate-800/90 rounded-b-2xl space-y-3.5">
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
                 Comments ({post.comments?.length || 0})
@@ -5470,12 +5543,12 @@ const Home = () => {
   const lightboxIsVideo = isVideoUrl(lightboxCurrentUrl);
 
   return (
-    <div className="w-full min-h-screen bg-slate-950 text-slate-100 selection:bg-indigo-500 selection:text-white pt-3 pb-24 font-sans relative">
+    <div className="w-full min-h-screen bg-slate-950 text-slate-100 selection:bg-indigo-500 selection:text-white pt-3 pb-24 font-sans relative overflow-x-hidden">
       {/* Toast Notification */}
       {toastMessage && (
-        <div className="fixed top-5 right-5 z-50 flex items-center gap-2 px-4 py-2.5 bg-indigo-950/95 border border-indigo-500/40 text-indigo-200 rounded-2xl shadow-2xl text-xs font-semibold">
-          <HiInformationCircle className="w-4 h-4 text-indigo-400" />
-          <span>{toastMessage}</span>
+        <div className="fixed top-20 right-4 z-50 max-w-[calc(100vw-2rem)] flex items-center gap-2 px-4 py-2.5 bg-indigo-950/95 border border-indigo-500/40 text-indigo-200 rounded-2xl shadow-2xl text-xs font-semibold">
+          <HiInformationCircle className="w-4 h-4 text-indigo-400 shrink-0" />
+          <span className="truncate">{toastMessage}</span>
         </div>
       )}
 
@@ -5568,7 +5641,7 @@ const Home = () => {
                     : 'bg-slate-800 hover:bg-slate-700 text-slate-200 border-slate-700/80'
                     }`}
                 >
-                  <HiSquares2X2 className="w-3.5 h-3.5 text-indigo-300" />
+                  <HiSquares2X2 className={`w-3.5 h-3.5 ${isQuickHubOpen ? 'text-white' : 'text-indigo-600 dark:text-indigo-300'}`} />
                   <span>Hub</span>
                   {totalMessageCount > 0 && (
                     <span className="min-w-4 h-4 px-1 rounded-full bg-rose-500 text-white text-[10px] font-mono font-extrabold inline-flex items-center justify-center">
@@ -5584,7 +5657,7 @@ const Home = () => {
                 {isQuickHubOpen && (
                   <div
                     onClick={(e) => e.stopPropagation()}
-                    className="absolute right-0 mt-2 w-64 bg-slate-950 border border-slate-800 rounded-2xl shadow-2xl p-1.5 z-40 text-xs space-y-1"
+                    className="absolute right-0 mt-2 w-64 max-w-[calc(100vw-2rem)] bg-slate-950 border border-slate-800 rounded-2xl shadow-2xl p-1.5 z-40 text-xs space-y-1"
                   >
                     {currentUserId && (
                       <button
@@ -5627,6 +5700,28 @@ const Home = () => {
                         </span>
                       </button>
                     )}
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsQuickHubOpen(false);
+                        setIsHubSectorsExpanded(false);
+                        if (!currentUserId) {
+                          showToast('Please sign in to submit a Civic Ticket.');
+                          return;
+                        }
+                        navigate('/tickets');
+                      }}
+                      className="w-full px-3 py-2 rounded-xl text-left text-indigo-200 bg-indigo-500/10 hover:bg-indigo-600 hover:text-white border border-indigo-500/25 flex items-center justify-between gap-2 transition cursor-pointer"
+                    >
+                      <span className="flex items-center gap-2 font-semibold">
+                        <HiChatBubbleLeftRight className="w-4 h-4 text-indigo-400 flex-shrink-0" />
+                        <span>Civic Tickets</span>
+                      </span>
+                      <span className="text-[10px] font-mono text-indigo-300">
+                        Send
+                      </span>
+                    </button>
 
                     <button
                       type="button"
@@ -5700,30 +5795,49 @@ const Home = () => {
                             const isSelected = activeSector === sec.name;
 
                             return (
-                              <button
-                                type="button"
+                              <div
                                 key={sec._id || sec.code || sec.name}
-                                onClick={() => {
-                                  setOnlySaved(false);
-                                  setActiveSector(isSelected ? 'all' : sec.name);
-                                  setIsQuickHubOpen(false);
-                                  setIsHubSectorsExpanded(false);
-                                }}
-                                className={`w-full px-2.5 py-1.5 rounded-lg text-left text-[11px] font-medium flex items-center justify-between gap-2 transition cursor-pointer ${isSelected
+                                className={`w-full px-2 py-1 rounded-lg text-[11px] font-medium flex items-center justify-between gap-1.5 transition ${isSelected
                                   ? 'bg-indigo-600 text-white font-semibold'
                                   : 'text-slate-300 hover:bg-slate-800'
                                   }`}
                               >
-                                <span className="flex items-center gap-1.5 min-w-0">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setOnlySaved(false);
+                                    setActiveSector(isSelected ? 'all' : sec.name);
+                                    setIsQuickHubOpen(false);
+                                    setIsHubSectorsExpanded(false);
+                                  }}
+                                  className="flex-1 text-left flex items-center gap-1.5 min-w-0 py-0.5 cursor-pointer"
+                                >
                                   <span className="flex-shrink-0">{sec.icon || '🏢'}</span>
                                   <span className="truncate">{sec.name}</span>
-                                </span>
-                                {count > 0 && (
-                                  <span className="font-mono text-[10px] px-1.5 py-0.2 rounded-full bg-black/30 flex-shrink-0">
-                                    {count}
-                                  </span>
-                                )}
-                              </button>
+                                  {count > 0 && (
+                                    <span className="font-mono text-[10px] px-1.5 rounded-full bg-black/30 flex-shrink-0">
+                                      {count}
+                                    </span>
+                                  )}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setIsQuickHubOpen(false);
+                                    setIsHubSectorsExpanded(false);
+                                    if (!currentUserId) {
+                                      showToast('Please sign in to send a Civic Ticket.');
+                                      return;
+                                    }
+                                    navigate(`/tickets?sector=${encodeURIComponent(sec.name)}`);
+                                  }}
+                                  title={`Send Civic Ticket to ${sec.name}`}
+                                  className="px-2 py-0.5 rounded-md bg-indigo-500/20 hover:bg-indigo-500 text-indigo-300 hover:text-white border border-indigo-500/30 text-[10px] font-semibold shrink-0 cursor-pointer transition"
+                                >
+                                  Ticket
+                                </button>
+                              </div>
                             );
                           })}
                         </div>
@@ -5829,33 +5943,42 @@ const Home = () => {
                   className="flex flex-col items-center gap-1 flex-shrink-0 cursor-pointer group relative"
                 >
                   <div
-                    style={
-                      isWatched
+                    style={{
+                      borderRadius: '50%',
+                      ...(isWatched
                         ? {
                           background: 'conic-gradient(#475569, #334155, #64748b, #475569)'
                         }
                         : {
                           background:
                             'conic-gradient(#f59e0b, #f43f5e, #8b5cf6, #06b6d4, #10b981, #f59e0b)'
-                        }
-                    }
-                    className={`w-16 h-16 rounded-full p-[3px] transition duration-200 shadow-md flex items-center justify-center ${isWatched ? 'opacity-75' : 'group-hover:scale-105'
+                        })
+                    }}
+                    className={`w-16 h-16 aspect-square shrink-0 rounded-full p-[3px] transition duration-200 shadow-md flex items-center justify-center ${isWatched ? 'opacity-75' : 'group-hover:scale-105'
                       }`}
                   >
-                    <div className="w-full h-full rounded-full p-[2px] bg-slate-900 flex items-center justify-center overflow-hidden">
-                      <div className="w-full h-full rounded-full bg-slate-950 flex items-center justify-center text-white overflow-hidden">
+                    <div
+                      style={{ borderRadius: '50%' }}
+                      className="w-full h-full aspect-square rounded-full p-[2px] bg-slate-900 flex items-center justify-center overflow-hidden"
+                    >
+                      <div
+                        style={{ borderRadius: '50%' }}
+                        className="w-full h-full aspect-square rounded-full bg-slate-950 flex items-center justify-center text-white overflow-hidden"
+                      >
                         {thumbUrl ? (
                           isVideoUrl(thumbUrl) ? (
                             <video
                               src={resolveMediaUrl(thumbUrl)}
-                              className="w-full h-full object-cover"
+                              style={{ borderRadius: '50%' }}
+                              className="w-full h-full object-cover rounded-full"
                               muted
                             />
                           ) : (
                             <img
                               src={resolveMediaUrl(thumbUrl)}
                               alt=""
-                              className="w-full h-full object-cover"
+                              style={{ borderRadius: '50%' }}
+                              className="w-full h-full object-cover rounded-full"
                             />
                           )
                         ) : (
@@ -5936,7 +6059,7 @@ const Home = () => {
             className="relative max-w-5xl w-full flex flex-col items-center justify-center gap-3"
           >
             <div className="w-full flex items-center justify-between px-1">
-              <span className="text-xs font-mono font-bold text-slate-300 bg-slate-900/90 border border-slate-800 px-3 py-1 rounded-full">
+              <span className="text-xs font-mono font-bold text-white bg-black/75 border border-white/20 px-3 py-1 rounded-full">
                 {lightboxMedia.activeIndex + 1} / {lightboxMedia.items.length}
               </span>
 
@@ -5952,7 +6075,7 @@ const Home = () => {
                         lightboxMedia.activeIndex
                       )
                     }
-                    className="w-10 h-10 rounded-full bg-slate-900/90 hover:bg-indigo-600 text-white border border-slate-700/80 flex items-center justify-center shadow-xl transition cursor-pointer"
+                    className="w-10 h-10 rounded-full bg-black/75 hover:bg-indigo-600 text-white border border-white/20 flex items-center justify-center shadow-xl transition cursor-pointer"
                     title="Download current media"
                     aria-label="Download media"
                   >
@@ -5963,7 +6086,7 @@ const Home = () => {
                 <button
                   type="button"
                   onClick={() => setLightboxMedia(null)}
-                  className="w-10 h-10 rounded-full bg-slate-900/90 hover:bg-rose-600 text-white border border-slate-700/80 flex items-center justify-center shadow-xl transition cursor-pointer"
+                  className="w-10 h-10 rounded-full bg-black/75 hover:bg-rose-600 text-white border border-white/20 flex items-center justify-center shadow-xl transition cursor-pointer"
                   title="Close"
                   aria-label="Close media preview"
                 >
@@ -5983,7 +6106,7 @@ const Home = () => {
                         prev.activeIndex === 0 ? prev.items.length - 1 : prev.activeIndex - 1
                     }))
                   }
-                  className="absolute left-2 z-10 w-9 h-9 rounded-full bg-slate-900/85 hover:bg-slate-800 border border-slate-700 text-white flex items-center justify-center shadow-lg transition cursor-pointer"
+                  className="absolute left-2 z-10 w-9 h-9 rounded-full bg-black/75 hover:bg-indigo-600 border border-white/20 text-white flex items-center justify-center shadow-lg transition cursor-pointer"
                   aria-label="Previous image"
                 >
                   <HiChevronLeft className="w-5 h-5" />
@@ -6032,7 +6155,7 @@ const Home = () => {
                       activeIndex: (prev.activeIndex + 1) % prev.items.length
                     }))
                   }
-                  className="absolute right-2 z-10 w-9 h-9 rounded-full bg-slate-900/85 hover:bg-slate-800 border border-slate-700 text-white flex items-center justify-center shadow-lg transition cursor-pointer"
+                  className="absolute right-2 z-10 w-9 h-9 rounded-full bg-black/75 hover:bg-indigo-600 border border-white/20 text-white flex items-center justify-center shadow-lg transition cursor-pointer"
                   aria-label="Next image"
                 >
                   <HiChevronRight className="w-5 h-5" />
@@ -6218,22 +6341,30 @@ const Home = () => {
           >
             <div className="sticky top-13 z-20 bg-slate-900/95 backdrop-blur-lg border border-indigo-500/40 rounded-2xl p-4 shadow-2xl">
               <div className="flex items-center justify-between gap-3">
-                <div className="flex items-center gap-3.5 min-w-0">
-                  <div className="w-12 h-12 rounded-full bg-gradient-to-tr from-indigo-600 to-emerald-600 ring-2 ring-indigo-400/50 flex items-center justify-center text-base font-black text-white flex-shrink-0 shadow-lg overflow-hidden">
+                <button
+                  type="button"
+                  onClick={() => setIsSectorProfileModalOpen(true)}
+                  title={`Open full profile for ${activeSectorArchive.sectorName}`}
+                  className="flex items-center gap-3.5 min-w-0 flex-1 text-left cursor-pointer group rounded-xl p-1.5 -m-1.5 hover:bg-slate-800/60 transition"
+                >
+                  <div className="w-12 h-12 rounded-full bg-gradient-to-tr from-indigo-600 to-emerald-600 ring-2 ring-indigo-400/50 group-hover:ring-indigo-300 flex items-center justify-center text-base font-black text-white flex-shrink-0 shadow-lg overflow-hidden transition">
                     {getSectorBadgeContent(
                       activeSectorArchive.sectorName,
                       activeSectorArchive.samplePost
                     )}
                   </div>
 
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-1.5">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-1.5 flex-wrap">
                       <span className="text-[10px] font-mono uppercase tracking-wider text-indigo-400 font-bold">
                         Sector Profile
                       </span>
                       <HiCheckBadge className="w-4 h-4 text-sky-400 flex-shrink-0" />
+                      <span className="text-[10px] text-indigo-300 opacity-80 group-hover:opacity-100 underline">
+                        View Full Details &rarr;
+                      </span>
                     </div>
-                    <h2 className="text-base font-black text-white truncate">
+                    <h2 className="text-base font-black text-white group-hover:text-indigo-300 transition truncate">
                       {activeSectorArchive.sectorName}
                     </h2>
                     <p className="text-[11px] text-slate-400">
@@ -6243,7 +6374,7 @@ const Home = () => {
                       {sectorArchiveStories.length === 1 ? 'Story' : 'Stories'}
                     </p>
                   </div>
-                </div>
+                </button>
 
                 <button
                   type="button"
@@ -6330,6 +6461,150 @@ const Home = () => {
         </div>
       )}
 
+      {/* Full Sector Profile Modal (Opened by clicking Sector Header/Avatar in Archive View) */}
+      {isSectorProfileModalOpen && activeSectorArchive && (() => {
+        const opStatus = getSectorOperatingStatus(matchedSectorMeta);
+        return (
+          <div
+            onClick={() => setIsSectorProfileModalOpen(false)}
+            className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-4"
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="bg-slate-900 border border-indigo-500/40 rounded-3xl max-w-lg w-full p-6 space-y-5 shadow-2xl max-h-[90vh] overflow-y-auto"
+            >
+              <div className="flex items-start justify-between gap-3 border-b border-slate-800 pb-4">
+                <div className="flex items-center gap-3.5 min-w-0">
+                  <div className="w-16 h-16 rounded-full bg-gradient-to-tr from-indigo-600 to-emerald-600 ring-2 ring-indigo-400/50 flex items-center justify-center text-lg font-black text-white flex-shrink-0 shadow-lg overflow-hidden">
+                    {getSectorBadgeContent(
+                      activeSectorArchive.sectorName,
+                      activeSectorArchive.samplePost
+                    )}
+                  </div>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      {matchedSectorMeta?.code && (
+                        <span className="px-2 py-0.5 rounded-md bg-indigo-500/15 border border-indigo-500/30 text-[10px] font-mono font-bold text-indigo-300">
+                          {matchedSectorMeta.code}
+                        </span>
+                      )}
+                      <span className="inline-flex items-center gap-1 text-[10px] font-bold text-sky-400">
+                        <HiCheckBadge className="w-3.5 h-3.5" />
+                        Verified Bureau
+                      </span>
+                    </div>
+                    <h3 className="text-lg font-black text-white leading-snug mt-1">
+                      {activeSectorArchive.sectorName}
+                    </h3>
+                    <span
+                      className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-semibold border mt-1 ${
+                        opStatus.isOpen
+                          ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
+                          : 'bg-slate-800 text-slate-300 border-slate-700'
+                      }`}
+                    >
+                      <HiClock className="w-3 h-3" />
+                      <span>{opStatus.badgeText}</span>
+                    </span>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setIsSectorProfileModalOpen(false)}
+                  aria-label="Close sector profile"
+                  className="w-8 h-8 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white flex items-center justify-center transition cursor-pointer shrink-0"
+                >
+                  <HiXMark className="w-5 h-5" />
+                </button>
+              </div>
+
+              {matchedSectorMeta?.description && (
+                <p className="text-xs text-slate-300 leading-relaxed bg-slate-950/70 border border-slate-800 rounded-2xl p-3.5">
+                  {matchedSectorMeta.description}
+                </p>
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-0.5">
+                  <span className="text-[10px] uppercase font-bold text-slate-500 flex items-center gap-1">
+                    <HiUser className="w-3.5 h-3.5 text-indigo-400" /> Sector Head
+                  </span>
+                  <p className="font-semibold text-white">
+                    {matchedSectorMeta?.headName || 'Sector Director'}
+                  </p>
+                </div>
+
+                <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-0.5">
+                  <span className="text-[10px] uppercase font-bold text-slate-500 flex items-center gap-1">
+                    <HiClock className="w-3.5 h-3.5 text-emerald-400" /> Operating Hours
+                  </span>
+                  <p className="font-semibold text-white">{opStatus.hoursLabel}</p>
+                  <p className="text-[10px] text-slate-400">
+                    {opStatus.daysLabel} ({opStatus.timezone})
+                  </p>
+                </div>
+
+                <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-0.5">
+                  <span className="text-[10px] uppercase font-bold text-slate-500 flex items-center gap-1">
+                    <HiMapPin className="w-3.5 h-3.5 text-amber-400" /> Office Location
+                  </span>
+                  <p className="font-semibold text-white">
+                    {matchedSectorMeta?.location || 'Bati Municipal Administrative Complex'}
+                  </p>
+                </div>
+
+                <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-0.5">
+                  <span className="text-[10px] uppercase font-bold text-slate-500 flex items-center gap-1">
+                    <HiPhone className="w-3.5 h-3.5 text-sky-400" /> Contact Info
+                  </span>
+                  <p className="font-semibold text-white truncate">
+                    {matchedSectorMeta?.phone || '+251 33 666 0100'}
+                  </p>
+                  {matchedSectorMeta?.email && (
+                    <p className="text-[10px] text-indigo-300 truncate flex items-center gap-1">
+                      <HiEnvelope className="w-3 h-3 shrink-0" />
+                      <span>{matchedSectorMeta.email}</span>
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between gap-3 pt-2 border-t border-slate-800">
+                <div className="text-[11px] text-slate-400 font-mono">
+                  {sectorArchivePosts.length} Bulletins • {sectorArchiveStories.length} Stories
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsSectorProfileModalOpen(false);
+                      handleExitSectorArchive();
+                      if (!currentUserId) {
+                        showToast('Please sign in to submit a Civic Ticket.');
+                        return;
+                      }
+                      navigate(`/tickets?sector=${encodeURIComponent(activeSectorArchive.sectorName)}`);
+                    }}
+                    className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold flex items-center gap-1.5 transition cursor-pointer"
+                  >
+                    <HiChatBubbleLeftRight className="w-4 h-4" />
+                    <span>Civic Ticket</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setIsSectorProfileModalOpen(false)}
+                    className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold transition cursor-pointer"
+                  >
+                    Close
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
       {/* Share Modal (Desktop Fallback) */}
       {sharePostItem && (
         <div
@@ -6389,11 +6664,29 @@ const Home = () => {
             </div>
 
             <div className="p-4 flex items-center justify-between border-b border-slate-800/80 bg-slate-950/60">
-              <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-full bg-indigo-600 text-white font-bold flex items-center justify-center text-xs">
-                  {activeStory.sector?.slice(0, 2).toUpperCase() || 'BT'}
-                </div>
-                <div>
+              <div className="flex items-center gap-2.5 min-w-0">
+                {(() => {
+                  const secMeta = sectorsList.find((s) => s.name === activeStory.sector);
+                  const secPic = secMeta?.profilePic || secMeta?.avatar;
+                  const slideFallback = activeStoryMediaItems[0];
+                  const avatarSrc = secPic ? resolveMediaUrl(secPic) : slideFallback && !isVideoUrl(slideFallback) ? resolveMediaUrl(slideFallback) : '';
+                  return avatarSrc ? (
+                    <img
+                      src={avatarSrc}
+                      alt={activeStory.sector || 'Sector'}
+                      style={{ borderRadius: '50%' }}
+                      className="w-10 h-10 aspect-square shrink-0 rounded-full object-cover border-2 border-indigo-400/60 shadow-md"
+                    />
+                  ) : (
+                    <div
+                      style={{ borderRadius: '50%' }}
+                      className="w-10 h-10 aspect-square shrink-0 rounded-full bg-indigo-600 text-white font-bold flex items-center justify-center text-xs border-2 border-indigo-400/50"
+                    >
+                      {activeStory.sector?.slice(0, 2).toUpperCase() || 'BT'}
+                    </div>
+                  );
+                })()}
+                <div className="min-w-0">
                   <h4 className="text-xs font-bold text-white leading-tight">
                     {activeStory.title}
                   </h4>

@@ -1,178 +1,263 @@
-import React from 'react'
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { useSelector } from 'react-redux';
+import BackButton from '@/components/BackButton';
+import { DEFAULT_20_SECTORS } from '@/lib/sectors';
 import {
   HiBuildingLibrary,
   HiDocumentCheck,
   HiBanknotes,
   HiMagnifyingGlass,
-  HiShieldCheck,
-  HiUsers,
   HiBellAlert,
   HiArrowRight,
-  HiGlobeAlt
-} from "react-icons/hi2"
+  HiShoppingBag,
+  HiMap,
+  HiSparkles,
+  HiWrenchScrewdriver,
+  HiTrophy,
+  HiUsers
+} from 'react-icons/hi2';
+
+const SERVICE_CATEGORIES = [
+  { id: 'all', label: 'All Services' },
+  { id: 'trade', label: 'Trade & Market' },
+  { id: 'citizen', label: 'Citizen & Vital' },
+  { id: 'urban', label: 'Land & Environment' },
+  { id: 'governance', label: 'Civic & Accountability' }
+];
+
+const SERVICES = [
+  {
+    step: '01',
+    title: 'Bati Market & Livestock Trade Licensing',
+    desc: 'Business registration, veterinary transit permits, and stall allocations supporting Bati’s historic Monday cattle, camel, and regional goods market across Amhara, Oromo, and Afar merchants.',
+    icon: HiShoppingBag,
+    badge: 'BATI-TRAD',
+    category: 'trade',
+    sector: 'Trade, Industry & Market Development'
+  },
+  {
+    step: '02',
+    title: 'Revenues, Municipal Tax & Utility Billing',
+    desc: 'Digital assessment and payment gateway for municipal business taxes, water supply & sewerage tariffs, and local government service receipts.',
+    icon: HiBanknotes,
+    badge: 'BATI-REVN',
+    category: 'trade',
+    sector: 'Revenues & Customs Authority'
+  },
+  {
+    step: '03',
+    title: 'Land Administration & Urban Cadastre',
+    desc: 'Encrypted land title verification, urban planning approvals along the Dessie–Mille corridor, and building permit tracking.',
+    icon: HiMap,
+    badge: 'BATI-LAND',
+    category: 'urban',
+    sector: 'Land Administration & Municipal Cadastre'
+  },
+  {
+    step: '04',
+    title: 'Civil Registration & Vital Events',
+    desc: 'Official birth, marriage, residency, and vital status documentation issued through Bati’s Civil Registration & Vital Events Agency.',
+    icon: HiDocumentCheck,
+    badge: 'BATI-VITA',
+    category: 'citizen',
+    sector: 'Civil Registration & Vital Events Agency'
+  },
+  {
+    step: '05',
+    title: 'Aneba Forest & Environmental Protection',
+    desc: 'Conservation stewardship, forestry permits, and urban greenery initiatives safeguarding Bati Woreda’s 53-hectare Aneba Zegba woodland and watersheds.',
+    icon: HiSparkles,
+    badge: 'BATI-ENVT',
+    category: 'urban',
+    sector: 'Environment, Forestry & Greenery Bureau'
+  },
+  {
+    step: '06',
+    title: 'Structured Civic Tickets ("Fixes")',
+    desc: 'Report infrastructure, water, road, electricity, or sanitation issues directly to the responsible municipal sector and track resolution in real time.',
+    icon: HiWrenchScrewdriver,
+    badge: '20 Bureaus',
+    category: 'governance',
+    sector: 'Infrastructure & Urban Planning Bureau'
+  },
+  {
+    step: '07',
+    title: 'Public Bulletins & Emergency Alerts',
+    desc: 'Verified announcements, 24-hour flash stories, public tenders, and emergency preparedness advisories directly from Bati City bureaus.',
+    icon: HiBellAlert,
+    badge: 'BATI-SECR',
+    category: 'governance',
+    sector: 'Peace, Security & Emergency Preparedness'
+  },
+  {
+    step: '08',
+    title: 'Public Records & Ordinances Search',
+    desc: 'Search and inspect verified municipal proclamations, council decisions, and sector archives across all 20 Bati City departments.',
+    icon: HiMagnifyingGlass,
+    badge: 'BATI-EXEC',
+    category: 'citizen',
+    sector: 'Office of the Mayor (Kentiba Office)'
+  },
+  {
+    step: '09',
+    title: 'MSRI Accountability & Citizen Ratings',
+    desc: 'Rate resolved municipal services from 1 to 5 stars to power the Municipal Sector Rating Index (MSRI) and elevate public service quality.',
+    icon: HiTrophy,
+    badge: 'MSRI Index',
+    category: 'governance',
+    sector: 'Public Relations, Communications & Citizen Affairs'
+  }
+];
 
 const Service = () => {
-  const services = [
-    {
-      step: "01",
-      title: "Online Permits & Licensing",
-      desc: "Submit, track, and receive official building permits, business licenses, and municipal authorizations directly through your citizen portal.",
-      icon: HiDocumentCheck,
-      badge: "Permit Portal",
-      category: "Administrative"
-    },
-    {
-      step: "02",
-      title: "Tax & Utility Billing Gateway",
-      desc: "Pay municipal property taxes, water utility bills, and local government fees securely with instant digital receipt verification.",
-      icon: HiBanknotes,
-      badge: "E-Payments",
-      category: "Financial"
-    },
-    {
-      step: "03",
-      title: "Public Records Archives",
-      desc: "Search, inspect, and retrieve verified city ordinances, land registrar entries, and historical municipal documents in seconds.",
-      icon: HiMagnifyingGlass,
-      badge: "Search Engine",
-      category: "Records"
-    },
-    {
-      step: "04",
-      title: "Encrypted Land & Property Registry",
-      desc: "Protected property registration vault utilizing AES 256-bit encryption standards to ensure immutable civic property records.",
-      icon: HiShieldCheck,
-      badge: "Gov Encryption",
-      category: "Security"
-    },
-    {
-      step: "05",
-      title: "Citizen Engagement Workspaces",
-      desc: "Participate in local city council forums, submit public feedback, and register for municipal community welfare programs.",
-      icon: HiUsers,
-      badge: "Community Hub",
-      category: "Civic Action"
-    },
-    {
-      step: "06",
-      title: "Real-Time Emergency Alerts",
-      desc: "Receive instant notifications regarding city infrastructure updates, road closures, public safety notices, and emergency advisories.",
-      icon: HiBellAlert,
-      badge: "Live Alerts",
-      category: "Emergency"
-    }
-  ]
+  const { currentUser } = useSelector((state) => state.user);
+  const [selectedCategory, setSelectedCategory] = useState('all');
+
+  const visibleServices =
+    selectedCategory === 'all'
+      ? SERVICES
+      : SERVICES.filter((s) => s.category === selectedCategory);
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 py-20 px-6 relative overflow-hidden selection:bg-indigo-600 selection:text-white">
-
-      {/* Background Ambient Indigo Glow Effects */}
-      <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[900px] h-[400px] bg-gradient-to-b from-indigo-600/20 via-indigo-900/10 to-transparent blur-3xl pointer-events-none -z-10" />
-      <div className="absolute top-1/3 left-0 w-80 h-80 bg-indigo-600/10 blur-3xl pointer-events-none -z-10" />
-      <div className="absolute bottom-1/4 right-0 w-[450px] h-[450px] bg-indigo-500/10 blur-3xl pointer-events-none -z-10" />
-
-      <div className="max-w-7xl mx-auto space-y-24">
-
-        {/* Header / Hero Section */}
-        <div className="text-center max-w-4xl mx-auto space-y-6">
-          <div className="inline-flex items-center gap-2 bg-indigo-600/10 border border-indigo-500/30 px-4 py-1.5 rounded-full text-xs font-semibold text-indigo-400 shadow-inner backdrop-blur-md">
-            <HiBuildingLibrary className="w-4 h-4 text-indigo-400" />
-            <span>Bati City Digital Capabilities</span>
+    <div className="min-h-screen bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100">
+      {/* Clean Header Band */}
+      <section className="border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-10 sm:py-16 space-y-8">
+          <div className="flex items-center justify-between flex-wrap gap-3">
+            <BackButton fallbackTo="/" />
+            <Link
+              to="/Bati"
+              className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-700 dark:text-slate-300 hover:text-indigo-600 dark:hover:text-indigo-400"
+            >
+              <HiUsers className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+              <span>Serving 107,387+ Bati Woreda Residents</span>
+            </Link>
           </div>
 
-          <h1 className="text-4xl sm:text-5xl md:text-6xl font-black tracking-tight text-white leading-[1.15]">
-            Comprehensive <span className="text-indigo-400">municipal digital</span> services.
-          </h1>
+          <div className="max-w-4xl space-y-5">
+            <p className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-indigo-700 dark:text-indigo-400">
+              <HiBuildingLibrary className="w-4 h-4" />
+              <span>Bati City E-Government Service Directory</span>
+            </p>
 
-          <p className="text-slate-400 text-base md:text-lg leading-relaxed max-w-2xl mx-auto">
-            Engineered for Bati City residents, local businesses, and municipal staff to access essential public services, process permits, and verify records efficiently.
-          </p>
+            <h1 className="text-4xl sm:text-5xl font-black tracking-tight text-slate-900 dark:text-white leading-[1.13]">
+              Municipal Public Services &amp; Bureau Directory
+            </h1>
+
+            <p className="text-base sm:text-lg text-slate-600 dark:text-slate-300 leading-relaxed max-w-3xl">
+              Direct access to permits, Monday market licensing, civil records, utility billing, and structured civic ticketing across all 20 Bati City departments.
+            </p>
+          </div>
+
+          {/* Underlined Category Filter Bar */}
+          <div className="flex flex-wrap gap-2 pt-2 border-t border-slate-200 dark:border-slate-800">
+            {SERVICE_CATEGORIES.map((cat) => (
+              <button
+                key={cat.id}
+                type="button"
+                onClick={() => setSelectedCategory(cat.id)}
+                className={`px-4 py-2 rounded-lg text-xs font-bold transition cursor-pointer border ${selectedCategory === cat.id
+                    ? 'bg-indigo-600 text-white border-indigo-600'
+                    : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-300 dark:border-slate-800 hover:border-indigo-400'
+                  }`}
+              >
+                {cat.label}
+              </button>
+            ))}
+          </div>
         </div>
+      </section>
 
-        {/* Municipal Services Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8 max-w-6xl mx-auto">
-          {services.map((service, idx) => {
-            const Icon = service.icon
+      {/* Structured Service Directory Rows (Gov.uk-style, NO heavy card grid) */}
+      <section className="py-12 border-b border-slate-200 dark:border-slate-800">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6">
+          <div className="divide-y divide-slate-200 dark:divide-slate-800 border-y border-slate-200 dark:border-slate-800">
+            {visibleServices.map((service) => {
+              const Icon = service.icon;
+              const targetUrl = currentUser
+                ? `/tickets?sector=${encodeURIComponent(service.sector)}`
+                : '/Login';
 
-            return (
-              <div key={idx} className="relative group cursor-pointer">
-                {/* Ambient Glow Aura */}
-                <div className="absolute -inset-0.5 bg-gradient-to-b from-indigo-500/30 via-indigo-600/10 to-transparent rounded-3xl blur-md opacity-40 group-hover:opacity-100 transition-all duration-500" />
-
-                {/* Card Container */}
-                <div className="relative h-full bg-slate-900/90 border border-indigo-500/30 group-hover:border-indigo-400/80 rounded-3xl p-8 backdrop-blur-xl shadow-xl shadow-indigo-950/40 group-hover:shadow-2xl group-hover:shadow-indigo-600/20 group-hover:-translate-y-2 transition-all duration-300 flex flex-col justify-between overflow-hidden">
-                  
-                  {/* Background Step Number Watermark */}
-                  <div className="absolute -right-4 -bottom-4 text-indigo-500/5 text-8xl font-black pointer-events-none select-none group-hover:text-indigo-500/10 transition-colors">
-                    {service.step}
-                  </div>
-
-                  <div className="space-y-6 relative z-10">
-                    {/* Icon Hub & Badges */}
-                    <div className="flex items-center justify-between">
-                      <div className="relative">
-                        <div className="absolute -inset-1 bg-indigo-500/30 rounded-2xl blur-sm group-hover:bg-indigo-400/50 transition-all" />
-                        <div className="relative w-14 h-14 bg-indigo-950 border border-indigo-500/40 rounded-2xl flex items-center justify-center text-indigo-400 group-hover:bg-indigo-600 group-hover:text-white transition-all duration-300 shadow-inner">
-                          <Icon className="w-7 h-7" />
-                        </div>
-                      </div>
-
-                      <div className="flex items-center gap-2">
-                        <span className="text-[10px] font-bold tracking-widest text-indigo-400/90 uppercase bg-indigo-950/80 border border-indigo-500/30 px-3 py-1 rounded-full">
-                          {service.badge}
-                        </span>
-                        <span className="text-xs font-black text-slate-500 group-hover:text-indigo-400 transition-colors">
-                          #{service.step}
-                        </span>
-                      </div>
+              return (
+                <div
+                  key={service.step}
+                  className="py-6 px-2 sm:px-4 grid grid-cols-1 md:grid-cols-12 gap-4 items-center hover:bg-slate-50 dark:hover:bg-slate-900/50 transition"
+                >
+                  <div className="md:col-span-4 flex items-start gap-3.5">
+                    <div className="w-10 h-10 rounded-lg bg-indigo-50 dark:bg-indigo-500/15 border border-indigo-200 dark:border-indigo-500/30 flex items-center justify-center text-indigo-700 dark:text-indigo-400 shrink-0 mt-0.5">
+                      <Icon className="w-5 h-5" />
                     </div>
-
-                    {/* Title & Description */}
-                    <div className="space-y-3">
-                      <h2 className="text-xl font-extrabold text-white tracking-tight group-hover:text-indigo-300 transition-colors">
+                    <div>
+                      <span className="text-[11px] font-mono font-bold text-indigo-700 dark:text-indigo-400">
+                        {service.badge} • #{service.step}
+                      </span>
+                      <h2 className="text-base font-extrabold text-slate-900 dark:text-white leading-snug mt-0.5">
                         {service.title}
                       </h2>
-                      <p className="text-slate-400 text-sm leading-relaxed">
-                        {service.desc}
-                      </p>
                     </div>
                   </div>
 
-                  {/* Footer Category Bar */}
-                  <div className="mt-8 pt-4 border-t border-indigo-500/10 flex items-center justify-between text-xs font-semibold text-slate-500 group-hover:text-indigo-400 transition-colors">
-                    <span className="tracking-wider uppercase text-[10px]">{service.category} Service</span>
-                    <div className="w-2 h-2 rounded-full bg-indigo-500/40 group-hover:bg-indigo-400 group-hover:scale-125 transition-all" />
+                  <p className="md:col-span-6 text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                    {service.desc}
+                  </p>
+
+                  <div className="md:col-span-2 flex md:justify-end">
+                    <Link
+                      to={targetUrl}
+                      className="inline-flex items-center gap-1.5 text-xs font-bold text-indigo-700 dark:text-indigo-400 hover:underline whitespace-nowrap"
+                    >
+                      <span>{currentUser ? 'Request Service' : 'Sign In to Apply'}</span>
+                      <HiArrowRight className="w-3.5 h-3.5" />
+                    </Link>
                   </div>
-
                 </div>
-              </div>
-            )
-          })}
+              );
+            })}
+          </div>
         </div>
+      </section>
 
-        {/* Executive Action Banner */}
-        <div className="relative bg-gradient-to-r from-indigo-950/80 via-slate-900 to-slate-950 border border-indigo-500/30 rounded-3xl p-10 md:p-14 text-center max-w-5xl mx-auto space-y-6 shadow-2xl overflow-hidden">
-          <div className="absolute top-0 right-0 w-64 h-64 bg-indigo-600/10 rounded-full blur-3xl pointer-events-none" />
-
-          <div className="inline-flex items-center gap-2 text-indigo-400 text-xs uppercase tracking-widest font-bold">
-            <HiGlobeAlt className="w-4 h-4" />
-            <span>Digital Gateway Access</span>
+      {/* Complete 20 Municipal Sectors Index (Clean Multi-Column Directory, No Cards) */}
+      <section className="py-14 border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/30">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 space-y-6">
+          <div className="space-y-1.5">
+            <p className="text-xs font-bold uppercase tracking-widest text-indigo-700 dark:text-indigo-400">
+              Complete Institutional Index
+            </p>
+            <h2 className="text-2xl font-black text-slate-900 dark:text-white">
+              All 20 Bati City Municipal Bureaus
+            </h2>
+            <p className="text-sm text-slate-600 dark:text-slate-400">
+              Select any municipal bureau to submit a structured Civic Ticket directly to its department lead.
+            </p>
           </div>
 
-          <h2 className="text-3xl md:text-4xl font-black text-white tracking-tight max-w-2xl mx-auto">
-            Ready to access Bati City municipal services online?
-          </h2>
-
-          <p className="text-slate-400 text-sm md:text-base max-w-xl mx-auto leading-relaxed">
-            Log in to your citizen account or register today to submit permit applications, view utility bills, and request public documents.
-          </p>
-
-        
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-x-6 divide-y sm:divide-y-0 border-t border-slate-200 dark:border-slate-800 pt-4">
+            {DEFAULT_20_SECTORS.map((sec) => (
+              <Link
+                key={sec.code}
+                to={currentUser ? `/tickets?sector=${encodeURIComponent(sec.name)}` : '/Login'}
+                className="py-3 flex items-start gap-2.5 group border-b border-slate-200 dark:border-slate-800/80"
+              >
+                <span className="text-base leading-none mt-0.5 shrink-0">{sec.icon}</span>
+                <div className="min-w-0">
+                  <p className="text-xs font-bold text-slate-900 dark:text-slate-100 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition leading-snug">
+                    {sec.name}
+                  </p>
+                  <span className="text-[10px] font-mono text-slate-500 dark:text-slate-400">
+                    {sec.code}
+                  </span>
+                </div>
+              </Link>
+            ))}
+          </div>
         </div>
+      </section>
 
-      </div>
+
     </div>
-  )
-}
+  );
+};
 
-export default Service
+export default Service;

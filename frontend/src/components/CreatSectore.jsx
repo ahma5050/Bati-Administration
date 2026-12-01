@@ -14,6 +14,7 @@ import {
     HiPhone,
     HiEnvelope,
     HiUser,
+    HiMapPin,
     HiChevronLeft,
     HiChevronRight,
     HiShieldExclamation
@@ -53,7 +54,12 @@ const CreatSectore = () => {
         phone: '',
         location: '',
         description: '',
+        operatingStart: '08:00',
+        operatingEnd: '17:00',
+        operatingDays: 'Mon, Tue, Wed, Thu, Fri',
     });
+    const [profileFile, setProfileFile] = useState(null);
+    const [profilePreview, setProfilePreview] = useState('');
     const [actionLoading, setActionLoading] = useState(false);
 
     // Fetch Sector Offices from Backend (Restricted to Super Admin)
@@ -118,11 +124,32 @@ const CreatSectore = () => {
 
         try {
             setActionLoading(true);
+            const payload = new FormData();
+            payload.append('name', formData.name);
+            payload.append('code', formData.code);
+            payload.append('headName', formData.headName);
+            payload.append('email', formData.email);
+            payload.append('phone', formData.phone);
+            payload.append('location', formData.location);
+            payload.append('description', formData.description);
+            payload.append(
+                'operatingHours',
+                JSON.stringify({
+                    start: formData.operatingStart || '08:00',
+                    end: formData.operatingEnd || '17:00',
+                    days: (formData.operatingDays || 'Mon, Tue, Wed, Thu, Fri')
+                        .split(',')
+                        .map((d) => d.trim())
+                        .filter(Boolean),
+                    timezone: 'Africa/Addis_Ababa',
+                })
+            );
+            if (profileFile) payload.append('profileImage', profileFile);
+
             const res = await fetch('/baseApi/SectorRouter/create', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
                 credentials: 'include',
-                body: JSON.stringify(formData),
+                body: payload,
             });
             const data = await res.json();
 
@@ -132,7 +159,20 @@ const CreatSectore = () => {
 
             setOffices([data.sector || data, ...offices]);
             setShowAddModal(false);
-            setFormData({ name: '', code: '', headName: '', email: '', phone: '', location: '', description: '' });
+            setFormData({
+                name: '',
+                code: '',
+                headName: '',
+                email: '',
+                phone: '',
+                location: '',
+                description: '',
+                operatingStart: '08:00',
+                operatingEnd: '17:00',
+                operatingDays: 'Mon, Tue, Wed, Thu, Fri',
+            });
+            setProfileFile(null);
+            setProfilePreview('');
             setSuccessMessage('Sector office created successfully.');
             setTimeout(() => setSuccessMessage(null), 3000);
         } catch (err) {
@@ -155,7 +195,21 @@ const CreatSectore = () => {
             phone: office.phone || '',
             location: office.location || '',
             description: office.description || '',
+            operatingStart: office.operatingHours?.start || '08:00',
+            operatingEnd: office.operatingHours?.end || '17:00',
+            operatingDays: Array.isArray(office.operatingHours?.days) && office.operatingHours.days.length > 0
+                ? office.operatingHours.days.join(', ')
+                : 'Mon, Tue, Wed, Thu, Fri',
         });
+        const imgUrl = office.profileImage || office.profilePic || '';
+        setProfileFile(null);
+        setProfilePreview(
+            imgUrl
+                ? imgUrl.startsWith('http')
+                    ? imgUrl
+                    : `http://localhost:5000${imgUrl}`
+                : ''
+        );
         setShowEditModal(true);
     };
 
@@ -166,11 +220,32 @@ const CreatSectore = () => {
 
         try {
             setActionLoading(true);
+            const payload = new FormData();
+            payload.append('name', formData.name);
+            payload.append('code', formData.code);
+            payload.append('headName', formData.headName);
+            payload.append('email', formData.email);
+            payload.append('phone', formData.phone);
+            payload.append('location', formData.location);
+            payload.append('description', formData.description);
+            payload.append(
+                'operatingHours',
+                JSON.stringify({
+                    start: formData.operatingStart || '08:00',
+                    end: formData.operatingEnd || '17:00',
+                    days: (formData.operatingDays || 'Mon, Tue, Wed, Thu, Fri')
+                        .split(',')
+                        .map((d) => d.trim())
+                        .filter(Boolean),
+                    timezone: 'Africa/Addis_Ababa',
+                })
+            );
+            if (profileFile) payload.append('profileImage', profileFile);
+
             const res = await fetch(`/baseApi/SectorRouter/update/${editingOffice._id}`, {
                 method: 'PUT',
-                headers: { 'Content-Type': 'application/json' },
                 credentials: 'include',
-                body: JSON.stringify(formData),
+                body: payload,
             });
             const data = await res.json();
 
@@ -243,20 +318,20 @@ const CreatSectore = () => {
     }
 
     return (
-        <div className="p-4 md:p-8 w-full max-w-7xl mx-auto space-y-4 text-slate-100 font-sans selection:bg-indigo-500 selection:text-white">
+        <div className="p-1 sm:p-4 md:p-8 w-full max-w-7xl mx-auto space-y-4 text-slate-100 font-sans selection:bg-indigo-500 selection:text-white">
 
             {/* --- TOP SECTION --- */}
             <div className="space-y-4">
                 {/* Header Banner */}
-                <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-slate-950 via-slate-900 to-indigo-950/80 p-5 md:p-6 border border-slate-800/80 shadow-2xl backdrop-blur-2xl">
+                <div className="relative overflow-hidden rounded-2xl sm:rounded-3xl bg-gradient-to-r from-slate-950 via-slate-900 to-indigo-950/80 p-4 sm:p-5 md:p-6 border border-slate-800/80 shadow-2xl backdrop-blur-2xl">
                     <div className="absolute -right-10 -top-10 w-64 h-64 bg-indigo-500/10 rounded-full blur-3xl pointer-events-none"></div>
                     <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4">
-                        <div className="space-y-1.5">
-                            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 text-xs font-semibold tracking-wide uppercase">
-
-                                <span>Super Admin Control Center</span>
+                        <div className="space-y-1.5 min-w-0">
+                            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 text-[11px] sm:text-xs font-semibold tracking-wide uppercase">
+                                <HiBuildingOffice2 className="w-3.5 h-3.5 shrink-0" />
+                                <span className="truncate">Super Admin Control Center</span>
                             </div>
-                            <h1 className="text-xl md:text-2xl font-black text-white tracking-tight">
+                            <h1 className="text-lg sm:text-xl md:text-2xl font-black text-white tracking-tight">
                                 Manage Sectors & Municipal Offices
                             </h1>
                             <p className="text-xs text-slate-400 max-w-xl leading-relaxed">
@@ -264,11 +339,11 @@ const CreatSectore = () => {
                             </p>
                         </div>
 
-                        <div className="flex items-center gap-3 self-start md:self-auto">
+                        <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 w-full md:w-auto">
                             <button
                                 type="button"
                                 onClick={fetchOffices}
-                                className="px-3.5 py-2 bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-200 rounded-2xl text-xs font-bold transition shadow-lg flex items-center gap-2 cursor-pointer"
+                                className="flex-1 sm:flex-none justify-center px-3.5 py-2.5 sm:py-2 bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-200 rounded-2xl text-xs font-bold transition shadow-lg flex items-center gap-2 cursor-pointer"
                             >
                                 <HiArrowPath className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
                                 <span>Sync</span>
@@ -276,12 +351,25 @@ const CreatSectore = () => {
                             <button
                                 type="button"
                                 onClick={() => {
-                                    setFormData({ name: '', code: '', headName: '', email: '', phone: '', location: '', description: '' });
+                                    setFormData({
+                                        name: '',
+                                        code: '',
+                                        headName: '',
+                                        email: '',
+                                        phone: '',
+                                        location: '',
+                                        description: '',
+                                        operatingStart: '08:00',
+                                        operatingEnd: '17:00',
+                                        operatingDays: 'Mon, Tue, Wed, Thu, Fri',
+                                    });
+                                    setProfileFile(null);
+                                    setProfilePreview('');
                                     setShowAddModal(true);
                                 }}
-                                className="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-2xl text-xs font-bold transition shadow-lg shadow-indigo-600/25 flex items-center gap-2 cursor-pointer border border-indigo-400/20 active:scale-95"
+                                className="flex-1 sm:flex-none justify-center px-4 py-2.5 sm:py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-2xl text-xs font-bold transition shadow-lg shadow-indigo-600/25 flex items-center gap-2 cursor-pointer border border-indigo-400/20 active:scale-95 whitespace-nowrap"
                             >
-                                <HiPlus className="w-4 h-4" />
+                                <HiPlus className="w-4 h-4 shrink-0" />
                                 <span>Add Sector Office</span>
                             </button>
                         </div>
@@ -342,80 +430,178 @@ const CreatSectore = () => {
                         </p>
                     </div>
                 ) : (
-                    <div className="w-full overflow-x-auto">
-                        <table className="w-full text-left border-collapse text-xs">
-                            <thead className="bg-slate-950">
-                                <tr className="border-b border-slate-800/80 text-[10px] font-extrabold text-slate-400 uppercase tracking-widest">
-                                    <th className="py-3.5 px-4">Department & Code</th>
-                                    <th className="py-3.5 px-4">Sector Head</th>
-                                    <th className="py-3.5 px-4">Contact Details</th>
-                                    <th className="py-3.5 px-4">Location</th>
-                                    <th className="py-3.5 px-4 text-right">Actions</th>
-                                </tr>
-                            </thead>
-                            <tbody className="divide-y divide-slate-800/50">
-                                {currentOffices.map((office) => (
-                                    <tr key={office._id} className="hover:bg-slate-950/40 transition-colors group">
-                                        <td className="py-3 px-4 space-y-0.5">
-                                            <p className="font-bold text-white text-xs group-hover:text-indigo-300 transition">
-                                                {office.name}
-                                            </p>
-                                            <span className="inline-block bg-slate-950 px-2 py-0.5 rounded border border-slate-800 font-mono text-[10px] text-indigo-400">
-                                                {office.code || 'N/A'}
-                                            </span>
-                                        </td>
-                                        <td className="py-3 px-4">
-                                            <div className="flex items-center gap-1.5 text-slate-300 font-medium">
-                                                <HiUser className="w-3.5 h-3.5 text-slate-500" />
-                                                <span>{office.headName || 'Unassigned'}</span>
-                                            </div>
-                                        </td>
-                                        <td className="py-3 px-4 space-y-0.5 text-slate-400 font-mono text-[11px]">
-                                            <div className="flex items-center gap-1.5">
-                                                <HiEnvelope className="w-3.5 h-3.5 text-slate-500" />
-                                                <span>{office.email || 'No email'}</span>
-                                            </div>
-                                            <div className="flex items-center gap-1.5">
-                                                <HiPhone className="w-3.5 h-3.5 text-slate-500" />
-                                                <span>{office.phone || 'No phone'}</span>
-                                            </div>
-                                        </td>
-                                        <td className="py-3 px-4 text-slate-300 font-medium">
-                                            {office.location || 'Bati City Hall'}
-                                        </td>
-                                        <td className="py-3 px-4 text-right">
-                                            <div className="flex items-center justify-end gap-1.5">
-                                                <button
-                                                    type="button"
-                                                    onClick={() => openEditModal(office)}
-                                                    className="p-1.5 bg-slate-950 hover:bg-indigo-600/20 text-slate-300 hover:text-indigo-400 border border-slate-800 hover:border-indigo-500/40 rounded-xl transition cursor-pointer shadow-sm active:scale-95"
-                                                    title="Edit Office"
+                    <>
+                        {/* Mobile Cards View (< md) */}
+                        <div className="md:hidden divide-y divide-slate-800/70">
+                            {currentOffices.map((office) => (
+                                <div key={`mob-${office._id}`} className="p-4 space-y-3 hover:bg-slate-950/40 transition-colors">
+                                    <div className="flex items-start justify-between gap-3">
+                                        <div className="flex items-center gap-3 min-w-0 flex-1">
+                                            {(office.profileImage || office.profilePic) ? (
+                                                <img
+                                                    src={(office.profileImage || office.profilePic).startsWith('http') ? (office.profileImage || office.profilePic) : `http://localhost:5000${office.profileImage || office.profilePic}`}
+                                                    alt={office.name}
+                                                    style={{ borderRadius: '50%' }}
+                                                    className="w-10 h-10 rounded-full object-cover border border-indigo-500/40 shrink-0"
+                                                />
+                                            ) : (
+                                                <div
+                                                    style={{ borderRadius: '50%' }}
+                                                    className="w-10 h-10 rounded-full bg-indigo-500/15 border border-indigo-500/30 text-indigo-300 font-bold text-xs flex items-center justify-center shrink-0"
                                                 >
-                                                    <HiPencilSquare className="w-4 h-4" />
-                                                </button>
-                                                <button
-                                                    type="button"
-                                                    onClick={() => {
-                                                        setOfficeToDelete(office);
-                                                        setShowDeleteModal(true);
-                                                    }}
-                                                    className="p-1.5 bg-slate-950 hover:bg-rose-600/20 text-slate-300 hover:text-rose-400 border border-slate-800 hover:border-rose-500/40 rounded-xl transition cursor-pointer shadow-sm active:scale-95"
-                                                    title="Delete Office"
-                                                >
-                                                    <HiTrash className="w-4 h-4" />
-                                                </button>
+                                                    {office.name ? office.name.charAt(0).toUpperCase() : 'S'}
+                                                </div>
+                                            )}
+                                            <div className="min-w-0 flex-1 space-y-1">
+                                                <p className="font-bold text-white text-xs leading-snug break-words">
+                                                    {office.name}
+                                                </p>
+                                                <span className="inline-block bg-slate-950 px-2 py-0.5 rounded border border-slate-800 font-mono text-[10px] text-indigo-400">
+                                                    {office.code || 'N/A'}
+                                                </span>
                                             </div>
-                                        </td>
+                                        </div>
+
+                                        <div className="flex items-center gap-1.5 shrink-0">
+                                            <button
+                                                type="button"
+                                                onClick={() => openEditModal(office)}
+                                                className="p-2 bg-slate-950 hover:bg-indigo-600/20 text-slate-300 hover:text-indigo-400 border border-slate-800 hover:border-indigo-500/40 rounded-xl transition cursor-pointer"
+                                                title="Edit Office"
+                                            >
+                                                <HiPencilSquare className="w-4 h-4" />
+                                            </button>
+                                            <button
+                                                type="button"
+                                                onClick={() => {
+                                                    setOfficeToDelete(office);
+                                                    setShowDeleteModal(true);
+                                                }}
+                                                className="p-2 bg-slate-950 hover:bg-rose-600/20 text-slate-300 hover:text-rose-400 border border-slate-800 hover:border-rose-500/40 rounded-xl transition cursor-pointer"
+                                                title="Delete Office"
+                                            >
+                                                <HiTrash className="w-4 h-4" />
+                                            </button>
+                                        </div>
+                                    </div>
+
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px] text-slate-400 bg-slate-950/60 p-3 rounded-xl border border-slate-800/70">
+                                        <div className="flex items-center gap-1.5 min-w-0">
+                                            <HiUser className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+                                            <span className="truncate text-slate-300 font-medium">{office.headName || 'Unassigned'}</span>
+                                        </div>
+                                        <div className="flex items-center gap-1.5 min-w-0">
+                                            <HiMapPin className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+                                            <span className="truncate text-slate-300">{office.location || 'Bati City Hall'}</span>
+                                        </div>
+                                        <div className="flex items-center gap-1.5 min-w-0 font-mono">
+                                            <HiEnvelope className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+                                            <span className="truncate">{office.email || 'No email'}</span>
+                                        </div>
+                                        <div className="flex items-center gap-1.5 min-w-0 font-mono">
+                                            <HiPhone className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+                                            <span className="truncate">{office.phone || 'No phone'}</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+
+                        {/* Desktop Table View (>= md) */}
+                        <div className="hidden md:block w-full overflow-x-auto">
+                            <table className="w-full text-left border-collapse text-xs">
+                                <thead className="bg-slate-950">
+                                    <tr className="border-b border-slate-800/80 text-[10px] font-extrabold text-slate-400 uppercase tracking-widest">
+                                        <th className="py-3.5 px-4">Department & Code</th>
+                                        <th className="py-3.5 px-4">Sector Head</th>
+                                        <th className="py-3.5 px-4">Contact Details</th>
+                                        <th className="py-3.5 px-4">Location</th>
+                                        <th className="py-3.5 px-4 text-right">Actions</th>
                                     </tr>
-                                ))}
-                            </tbody>
-                        </table>
-                    </div>
+                                </thead>
+                                <tbody className="divide-y divide-slate-800/50">
+                                    {currentOffices.map((office) => (
+                                        <tr key={office._id} className="hover:bg-slate-950/40 transition-colors group">
+                                            <td className="py-3 px-4">
+                                                <div className="flex items-center gap-3">
+                                                    {(office.profileImage || office.profilePic) ? (
+                                                        <img
+                                                            src={(office.profileImage || office.profilePic).startsWith('http') ? (office.profileImage || office.profilePic) : `http://localhost:5000${office.profileImage || office.profilePic}`}
+                                                            alt={office.name}
+                                                            style={{ borderRadius: '50%' }}
+                                                            className="w-9 h-9 rounded-full object-cover border border-indigo-500/40 shrink-0"
+                                                        />
+                                                    ) : (
+                                                        <div
+                                                            style={{ borderRadius: '50%' }}
+                                                            className="w-9 h-9 rounded-full bg-indigo-500/15 border border-indigo-500/30 text-indigo-300 font-bold text-xs flex items-center justify-center shrink-0"
+                                                        >
+                                                            {office.name ? office.name.charAt(0).toUpperCase() : 'S'}
+                                                        </div>
+                                                    )}
+                                                    <div className="space-y-0.5 min-w-0">
+                                                        <p className="font-bold text-white text-xs group-hover:text-indigo-300 transition truncate">
+                                                            {office.name}
+                                                        </p>
+                                                        <span className="inline-block bg-slate-950 px-2 py-0.5 rounded border border-slate-800 font-mono text-[10px] text-indigo-400">
+                                                            {office.code || 'N/A'}
+                                                        </span>
+                                                    </div>
+                                                </div>
+                                            </td>
+                                            <td className="py-3 px-4">
+                                                <div className="flex items-center gap-1.5 text-slate-300 font-medium">
+                                                    <HiUser className="w-3.5 h-3.5 text-slate-500" />
+                                                    <span>{office.headName || 'Unassigned'}</span>
+                                                </div>
+                                            </td>
+                                            <td className="py-3 px-4 space-y-0.5 text-slate-400 font-mono text-[11px]">
+                                                <div className="flex items-center gap-1.5">
+                                                    <HiEnvelope className="w-3.5 h-3.5 text-slate-500" />
+                                                    <span>{office.email || 'No email'}</span>
+                                                </div>
+                                                <div className="flex items-center gap-1.5">
+                                                    <HiPhone className="w-3.5 h-3.5 text-slate-500" />
+                                                    <span>{office.phone || 'No phone'}</span>
+                                                </div>
+                                            </td>
+                                            <td className="py-3 px-4 text-slate-300 font-medium">
+                                                {office.location || 'Bati City Hall'}
+                                            </td>
+                                            <td className="py-3 px-4 text-right">
+                                                <div className="flex items-center justify-end gap-1.5">
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => openEditModal(office)}
+                                                        className="p-1.5 bg-slate-950 hover:bg-indigo-600/20 text-slate-300 hover:text-indigo-400 border border-slate-800 hover:border-indigo-500/40 rounded-xl transition cursor-pointer shadow-sm active:scale-95"
+                                                        title="Edit Office"
+                                                    >
+                                                        <HiPencilSquare className="w-4 h-4" />
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => {
+                                                            setOfficeToDelete(office);
+                                                            setShowDeleteModal(true);
+                                                        }}
+                                                        className="p-1.5 bg-slate-950 hover:bg-rose-600/20 text-slate-300 hover:text-rose-400 border border-slate-800 hover:border-rose-500/40 rounded-xl transition cursor-pointer shadow-sm active:scale-95"
+                                                        title="Delete Office"
+                                                    >
+                                                        <HiTrash className="w-4 h-4" />
+                                                    </button>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    </>
                 )}
 
                 {/* --- PAGINATION FOOTER --- */}
                 {totalPages > 1 && (
-                    <div className="flex items-center justify-between px-6 py-3 bg-slate-950/80 border-t border-slate-800/80 text-xs text-slate-400">
+                    <div className="flex flex-col sm:flex-row items-center justify-between gap-3 px-4 sm:px-6 py-3 bg-slate-950/80 border-t border-slate-800/80 text-xs text-slate-400">
                         <div>
                             Showing <span className="text-white font-semibold">{indexOfFirstItem + 1}</span> to{' '}
                             <span className="text-white font-semibold">
@@ -424,14 +610,14 @@ const CreatSectore = () => {
                             <span className="text-white font-semibold">{filteredOffices.length}</span> entries
                         </div>
 
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center justify-center gap-2">
                             <button
                                 onClick={() => setCurrentPage((prev) => Math.max(prev - 1, 1))}
                                 disabled={currentPage === 1}
                                 className="px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-800 text-slate-300 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-800 transition flex items-center gap-1 cursor-pointer"
                             >
                                 <HiChevronLeft className="w-4 h-4" />
-                                Previous
+                                <span className="hidden xs:inline">Previous</span>
                             </button>
 
                             <span className="px-3 py-1.5 bg-indigo-600/10 border border-indigo-500/20 rounded-xl text-indigo-300 font-semibold">
@@ -443,7 +629,7 @@ const CreatSectore = () => {
                                 disabled={currentPage === totalPages}
                                 className="px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-800 text-slate-300 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-800 transition flex items-center gap-1 cursor-pointer"
                             >
-                                Next
+                                <span className="hidden xs:inline">Next</span>
                                 <HiChevronRight className="w-4 h-4" />
                             </button>
                         </div>
@@ -453,12 +639,12 @@ const CreatSectore = () => {
 
             {/* --- ADD / EDIT MODAL --- */}
             {(showAddModal || showEditModal) && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md animate-fadeIn overflow-y-auto">
-                    <div className="bg-slate-900 border border-slate-800 rounded-3xl p-6 md:p-8 w-full max-w-xl shadow-2xl space-y-6 my-8">
-                        <div className="flex items-center justify-between border-b border-slate-800 pb-4">
+                <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-2.5 sm:p-4 bg-slate-950/80 backdrop-blur-md animate-fadeIn overflow-y-auto">
+                    <div className="bg-slate-900 border border-slate-800 rounded-2xl sm:rounded-3xl p-4 sm:p-6 md:p-8 w-full max-w-xl shadow-2xl space-y-5 my-auto max-h-[92dvh] overflow-y-auto">
+                        <div className="flex items-center justify-between border-b border-slate-800">
                             <div className="flex items-center gap-3">
                                 <span className="p-3 bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 rounded-2xl">
-                                    <HiSparkles className="w-6 h-6" />
+                                    <HiBuildingOffice2 className="w-6 h-6" />
                                 </span>
                                 <div>
                                     <h3 className="text-white font-bold text-base">
@@ -475,101 +661,203 @@ const CreatSectore = () => {
                             </button>
                         </div>
 
-                        <form onSubmit={showAddModal ? handleCreateOffice : handleUpdateOffice} className="space-y-4 text-xs">
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                                <div className="space-y-1">
-                                    <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider">Office Name *</label>
+                        <form
+                            onSubmit={showAddModal ? handleCreateOffice : handleUpdateOffice}
+                            className="w-full max-w-2xl mx-auto min-w-0 overflow-x-hidden space-y-4 sm:space-y-5 text-sm sm:text-xs"
+                        >
+                            {/* Sector Profile / Emblem Upload */}
+                            <div className="flex flex-col sm:flex-row items-center gap-3.5 sm:gap-4 p-3.5 sm:p-4 rounded-2xl bg-slate-950/70 border border-slate-800 min-w-0">
+                                {profilePreview ? (
+                                    <img
+                                        src={profilePreview}
+                                        alt="Sector Emblem"
+                                        className="w-16 h-16 sm:w-14 sm:h-14 rounded-full object-cover border-2 border-indigo-500/50 shrink-0"
+                                    />
+                                ) : (
+                                    <div className="w-16 h-16 sm:w-14 sm:h-14 rounded-full bg-indigo-500/15 border border-indigo-500/30 flex items-center justify-center text-indigo-300 font-bold text-lg sm:text-base shrink-0">
+                                        {formData.name ? formData.name.charAt(0).toUpperCase() : 'S'}
+                                    </div>
+                                )}
+
+                                <div className="flex-1 min-w-0 w-full text-center sm:text-left">
+                                    <p className="text-xs sm:text-[11px] font-bold text-slate-200 truncate">
+                                        Sector Profile Emblem
+                                    </p>
+                                    <p className="text-[11px] sm:text-[10px] text-slate-400 mb-2.5 leading-snug break-words">
+                                        Upload a circular department logo or office photo (PNG/JPG)
+                                    </p>
+                                    <label className="inline-flex items-center justify-center w-full sm:w-auto gap-1.5 px-3.5 py-2 sm:py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs sm:text-[11px] font-semibold cursor-pointer transition active:scale-[0.98]">
+                                        <span>Choose Sector Image</span>
+                                        <input
+                                            type="file"
+                                            accept="image/*"
+                                            className="hidden"
+                                            onChange={(e) => {
+                                                const file = e.target.files?.[0];
+                                                if (file) {
+                                                    setProfileFile(file);
+                                                    setProfilePreview(URL.createObjectURL(file));
+                                                }
+                                            }}
+                                        />
+                                    </label>
+                                </div>
+                            </div>
+
+                            {/* Office Name & Department Code */}
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-3 min-w-0">
+                                <div className="space-y-1.5 min-w-0">
+                                    <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                                        Office Name *
+                                    </label>
                                     <input
                                         type="text"
                                         value={formData.name}
                                         onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                                         required
                                         placeholder="e.g. IT & Innovation Bureau"
-                                        className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/50"
+                                        className="w-full min-w-0 bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm sm:text-xs text-slate-200 placeholder:text-slate-600 focus:outline-none focus:ring-2 focus:ring-indigo-500/50"
                                     />
                                 </div>
-                                <div className="space-y-1">
-                                    <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider">Department Code *</label>
+                                <div className="space-y-1.5 min-w-0">
+                                    <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                                        Department Code *
+                                    </label>
                                     <input
                                         type="text"
                                         value={formData.code}
                                         onChange={(e) => setFormData({ ...formData, code: e.target.value })}
                                         required
                                         placeholder="e.g. IT-01"
-                                        className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/50"
+                                        className="w-full min-w-0 bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm sm:text-xs text-slate-200 placeholder:text-slate-600 focus:outline-none focus:ring-2 focus:ring-indigo-500/50"
                                     />
                                 </div>
                             </div>
 
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                                <div className="space-y-1">
-                                    <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider">Sector Head</label>
+                            {/* Sector Head & Location */}
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-3 min-w-0">
+                                <div className="space-y-1.5 min-w-0">
+                                    <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                                        Sector Head
+                                    </label>
                                     <input
                                         type="text"
                                         value={formData.headName}
                                         onChange={(e) => setFormData({ ...formData, headName: e.target.value })}
                                         placeholder="e.g. Ahmed Omer"
-                                        className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/50"
+                                        className="w-full min-w-0 bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm sm:text-xs text-slate-200 placeholder:text-slate-600 focus:outline-none focus:ring-2 focus:ring-indigo-500/50"
                                     />
                                 </div>
-                                <div className="space-y-1">
-                                    <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider">Location / Block</label>
+                                <div className="space-y-1.5 min-w-0">
+                                    <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                                        Location / Block
+                                    </label>
                                     <input
                                         type="text"
                                         value={formData.location}
                                         onChange={(e) => setFormData({ ...formData, location: e.target.value })}
                                         placeholder="e.g. Main City Hall, Floor 2"
-                                        className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/50"
+                                        className="w-full min-w-0 bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm sm:text-xs text-slate-200 placeholder:text-slate-600 focus:outline-none focus:ring-2 focus:ring-indigo-500/50"
                                     />
                                 </div>
                             </div>
 
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                                <div className="space-y-1">
-                                    <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider">Email Address</label>
+                            {/* Email & Phone */}
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-3 min-w-0">
+                                <div className="space-y-1.5 min-w-0">
+                                    <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                                        Email Address
+                                    </label>
                                     <input
                                         type="email"
                                         value={formData.email}
                                         onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                                         placeholder="sector@bati.gov.et"
-                                        className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/50"
+                                        className="w-full min-w-0 bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm sm:text-xs text-slate-200 placeholder:text-slate-600 focus:outline-none focus:ring-2 focus:ring-indigo-500/50"
                                     />
                                 </div>
-                                <div className="space-y-1">
-                                    <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider">Phone Number</label>
+                                <div className="space-y-1.5 min-w-0">
+                                    <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                                        Phone Number
+                                    </label>
                                     <input
-                                        type="text"
+                                        type="tel"
                                         value={formData.phone}
                                         onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
                                         placeholder="+251 ..."
-                                        className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/50"
+                                        className="w-full min-w-0 bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm sm:text-xs text-slate-200 placeholder:text-slate-600 focus:outline-none focus:ring-2 focus:ring-indigo-500/50"
                                     />
                                 </div>
                             </div>
 
-                            <div className="space-y-1">
-                                <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider">Description / Services</label>
+                            {/* Description */}
+                            <div className="space-y-1.5 min-w-0">
+                                <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                                    Description / Services
+                                </label>
                                 <textarea
-                                    rows="3"
+                                    rows={3}
                                     value={formData.description}
                                     onChange={(e) => setFormData({ ...formData, description: e.target.value })}
                                     placeholder="Briefly describe the responsibilities of this sector office..."
-                                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/50 leading-relaxed"
-                                ></textarea>
+                                    className="w-full min-w-0 bg-slate-950 border border-slate-800 rounded-xl p-3 text-sm sm:text-xs text-slate-200 placeholder:text-slate-600 focus:outline-none focus:ring-2 focus:ring-indigo-500/50 leading-relaxed resize-y"
+                                />
                             </div>
 
-                            <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-800">
+                            {/* Operating Hours & Working Days */}
+                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3.5 rounded-2xl bg-slate-950/60 border border-slate-800 min-w-0">
+                                <div className="space-y-1.5 min-w-0">
+                                    <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                                        Opens (24h)
+                                    </label>
+                                    <input
+                                        type="time"
+                                        value={formData.operatingStart}
+                                        onChange={(e) => setFormData({ ...formData, operatingStart: e.target.value })}
+                                        className="w-full min-w-0 bg-slate-900 border border-slate-800 rounded-xl px-3 py-2.5 sm:py-2 text-sm sm:text-xs text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/50"
+                                    />
+                                </div>
+                                <div className="space-y-1.5 min-w-0">
+                                    <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                                        Closes (24h)
+                                    </label>
+                                    <input
+                                        type="time"
+                                        value={formData.operatingEnd}
+                                        onChange={(e) => setFormData({ ...formData, operatingEnd: e.target.value })}
+                                        className="w-full min-w-0 bg-slate-900 border border-slate-800 rounded-xl px-3 py-2.5 sm:py-2 text-sm sm:text-xs text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/50"
+                                    />
+                                </div>
+                                <div className="space-y-1.5 min-w-0">
+                                    <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                                        Working Days
+                                    </label>
+                                    <input
+                                        type="text"
+                                        value={formData.operatingDays}
+                                        onChange={(e) => setFormData({ ...formData, operatingDays: e.target.value })}
+                                        placeholder="Mon, Tue, Wed, Thu, Fri"
+                                        className="w-full min-w-0 bg-slate-900 border border-slate-800 rounded-xl px-3 py-2.5 sm:py-2 text-sm sm:text-xs text-slate-200 placeholder:text-slate-600 focus:outline-none focus:ring-2 focus:ring-indigo-500/50"
+                                    />
+                                </div>
+                            </div>
+
+                            {/* Action Buttons */}
+                            <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2.5 sm:gap-3 pt-3.5 border-t border-slate-800">
                                 <button
                                     type="button"
-                                    onClick={() => { setShowAddModal(false); setShowEditModal(false); }}
-                                    className="px-4 py-2.5 rounded-xl bg-slate-800 text-slate-300 hover:bg-slate-700 text-xs font-semibold transition cursor-pointer"
+                                    onClick={() => {
+                                        setShowAddModal(false);
+                                        setShowEditModal(false);
+                                    }}
+                                    className="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-slate-800 text-slate-300 hover:bg-slate-700 text-xs font-semibold transition cursor-pointer text-center"
                                 >
                                     Cancel
                                 </button>
                                 <button
                                     type="submit"
                                     disabled={actionLoading}
-                                    className="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-lg shadow-indigo-600/20 transition cursor-pointer disabled:opacity-50 active:scale-95"
+                                    className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-lg shadow-indigo-600/20 transition cursor-pointer disabled:opacity-50 active:scale-[0.98] text-center"
                                 >
                                     {actionLoading ? 'Saving...' : showAddModal ? 'Create Office' : 'Save Changes'}
                                 </button>
@@ -581,35 +869,35 @@ const CreatSectore = () => {
 
             {/* --- DELETE CONFIRMATION MODAL --- */}
             {showDeleteModal && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md animate-fadeIn">
-                    <div className="bg-slate-900 border border-slate-800 rounded-3xl p-6 w-full max-w-md shadow-2xl space-y-5">
-                        <div className="flex items-center justify-between">
-                            <div className="flex items-center gap-3">
-                                <span className="p-3 bg-rose-500/10 border border-rose-500/20 text-rose-400 rounded-2xl">
+                <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-3 sm:p-4 bg-slate-950/80 backdrop-blur-md animate-fadeIn overflow-y-auto">
+                    <div className="bg-slate-900 border border-slate-800 rounded-2xl sm:rounded-3xl p-5 sm:p-6 w-full max-w-md shadow-2xl space-y-5 my-auto max-h-[92dvh] overflow-y-auto">
+                        <div className="flex items-center justify-between gap-2">
+                            <div className="flex items-center gap-3 min-w-0">
+                                <span className="p-3 bg-rose-500/10 border border-rose-500/20 text-rose-400 rounded-2xl shrink-0">
                                     <HiExclamationTriangle className="w-6 h-6" />
                                 </span>
-                                <div>
+                                <div className="min-w-0">
                                     <h3 className="text-white font-bold text-base">Confirm Deletion</h3>
                                     <p className="text-xs text-slate-400">This action is permanent and cannot be undone.</p>
                                 </div>
                             </div>
                             <button
                                 onClick={() => setShowDeleteModal(false)}
-                                className="text-slate-400 hover:text-white p-1.5 rounded-xl bg-slate-800/50 hover:bg-slate-800 transition cursor-pointer"
+                                className="text-slate-400 hover:text-white p-1.5 rounded-xl bg-slate-800/50 hover:bg-slate-800 transition cursor-pointer shrink-0"
                             >
                                 <HiXMark className="w-5 h-5" />
                             </button>
                         </div>
 
-                        <p className="text-xs text-slate-300 bg-slate-950/60 p-4 rounded-2xl border border-slate-800/80 leading-relaxed">
+                        <p className="text-xs text-slate-300 bg-slate-950/60 p-4 rounded-2xl border border-slate-800/80 leading-relaxed break-words">
                             Are you sure you want to remove <strong className="text-white">"{officeToDelete?.name}"</strong> from the municipal registry?
                         </p>
 
-                        <div className="flex items-center justify-end gap-3 pt-2">
+                        <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2.5 sm:gap-3 pt-2">
                             <button
                                 type="button"
                                 onClick={() => setShowDeleteModal(false)}
-                                className="px-4 py-2.5 rounded-xl bg-slate-800 text-slate-300 hover:bg-slate-700 text-xs font-semibold transition cursor-pointer"
+                                className="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-slate-800 text-slate-300 hover:bg-slate-700 text-xs font-semibold transition cursor-pointer text-center"
                             >
                                 Cancel
                             </button>
@@ -617,7 +905,7 @@ const CreatSectore = () => {
                                 type="button"
                                 onClick={handleDeleteOffice}
                                 disabled={actionLoading}
-                                className="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold shadow-lg shadow-rose-600/20 transition cursor-pointer disabled:opacity-50 active:scale-95"
+                                className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold shadow-lg shadow-rose-600/20 transition cursor-pointer disabled:opacity-50 active:scale-95 text-center"
                             >
                                 {actionLoading ? 'Deleting...' : 'Yes, Delete Office'}
                             </button>

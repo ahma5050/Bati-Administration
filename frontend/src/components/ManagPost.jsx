@@ -230,18 +230,18 @@ const ManagPost = () => {
   };
 
   return (
-    <div className="p-4 md:p-8 w-full max-w-7xl mx-auto space-y-6 text-slate-100 font-sans selection:bg-indigo-500 selection:text-white">
+    <div className="p-1 sm:p-4 md:p-8 w-full max-w-7xl mx-auto space-y-5 sm:space-y-6 text-slate-100 font-sans selection:bg-indigo-500 selection:text-white">
 
       {/* Header Banner */}
-      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-slate-950 via-slate-900 to-indigo-950/80 p-6 md:p-8 border border-slate-800/80 shadow-2xl backdrop-blur-2xl">
+      <div className="relative overflow-hidden rounded-2xl sm:rounded-3xl bg-gradient-to-r from-slate-950 via-slate-900 to-indigo-950/80 p-4 sm:p-6 md:p-8 border border-slate-800/80 shadow-2xl backdrop-blur-2xl">
         <div className="absolute -right-10 -top-10 w-64 h-64 bg-indigo-500/10 rounded-full blur-3xl pointer-events-none"></div>
-        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
-          <div className="space-y-2">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 text-xs font-semibold tracking-wide uppercase">
-
-              <span>Municipal Communication Hub</span>
+        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4 sm:gap-6">
+          <div className="space-y-2 min-w-0">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 text-[11px] sm:text-xs font-semibold tracking-wide uppercase">
+              <HiMegaphone className="w-3.5 h-3.5 shrink-0" />
+              <span className="truncate">Municipal Communication Hub</span>
             </div>
-            <h1 className="text-2xl md:text-3xl font-black text-white tracking-tight">
+            <h1 className="text-xl sm:text-2xl md:text-3xl font-black text-white tracking-tight">
               {isSuperAdmin ? 'Super Admin: Manage All Portal Posts' : 'Manage My Department Posts'}
             </h1>
             <p className="text-xs md:text-sm text-slate-400 max-w-xl leading-relaxed">
@@ -254,7 +254,7 @@ const ManagPost = () => {
           <button
             type="button"
             onClick={fetchPosts}
-            className="self-start md:self-auto px-4 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-2xl text-xs font-bold transition shadow-lg shadow-indigo-600/25 flex items-center gap-2 cursor-pointer border border-indigo-400/20 active:scale-95"
+            className="w-full sm:w-auto justify-center md:self-auto px-4 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-2xl text-xs font-bold transition shadow-lg shadow-indigo-600/25 flex items-center gap-2 cursor-pointer border border-indigo-400/20 active:scale-95 shrink-0"
           >
             <HiArrowPath className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
             <span>Sync Content</span>
@@ -264,23 +264,23 @@ const ManagPost = () => {
 
       {/* Notifications */}
       {successMessage && (
-        <div className="flex items-center gap-3 p-4 bg-emerald-500/10 border border-emerald-500/30 rounded-2xl text-emerald-300 text-xs font-semibold shadow-xl backdrop-blur-lg animate-fadeIn">
-
+        <div className="flex items-center gap-3 p-3.5 sm:p-4 bg-emerald-500/10 border border-emerald-500/30 rounded-2xl text-emerald-300 text-xs font-semibold shadow-xl backdrop-blur-lg animate-fadeIn">
+          <HiCheckCircle className="w-5 h-5 flex-shrink-0 text-emerald-400" />
           <span>{successMessage}</span>
         </div>
       )}
 
       {errorMessage && (
-        <div className="flex items-center gap-3 p-4 bg-rose-500/10 border border-rose-500/30 rounded-2xl text-rose-300 text-xs font-semibold shadow-xl backdrop-blur-lg animate-fadeIn">
-
+        <div className="flex items-center gap-3 p-3.5 sm:p-4 bg-rose-500/10 border border-rose-500/30 rounded-2xl text-rose-300 text-xs font-semibold shadow-xl backdrop-blur-lg animate-fadeIn">
+          <HiExclamationTriangle className="w-5 h-5 flex-shrink-0 text-rose-400" />
           <span>{errorMessage}</span>
         </div>
       )}
 
       {/* Filter and Search Bar */}
-      <div className="bg-slate-900/90 border border-slate-800 p-4 rounded-2xl shadow-xl flex flex-col md:flex-row gap-3 items-center justify-between">
-        <div className="relative w-full md:w-72">
-
+      <div className="bg-slate-900/90 border border-slate-800 p-3.5 sm:p-4 rounded-2xl shadow-xl flex flex-col lg:flex-row gap-3 items-stretch lg:items-center justify-between">
+        <div className="relative w-full lg:w-72 min-w-0">
+          <HiMagnifyingGlass className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="text"
             placeholder="Search title, content, or publisher..."
@@ -290,59 +290,59 @@ const ManagPost = () => {
           />
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5 w-full md:w-auto">
-          <div className="flex items-center gap-1.5 bg-slate-950 border border-slate-800 rounded-xl px-3 py-1.5 text-xs text-slate-400">
-
+        <div className="grid grid-cols-1 sm:grid-cols-3 lg:flex items-stretch lg:items-center gap-2.5 w-full lg:w-auto min-w-0">
+          <div className="w-full lg:w-52 min-w-0 flex items-center gap-2 bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-400">
+            <HiBuildingOffice2 className="w-3.5 h-3.5 text-indigo-400 flex-shrink-0" />
             <select
               value={sectorFilter}
               onChange={(e) => setSectorFilter(e.target.value)}
-              className="bg-transparent text-slate-200 focus:outline-none cursor-pointer font-medium max-w-xs truncate"
+              className="w-full min-w-0 bg-transparent text-slate-200 focus:outline-none cursor-pointer font-medium truncate"
             >
-              <option value="all" className="bg-slate-900">All Sectors</option>
+              <option value="all">All Sectors</option>
               {availableSectors.map((sec) => (
-                <option key={sec._id || sec.code || sec.name} value={sec.name} className="bg-slate-900">
+                <option key={sec._id || sec.code || sec.name} value={sec.name}>
                   {sec.name}
                 </option>
               ))}
             </select>
           </div>
 
-          <div className="flex items-center gap-1.5 bg-slate-950 border border-slate-800 rounded-xl px-3 py-1.5 text-xs text-slate-400">
-
+          <div className="w-full lg:w-40 min-w-0 flex items-center gap-2 bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-400">
+            <HiFunnel className="w-3.5 h-3.5 text-indigo-400 flex-shrink-0" />
             <select
               value={categoryFilter}
               onChange={(e) => setCategoryFilter(e.target.value)}
-              className="bg-transparent text-slate-200 focus:outline-none cursor-pointer font-medium"
+              className="w-full min-w-0 bg-transparent text-slate-200 focus:outline-none cursor-pointer font-medium truncate"
             >
-              <option value="all" className="bg-slate-900">All Categories</option>
-              <option value="announcement" className="bg-slate-900">Announcement</option>
-              <option value="infrastructure" className="bg-slate-900"> Infrastructure</option>
-              <option value="bureau" className="bg-slate-900"> Bureau</option>
-              <option value="community" className="bg-slate-900"> Community</option>
-              <option value="technology" className="bg-slate-900"> IT & Digital</option>
+              <option value="all">All Categories</option>
+              <option value="announcement">Announcement</option>
+              <option value="infrastructure">Infrastructure</option>
+              <option value="bureau">Bureau</option>
+              <option value="community">Community</option>
+              <option value="technology">IT &amp; Digital</option>
             </select>
           </div>
 
-          <div className="flex items-center gap-1.5 bg-slate-950 border border-slate-800 rounded-xl px-3 py-1.5 text-xs text-slate-400">
-
+          <div className="w-full lg:w-36 min-w-0 flex items-center gap-2 bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-400">
+            <HiTag className="w-3.5 h-3.5 text-amber-400 flex-shrink-0" />
             <select
               value={priorityFilter}
               onChange={(e) => setPriorityFilter(e.target.value)}
-              className="bg-transparent text-slate-200 focus:outline-none cursor-pointer font-medium"
+              className="w-full min-w-0 bg-transparent text-slate-200 focus:outline-none cursor-pointer font-medium truncate"
             >
-              <option value="all" className="bg-slate-900">All Priorities</option>
-              <option value="standard" className="bg-slate-900">Standard</option>
-              <option value="urgent" className="bg-slate-900">Urgent</option>
-              <option value="featured" className="bg-slate-900">Featured</option>
+              <option value="all">All Priorities</option>
+              <option value="standard">Standard</option>
+              <option value="urgent">Urgent</option>
+              <option value="featured">Featured</option>
             </select>
           </div>
         </div>
       </div>
 
       {/* Main Content Table Container */}
-      <div className="bg-slate-900/90 border border-slate-800/80 rounded-3xl shadow-2xl overflow-hidden backdrop-blur-xl">
+      <div className="bg-slate-900/90 border border-slate-800/80 rounded-2xl sm:rounded-3xl shadow-2xl overflow-hidden backdrop-blur-xl">
         {loading ? (
-          <div className="flex flex-col items-center justify-center p-16 space-y-3">
+          <div className="flex flex-col items-center justify-center p-12 sm:p-16 space-y-3">
             <div className="relative w-10 h-10">
               <div className="absolute inset-0 rounded-full border-2 border-indigo-500/20"></div>
               <div className="absolute inset-0 rounded-full border-2 border-indigo-500 border-t-transparent animate-spin"></div>
@@ -350,9 +350,9 @@ const ManagPost = () => {
             <p className="text-xs text-slate-400 font-medium tracking-wide">Syncing records with server...</p>
           </div>
         ) : filteredPosts.length === 0 ? (
-          <div className="flex flex-col items-center justify-center p-16 space-y-3 text-center">
-            <div className="p-4 bg-slate-950 rounded-2xl border border-slate-800 text-slate-600">
-
+          <div className="flex flex-col items-center justify-center p-12 sm:p-16 space-y-3 text-center">
+            <div className="p-4 bg-slate-950 rounded-2xl border border-slate-800 text-slate-500">
+              <HiDocumentText className="w-8 h-8" />
             </div>
             <h3 className="text-sm font-bold text-slate-200">No Matching Posts Found</h3>
             <p className="text-xs text-slate-500 max-w-sm">
@@ -360,8 +360,97 @@ const ManagPost = () => {
             </p>
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse text-xs">
+          <>
+            {/* Mobile Cards View (< md) */}
+            <div className="md:hidden divide-y divide-slate-800/70">
+              {filteredPosts.map((post) => (
+                <div key={`mob-${post._id}`} className="p-4 space-y-3 hover:bg-slate-950/40 transition-colors">
+                  <div className="flex items-start gap-3">
+                    <div className="relative w-14 h-14 rounded-xl bg-slate-950 border border-slate-800 overflow-hidden flex items-center justify-center shrink-0">
+                      {post.mediaUrl ? (
+                        post.mediaType === 'video' ? (
+                          <div className="flex flex-col items-center justify-center text-violet-400">
+                            <HiVideoCamera className="w-5 h-5" />
+                            <span className="text-[8px] font-black uppercase mt-0.5">Video</span>
+                          </div>
+                        ) : (
+                          <img
+                            src={`/${post.mediaUrl}`}
+                            alt={post.title}
+                            className="w-full h-full object-cover"
+                            onError={(e) => { e.target.src = 'https://via.placeholder.com/150'; }}
+                          />
+                        )
+                      ) : (
+                        <HiPhoto className="w-5 h-5 text-slate-700" />
+                      )}
+                    </div>
+
+                    <div className="min-w-0 flex-1 space-y-1.5">
+                      <p className="font-bold text-white text-xs leading-snug break-words">
+                        {post.title}
+                      </p>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="px-2 py-0.5 bg-indigo-950/80 border border-indigo-800/60 rounded text-[10px] font-bold text-indigo-300 max-w-full truncate">
+                          {post.sector || 'Administration'}
+                        </span>
+                        <span className="px-2 py-0.5 bg-indigo-500/10 border border-indigo-500/20 text-indigo-300 font-semibold text-[10px] rounded capitalize">
+                          {post.category}
+                        </span>
+                        <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold capitalize border ${post.priority === 'urgent'
+                          ? 'bg-rose-500/10 text-rose-400 border-rose-500/20'
+                          : post.priority === 'featured'
+                            ? 'bg-amber-500/10 text-amber-400 border-amber-500/20'
+                            : 'bg-slate-800/80 text-slate-300 border-slate-700/80'
+                          }`}>
+                          {post.priority}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-800/60">
+                    <div className="flex items-center gap-2 min-w-0 text-[11px] text-slate-400">
+                      {post.poster?.avatar ? (
+                        <img src={post.poster.avatar} alt="Poster" className="w-5 h-5 rounded-full object-cover border border-indigo-500/40 shrink-0" />
+                      ) : (
+                        <HiUserCircle className="w-5 h-5 text-indigo-400 shrink-0" />
+                      )}
+                      <span className="truncate font-semibold text-slate-200 max-w-[130px]">
+                        {post.poster?.name || 'Municipal Admin'}
+                      </span>
+                      <span className="text-slate-600">•</span>
+                      <span className="font-mono text-[10px] text-slate-400 whitespace-nowrap">
+                        {new Date(post.createdAt).toLocaleDateString()}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => openEditModal(post)}
+                        className="p-2 bg-slate-950 hover:bg-indigo-600/20 text-slate-300 hover:text-indigo-400 border border-slate-800 hover:border-indigo-500/40 rounded-xl transition cursor-pointer"
+                        title="Edit Post Content"
+                      >
+                        <HiPencilSquare className="w-4 h-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => openDeleteModal(post)}
+                        className="p-2 bg-slate-950 hover:bg-rose-600/20 text-slate-300 hover:text-rose-400 border border-slate-800 hover:border-rose-500/40 rounded-xl transition cursor-pointer"
+                        title="Delete Post"
+                      >
+                        <HiTrash className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Desktop Table View (>= md) */}
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full text-left border-collapse text-xs">
               <thead>
                 <tr className="bg-slate-950/90 border-b border-slate-800/80 text-[10px] font-extrabold text-slate-400 uppercase tracking-widest">
                   <th className="py-4 px-4">Preview</th>
@@ -485,47 +574,48 @@ const ManagPost = () => {
               </tbody>
             </table>
           </div>
+          </>
         )}
       </div>
 
       {/* --- DELETE CONFIRMATION MODAL --- */}
       {showDeleteModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md animate-fadeIn">
-          <div className="bg-slate-900 border border-slate-800 rounded-3xl p-6 w-full max-w-md shadow-2xl space-y-5">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <span className="p-3 bg-rose-500/10 border border-rose-500/20 text-rose-400 rounded-2xl">
+        <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-3 sm:p-4 bg-slate-950/80 backdrop-blur-md animate-fadeIn overflow-y-auto">
+          <div className="bg-slate-900 border border-slate-800 rounded-2xl sm:rounded-3xl p-5 sm:p-6 w-full max-w-md shadow-2xl space-y-5 my-auto max-h-[92dvh] overflow-y-auto">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-3 min-w-0">
+                <span className="p-3 bg-rose-500/10 border border-rose-500/20 text-rose-400 rounded-2xl shrink-0">
                   <HiExclamationTriangle className="w-6 h-6" />
                 </span>
-                <div>
+                <div className="min-w-0">
                   <h3 className="text-white font-bold text-base">Confirm Deletion</h3>
                   <p className="text-xs text-slate-400">This action is permanent and cannot be undone.</p>
                 </div>
               </div>
               <button
                 onClick={() => setShowDeleteModal(false)}
-                className="text-slate-400 hover:text-white p-1.5 rounded-xl bg-slate-800/50 hover:bg-slate-800 transition cursor-pointer"
+                className="text-slate-400 hover:text-white p-1.5 rounded-xl bg-slate-800/50 hover:bg-slate-800 transition cursor-pointer shrink-0"
               >
                 <HiXMark className="w-5 h-5" />
               </button>
             </div>
 
-            <p className="text-xs text-slate-300 bg-slate-950/60 p-4 rounded-2xl border border-slate-800/80 leading-relaxed">
+            <p className="text-xs text-slate-300 bg-slate-950/60 p-4 rounded-2xl border border-slate-800/80 leading-relaxed break-words">
               Are you sure you want to remove <strong className="text-white">"{postToDelete?.title}"</strong> from the municipal database? All attached media will be unlinked.
             </p>
 
-            <div className="flex items-center justify-end gap-3 pt-2">
+            <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2.5 sm:gap-3 pt-2">
               <button
                 type="button"
                 onClick={() => setShowDeleteModal(false)}
-                className="px-4 py-2.5 rounded-xl bg-slate-800 text-slate-300 hover:bg-slate-700 text-xs font-semibold transition cursor-pointer"
+                className="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-slate-800 text-slate-300 hover:bg-slate-700 text-xs font-semibold transition cursor-pointer text-center"
               >
                 Cancel
               </button>
               <button
                 type="button"
                 onClick={handleDeletePost}
-                className="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold shadow-lg shadow-rose-600/20 transition cursor-pointer active:scale-95"
+                className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold shadow-lg shadow-rose-600/20 transition cursor-pointer active:scale-95 text-center"
               >
                 Yes, Delete Post
               </button>
@@ -536,8 +626,8 @@ const ManagPost = () => {
 
       {/* --- EDIT MODAL --- */}
       {showEditModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md animate-fadeIn overflow-y-auto">
-          <div className="bg-slate-900 border border-slate-800 rounded-3xl p-6 md:p-8 w-full max-w-2xl shadow-2xl space-y-6 my-8">
+        <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-2.5 sm:p-4 bg-slate-950/80 backdrop-blur-md animate-fadeIn overflow-y-auto">
+          <div className="bg-slate-900 border border-slate-800 rounded-2xl sm:rounded-3xl p-4 sm:p-6 md:p-8 w-full max-w-2xl shadow-2xl space-y-5 my-auto max-h-[92dvh] overflow-y-auto">
             <div className="flex items-center justify-between border-b border-slate-800 pb-4">
               <div className="flex items-center gap-3">
                 <span className="p-3 bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 rounded-2xl">
@@ -678,18 +768,18 @@ const ManagPost = () => {
                 ></textarea>
               </div>
 
-              <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-800">
+              <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2.5 sm:gap-3 pt-4 border-t border-slate-800">
                 <button
                   type="button"
                   onClick={() => setShowEditModal(false)}
-                  className="px-4 py-2.5 rounded-xl bg-slate-800 text-slate-300 hover:bg-slate-700 text-xs font-semibold transition cursor-pointer"
+                  className="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-slate-800 text-slate-300 hover:bg-slate-700 text-xs font-semibold transition cursor-pointer text-center"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={editLoading}
-                  className="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-lg shadow-indigo-600/25 transition cursor-pointer disabled:opacity-50 active:scale-95"
+                  className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-lg shadow-indigo-600/25 transition cursor-pointer disabled:opacity-50 active:scale-95 text-center"
                 >
                   {editLoading ? 'Saving Changes...' : 'Save Changes'}
                 </button>

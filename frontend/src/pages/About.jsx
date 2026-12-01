@@ -1,257 +1,261 @@
-import React from 'react'
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import BackButton from '@/components/BackButton';
 import {
   HiBuildingLibrary,
-  HiShieldCheck,
-  HiSparkles,
-  HiUserGroup,
   HiGlobeAlt,
   HiArrowRight,
-  HiComputerDesktop,
-  HiServerStack,
-  HiLockClosed,
-  HiBolt
-} from "react-icons/hi2"
+  HiCheckBadge,
+  HiScale,
+  HiMapPin
+} from 'react-icons/hi2';
+
+const PILLARS = [
+  {
+    step: '01',
+    title: 'Equitable Bilingual & Multicultural Service',
+    desc: 'Located in the Oromia Zone of the Amhara Region east of Dessie, Bati City Administration serves Amhara (~49.72%), Oromo (~48.98%), and visiting Afar communities across Amharic and Afaan Oromo with zero bureaucratic friction.',
+  },
+  {
+    step: '02',
+    title: 'Commerce, Livestock & Ecological Stewardship',
+    desc: 'From licensing Ethiopia’s famed weekly Monday cattle and camel market along the Dessie–Mille highway corridor to protecting the 53-hectare Aneba Zegba forest, civic workflows support sustainable regional growth.',
+  },
+  {
+    step: '03',
+    title: 'Verified Transparency & Citizen Accountability',
+    desc: 'Every public bulletin is issued by verified sector officers, civic service tickets are tracked through documented resolution, and the Municipal Sector Rating Index (MSRI) publishes real-time bureau performance.',
+  },
+];
+
+const GOVERNANCE_STANDARDS = [
+  {
+    label: 'Role-Based Access Control',
+    value: 'Kentiba Executive Oversight + 20 Isolated Sector Bureaus',
+    detail: 'Ensures strict departmental jurisdiction, audit logging, and citizen data protection.'
+  },
+  {
+    label: 'Cryptographic Verification',
+    value: 'ECDSA-P256 Official Identity Signatures',
+    detail: 'Verifies authorized municipal leaders and prevents impersonation across public announcements.'
+  },
+  {
+    label: 'Structured Service Resolution',
+    value: 'End-to-End Civic Ticket Lifecycle',
+    detail: 'Tracks every citizen issue from Open to In Progress to mandatory documented Resolution.'
+  },
+];
 
 const About = () => {
-  // Stats Data
-  const stats = [
-    { 
-      value: "100%", 
-      label: "Digital Access", 
-      sub: "24/7 Citizen Portal", 
-      icon: HiComputerDesktop,
-      badge: "Citizen Portal"
-    },
-    { 
-      value: "24/7", 
-      label: "Service Uptime", 
-      sub: "Secure Cloud Infra", 
-      icon: HiServerStack,
-      badge: "High Availability"
-    },
-    { 
-      value: "256-bit", 
-      label: "Encrypted Data", 
-      sub: "Gov Compliance", 
-      icon: HiLockClosed,
-      badge: "AES Standard"
-    },
-    { 
-      value: "Instant", 
-      label: "Public Permits", 
-      sub: "Streamlined Processing", 
-      icon: HiBolt,
-      badge: "Automated"
-    },
-  ]
-
-  // Pillars Data
-  const pillars = [
-    {
-      step: "01",
-      title: "Our Civic Mission",
-      desc: "To empower Bati City residents with reliable access to municipal documents, tax payments, public records, and administrative assistance with zero bureaucratic friction.",
-      icon: HiShieldCheck,
-      badge: "Foundation"
-    },
-    {
-      step: "02",
-      title: "Smart City Infrastructure",
-      desc: "Leveraging robust full-stack architecture and automated municipal workflows to eliminate paperwork queues and ensure rapid document verification across all departments.",
-      icon: HiSparkles,
-      badge: "Automation"
-    },
-    {
-      step: "03",
-      title: "Citizen-Centric Design",
-      desc: "Engineered with accessibility and transparency at its core, allowing all community members to participate in local government decisions and track municipal services in real time.",
-      icon: HiUserGroup,
-      badge: "Impact"
-    }
-  ]
+  const [imgSrc, setImgSrc] = useState(
+    'https://commons.wikimedia.org/wiki/Special:FilePath/Ethiopian_Highlands_01.jpg'
+  );
+  const [imgFailed, setImgFailed] = useState(false);
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 py-20 px-6 relative overflow-hidden selection:bg-indigo-600 selection:text-white">
-
-      {/* Background Ambient Indigo Glow Effects */}
-      <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[800px] h-[350px] bg-gradient-to-b from-indigo-600/20 via-indigo-900/10 to-transparent blur-3xl pointer-events-none -z-10" />
-      <div className="absolute top-1/3 left-0 w-72 h-72 bg-indigo-600/10 blur-3xl pointer-events-none -z-10" />
-      <div className="absolute bottom-1/4 right-0 w-96 h-96 bg-indigo-500/10 blur-3xl pointer-events-none -z-10" />
-
-      <div className="max-w-7xl mx-auto space-y-24">
-
-        {/* Header / Hero Section */}
-        <div className="text-center max-w-4xl mx-auto space-y-6">
-          <div className="inline-flex items-center gap-2 bg-indigo-600/10 border border-indigo-500/30 px-4 py-1.5 rounded-full text-xs font-semibold text-indigo-400 shadow-inner backdrop-blur-md">
-            <HiBuildingLibrary className="w-4 h-4 text-indigo-400" />
-            <span>Official Bati City Municipal Portal</span>
-          </div>
-
-          <h1 className="text-4xl sm:text-5xl md:text-6xl font-black tracking-tight text-white leading-[1.15]">
-            Modernizing civic services through <span className="text-indigo-400">transparent & digital</span> governance.
-          </h1>
-
-          <p className="text-slate-400 text-base md:text-lg leading-relaxed max-w-2xl mx-auto">
-            The Bati City Portal serves as the official administrative gateway connecting citizens, business owners, and municipal departments to seamless public services and verified records.
-          </p>
-        </div>
-
-        {/* Municipal Stats Grid - Overlapping Interactive Display */}
-        <div className="relative max-w-5xl mx-auto py-4">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 lg:gap-0 lg:-space-x-4 items-center">
-            {stats.map((stat, idx) => {
-              const Icon = stat.icon
-              
-              return (
-                <div
-                  key={idx}
-                  className={`
-                    relative group p-6 rounded-2xl backdrop-blur-xl transition-all duration-300 ease-out cursor-pointer
-                    bg-slate-900/80 border border-indigo-500/30 shadow-lg shadow-indigo-950/50
-                    ${idx === 0 ? 'z-10 lg:-rotate-1 lg:translate-y-2' : ''}
-                    ${idx === 1 ? 'z-20 lg:rotate-1 lg:-translate-y-2' : ''}
-                    ${idx === 2 ? 'z-30 lg:-rotate-1 lg:translate-y-1' : ''}
-                    ${idx === 3 ? 'z-40 lg:rotate-2 lg:-translate-y-1' : ''}
-                    hover:z-50 hover:scale-110 hover:-translate-y-3 hover:rotate-0 
-                    hover:border-indigo-400 hover:shadow-2xl hover:shadow-indigo-600/30
-                  `}
-                >
-                  <div className="absolute inset-0 bg-gradient-to-br from-indigo-500/20 via-indigo-600/10 to-transparent rounded-2xl opacity-60 group-hover:opacity-100 transition-opacity" />
-                  <div className="absolute -inset-0.5 bg-indigo-500/20 rounded-2xl blur opacity-0 group-hover:opacity-100 transition-opacity" />
-
-                  <div className="relative z-10 flex items-center justify-between mb-4">
-                    <div className="w-10 h-10 rounded-xl bg-indigo-600/20 border border-indigo-500/40 flex items-center justify-center text-indigo-400 shadow-inner group-hover:bg-indigo-600 group-hover:text-white transition-colors duration-300">
-                      <Icon className="w-5 h-5" />
-                    </div>
-                    <span className="text-[10px] font-semibold text-indigo-300/80 bg-indigo-950/60 border border-indigo-500/30 px-2 py-0.5 rounded-full uppercase tracking-wider">
-                      {stat.badge}
-                    </span>
-                  </div>
-
-                  <div className="relative z-10">
-                    <p className="text-3xl lg:text-4xl font-black text-white tracking-tight group-hover:text-indigo-300 transition-colors">
-                      {stat.value}
-                    </p>
-                    <p className="text-xs font-bold text-slate-200 mt-2 uppercase tracking-wider">
-                      {stat.label}
-                    </p>
-                    <p className="text-[11px] text-slate-400 mt-0.5 group-hover:text-slate-300 transition-colors">
-                      {stat.sub}
-                    </p>
-                  </div>
-
-                  <div className="absolute bottom-0 left-6 right-6 h-[2px] bg-gradient-to-r from-transparent via-indigo-500/50 to-transparent group-hover:via-indigo-400 transition-colors" />
-                </div>
-              )
-            })}
-          </div>
-        </div>
-
-        {/* Mission & Pillars Section (Linked with Connectors) */}
-        <div className="relative max-w-6xl mx-auto py-6">
-          {/* Connected Laser Line behind desktop cards */}
-          <div className="hidden md:block absolute top-1/2 left-16 right-16 -translate-y-6 h-[2px] bg-gradient-to-r from-indigo-600/0 via-indigo-500/50 to-indigo-600/0 pointer-events-none z-0">
-            <div className="w-full h-full bg-gradient-to-r from-transparent via-indigo-400 to-transparent animate-pulse" />
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-8 relative z-10">
-            {pillars.map((card, idx) => {
-              const Icon = card.icon
-
-              return (
-                <div key={idx} className="relative group cursor-pointer">
-                  {/* Ambient Card Glow */}
-                  <div className="absolute -inset-0.5 bg-gradient-to-b from-indigo-500/30 via-indigo-600/10 to-transparent rounded-3xl blur-md opacity-40 group-hover:opacity-100 transition-all duration-500" />
-
-                  {/* Main Card */}
-                  <div className="relative h-full bg-slate-900/90 border border-indigo-500/30 group-hover:border-indigo-400/80 rounded-3xl p-8 backdrop-blur-xl shadow-xl shadow-indigo-950/40 group-hover:shadow-2xl group-hover:shadow-indigo-600/20 group-hover:-translate-y-2 transition-all duration-300 flex flex-col justify-between overflow-hidden">
-                    
-                    {/* Background Number Watermark */}
-                    <div className="absolute -right-6 -bottom-6 text-indigo-500/5 text-9xl font-black pointer-events-none select-none group-hover:text-indigo-500/10 transition-colors">
-                      {card.step}
-                    </div>
-
-                    <div className="space-y-6 relative z-10">
-                      {/* Icon Hub + Badges */}
-                      <div className="flex items-center justify-between">
-                        <div className="relative">
-                          <div className="absolute -inset-1 bg-indigo-500/30 rounded-2xl blur-sm group-hover:bg-indigo-400/50 transition-all" />
-                          <div className="relative w-14 h-14 bg-indigo-950 border border-indigo-500/40 rounded-2xl flex items-center justify-center text-indigo-400 group-hover:bg-indigo-600 group-hover:text-white transition-all duration-300 shadow-inner">
-                            <Icon className="w-7 h-7" />
-                          </div>
-                        </div>
-
-                        <div className="flex items-center gap-2">
-                          <span className="text-[10px] font-bold tracking-widest text-indigo-400/90 uppercase bg-indigo-950/80 border border-indigo-500/30 px-3 py-1 rounded-full">
-                            {card.badge}
-                          </span>
-                          <span className="text-sm font-black text-slate-500 group-hover:text-indigo-400 transition-colors">
-                            #{card.step}
-                          </span>
-                        </div>
-                      </div>
-
-                      {/* Content */}
-                      <div className="space-y-3">
-                        <h2 className="text-xl font-extrabold text-white tracking-tight group-hover:text-indigo-300 transition-colors">
-                          {card.title}
-                        </h2>
-                        <p className="text-slate-400 text-sm leading-relaxed">
-                          {card.desc}
-                        </p>
-                      </div>
-                    </div>
-
-                    {/* Bottom Border Accent */}
-                    <div className="mt-8 pt-4 border-t border-indigo-500/10 flex items-center justify-between text-xs font-semibold text-slate-500 group-hover:text-indigo-400 transition-colors">
-                      <span className="tracking-wide">Bati Municipal Pillar</span>
-                      <div className="w-2 h-2 rounded-full bg-indigo-500/40 group-hover:bg-indigo-400 group-hover:scale-125 transition-all" />
-                    </div>
-
-                  </div>
-                </div>
-              )
-            })}
-          </div>
-        </div>
-
-        {/* Executive Banner */}
-        <div className="relative bg-gradient-to-r from-indigo-950/80 via-slate-900 to-slate-950 border border-indigo-500/30 rounded-3xl p-10 md:p-14 text-center max-w-5xl mx-auto space-y-6 shadow-2xl overflow-hidden">
-          <div className="absolute top-0 right-0 w-64 h-64 bg-indigo-600/10 rounded-full blur-3xl pointer-events-none" />
-
-          <div className="inline-flex items-center gap-2 text-indigo-400 text-xs uppercase tracking-widest font-bold">
-            <HiGlobeAlt className="w-4 h-4" />
-            <span>Digital City Services</span>
-          </div>
-
-          <h2 className="text-3xl md:text-4xl font-black text-white tracking-tight max-w-2xl mx-auto">
-            Need municipal assistance or public documents?
-          </h2>
-
-          <p className="text-slate-400 text-sm md:text-base max-w-xl mx-auto leading-relaxed">
-            Access city services online, submit permit applications, or get in touch with the Bati City Municipal Support Office today.
-          </p>
-
-          <div className="flex flex-col sm:flex-row justify-center gap-4 pt-4">
-            <a
-              href="/services"
-              className="inline-flex items-center justify-center gap-2 bg-indigo-600 hover:bg-indigo-500 text-white font-bold px-7 py-3.5 rounded-xl shadow-lg shadow-indigo-600/30 transition text-sm"
+    <div className="min-h-screen bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100">
+      {/* Header Band */}
+      <section className="border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-10 sm:py-16 space-y-8">
+          <div className="flex items-center justify-between flex-wrap gap-3">
+            <BackButton fallbackTo="/" />
+            <Link
+              to="/Bati"
+              className="inline-flex items-center gap-1.5 text-xs font-bold text-indigo-700 dark:text-indigo-400 hover:underline"
             >
-              Explore City Services
-              <HiArrowRight className="w-4 h-4" />
-            </a>
-            <a
-              href="/contact"
-              className="bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 font-semibold px-7 py-3.5 rounded-xl transition text-sm backdrop-blur-md"
-            >
-              Contact City Office
-            </a>
+              <HiGlobeAlt className="w-4 h-4" />
+              <span>View Bati City Map &amp; Encyclopedia &rarr;</span>
+            </Link>
+          </div>
+
+          <div className="max-w-4xl space-y-5">
+            <p className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-indigo-700 dark:text-indigo-400">
+              <HiBuildingLibrary className="w-4 h-4" />
+              <span>About Bati City Municipal Portal</span>
+            </p>
+
+            <h1 className="text-4xl sm:text-5xl font-black tracking-tight text-slate-900 dark:text-white leading-[1.13]">
+              Transparent digital governance for Bati City &amp; Bati Woreda.
+            </h1>
+
+            <p className="text-base sm:text-lg text-slate-600 dark:text-slate-300 leading-relaxed max-w-3xl">
+              Built as the official digital gateway of Bati (ባቲ • Baati) in Ethiopia’s Oromia Zone, Amhara Region, this portal connects residents, regional livestock and trade merchants, and 20 municipal bureaus in a unified public-service platform.
+            </p>
           </div>
         </div>
+      </section>
 
-      </div>
+      {/* Flat Key Figures Strip (No Cards) */}
+      <section className="border-b border-slate-200 dark:border-slate-800">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6">
+          <div className="grid grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-slate-200 dark:divide-slate-800">
+            <div className="py-6 sm:px-6 first:pl-0">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                City Elevation
+              </p>
+              <p className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white mt-1">
+                1,502 m
+              </p>
+              <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">11°11′N 40°1′E</p>
+            </div>
+            <div className="py-6 px-4 sm:px-6">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                District Population
+              </p>
+              <p className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white mt-1">
+                107,387
+              </p>
+              <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">2007 Census • 1,132.16 km²</p>
+            </div>
+            <div className="py-6 sm:px-6">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                Municipal Bureaus
+              </p>
+              <p className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white mt-1">
+                20 Sectors
+              </p>
+              <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">Unified under Kentiba Office</p>
+            </div>
+            <div className="py-6 px-4 sm:px-6 last:pr-0">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                Service Integrity
+              </p>
+              <p className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white mt-1">
+                MSRI + ECDSA
+              </p>
+              <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">Audited public accountability</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Editorial Split: Context + Real Regional Photograph */}
+      <section className="py-16 border-b border-slate-200 dark:border-slate-800">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
+          <div className="lg:col-span-6 space-y-5">
+            <p className="text-xs font-bold uppercase tracking-widest text-indigo-700 dark:text-indigo-400">
+              Civic &amp; Regional Context
+            </p>
+            <h2 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white leading-tight">
+              Bridging the Ethiopian Highlands and the Great Rift Valley
+            </h2>
+            <p className="text-sm sm:text-base text-slate-600 dark:text-slate-300 leading-relaxed">
+              Positioned east of Dessie along the strategic Dessie–Kombolcha–Bati–Mille highway corridor, Bati serves as a vital commercial, cultural, and administrative gateway between north-central Ethiopia’s highlands and the Afar Region.
+            </p>
+            <p className="text-sm sm:text-base text-slate-600 dark:text-slate-300 leading-relaxed">
+              Every Monday, tens of thousands of Amhara, Oromo, and Afar citizens gather in Bati’s historic open-air cattle and camel market. This portal modernizes public administration for that entire ecosystem — delivering online civic ticketing, transparent public notices, and verifiable municipal records.
+            </p>
+            <div className="pt-2 flex flex-wrap gap-4 text-xs font-bold">
+              <Link to="/Bati" className="inline-flex items-center gap-1.5 text-indigo-700 dark:text-indigo-400 hover:underline">
+                <span>Explore Location Map &amp; Attractions</span>
+                <HiArrowRight className="w-3.5 h-3.5" />
+              </Link>
+              <Link to="/Service" className="inline-flex items-center gap-1.5 text-slate-700 dark:text-slate-300 hover:underline">
+                <span>Browse 20-Sector Directory</span>
+                <HiArrowRight className="w-3.5 h-3.5" />
+              </Link>
+            </div>
+          </div>
+
+          <div className="lg:col-span-6">
+            <figure className="overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-900 shadow-md">
+              {!imgFailed ? (
+                <img
+                  src={imgSrc}
+                  alt="North-central Ethiopian Highlands escarpment near Bati"
+                  loading="lazy"
+                  referrerPolicy="no-referrer"
+                  onError={() => {
+                    if (imgSrc.includes('Ethiopian_Highlands_01.jpg')) {
+                      setImgSrc('https://commons.wikimedia.org/wiki/Special:FilePath/Tamao_mountain_-_panoramio.jpg');
+                    } else {
+                      setImgFailed(true);
+                    }
+                  }}
+                  className="w-full h-72 sm:h-80 object-cover"
+                />
+              ) : (
+                <div className="w-full h-72 sm:h-80 flex flex-col items-center justify-center p-6 text-center">
+                  <HiMapPin className="w-8 h-8 text-indigo-600 dark:text-indigo-400 mb-2" />
+                  <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                    Bati Highlands–Rift Valley Escarpment
+                  </span>
+                </div>
+              )}
+              <figcaption className="px-4 py-3 text-xs text-slate-600 dark:text-slate-400 border-t border-slate-200 dark:border-slate-800">
+                Highland-to-Rift-Valley terrain of north-central Ethiopia connecting Dessie, Bati, and Mille (Wikimedia Commons).
+              </figcaption>
+            </figure>
+          </div>
+        </div>
+      </section>
+
+      {/* Numbered Pillars (Border-Top Editorial Columns, No Cards) */}
+      <section className="py-16 border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/30">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 space-y-10">
+          <div className="max-w-2xl space-y-2">
+            <p className="text-xs font-bold uppercase tracking-widest text-indigo-700 dark:text-indigo-400">
+              Institutional Mandate
+            </p>
+            <h2 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white">
+              Three Core Pillars of Municipal Service
+            </h2>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-10">
+            {PILLARS.map((p) => (
+              <div key={p.step} className="border-t-2 border-indigo-600 dark:border-indigo-400 pt-5 space-y-3">
+                <span className="text-xs font-mono font-bold text-indigo-700 dark:text-indigo-400">
+                  PILLAR {p.step}
+                </span>
+                <h3 className="text-lg font-extrabold text-slate-900 dark:text-white leading-snug">
+                  {p.title}
+                </h3>
+                <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                  {p.desc}
+                </p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* International Governance Standards List (No Cards) */}
+      <section className="py-16 border-b border-slate-200 dark:border-slate-800">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 space-y-8">
+          <div className="flex items-center gap-2.5">
+            <HiScale className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
+            <h2 className="text-2xl font-black text-slate-900 dark:text-white">
+              International Digital Public Service Standards
+            </h2>
+          </div>
+
+          <div className="divide-y divide-slate-200 dark:divide-slate-800 border-y border-slate-200 dark:border-slate-800">
+            {GOVERNANCE_STANDARDS.map((item) => (
+              <div
+                key={item.label}
+                className="py-5 grid grid-cols-1 md:grid-cols-12 gap-3 md:gap-6 items-baseline"
+              >
+                <div className="md:col-span-3 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-indigo-700 dark:text-indigo-400">
+                  <HiCheckBadge className="w-4 h-4 shrink-0" />
+                  <span>{item.label}</span>
+                </div>
+                <div className="md:col-span-4 text-sm font-extrabold text-slate-900 dark:text-white">
+                  {item.value}
+                </div>
+                <div className="md:col-span-5 text-sm text-slate-600 dark:text-slate-400">
+                  {item.detail}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+
+
     </div>
-  )
-}
+  );
+};
 
-export default About
+export default About;

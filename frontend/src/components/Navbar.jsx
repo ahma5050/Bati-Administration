@@ -1,28 +1,29 @@
-import React, { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { signOutSuccess } from '@/redux/user/userSlice';
 import {
   HiUser,
   HiChartPie,
   HiLogout,
   HiShieldCheck,
-  HiChevronRight,
-  HiFolder
+  HiChevronRight
 } from 'react-icons/hi';
-import { HiBuildingLibrary } from "react-icons/hi2"; // or HiShieldCheck / HiSparkles / HiAcademicCap
+import { HiBuildingLibrary, HiSun, HiMoon } from 'react-icons/hi2';
+import { useTheme } from '@/context/ThemeContext';
 
 const Navbar = () => {
   const dispatch = useDispatch();
   const navigate = useNavigate();
+  const location = useLocation();
   const { currentUser } = useSelector((state) => state.user);
+  const { theme, toggleTheme } = useTheme();
 
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isProfileOpen, setIsProfileOpen] = useState(false);
 
   const dropdownRef = useRef(null);
 
-  // Close dropdown when clicking outside
   useEffect(() => {
     const handleClickOutside = (event) => {
       if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
@@ -37,73 +38,100 @@ const Navbar = () => {
 
   const handleSignOut = async () => {
     try {
-      // 1. Ask backend to clear the HTTP-only cookie
       await fetch('/baseApi/UserRouter/logout', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
         },
-        credentials: 'include', // Sends HTTP-only cookies to backend
+        credentials: 'include',
       });
     } catch (error) {
-      // Server down, offline, or session already expired
       console.warn('Backend logout failed or session already expired:', error);
     } finally {
-      // 2. ALWAYS clear Redux state and local persistent storage
       dispatch(signOutSuccess());
-
-      // 3. ALWAYS redirect to the login page
       navigate('/Login');
     }
   };
+
+  const navLinks = [
+    { label: 'Home', to: '/', match: ['/'] },
+    { label: 'Discover Bati', to: '/Bati', match: ['/bati'] },
+    { label: 'Services', to: '/Service', match: ['/service', '/services'] },
+    ...(currentUser ? [{ label: 'Civic Tickets', to: '/tickets', match: ['/tickets'], highlight: true }] : []),
+    { label: 'About', to: '/About', match: ['/about'] },
+    { label: 'Contact', to: '/Contact', match: ['/contact'] },
+  ];
+
+  const currentPath = location.pathname.toLowerCase();
+
   return (
-    <nav className="w-full bg-slate-950 border-b border-slate-800/80 text-slate-100 sticky top-0 z-50 shadow-lg">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex justify-between items-center">
-
+    <nav className="w-full bg-white/95 dark:bg-slate-950/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800/80 text-slate-900 dark:text-slate-100 sticky top-0 z-50 shadow-sm dark:shadow-lg transition-colors">
+      <div className="max-w-7xl mx-auto px-3 sm:px-6 h-16 flex justify-between items-center gap-2 sm:gap-4 min-w-0">
         {/* LOGO */}
-
-
-        <Link to="/" className="group text-xl font-bold tracking-tight text-white flex items-center gap-3 flex-shrink-0">
-          {/* Icon Container with Subtle Glow & Gradient Background */}
-          <div className="relative flex items-center justify-center w-10 h-10 rounded-xl bg-gradient-to-br from-amber-500/20 via-indigo-600/30 to-indigo-950 border border-amber-500/30 shadow-lg shadow-indigo-950/50 group-hover:border-amber-400/50 transition-all duration-300">
-            <div className="absolute inset-0 bg-amber-400/10 rounded-xl blur-sm opacity-0 group-hover:opacity-100 transition-opacity" />
-            <HiBuildingLibrary className="w-5 h-5 text-amber-400 relative z-10 transform group-hover:scale-105 transition-transform" />
+        <Link to="/" className="group font-bold tracking-tight flex items-center gap-2 sm:gap-3 min-w-0">
+          <div className="relative flex items-center justify-center w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-br from-amber-500/20 via-indigo-600/20 to-indigo-900/30 dark:from-amber-500/20 dark:via-indigo-600/30 dark:to-indigo-950 border border-amber-500/40 dark:border-amber-500/30 shadow-md group-hover:border-amber-500/70 transition-all duration-300 shrink-0">
+            <HiBuildingLibrary className="w-4 h-4 sm:w-5 sm:h-5 text-amber-600 dark:text-amber-400 relative z-10 transform group-hover:scale-105 transition-transform" />
           </div>
 
-          {/* Typography & Subtitle */}
-          <div className="flex flex-col">
+          <div className="flex flex-col min-w-0">
             <div className="flex items-center gap-1.5">
-              <span className="text-base font-extrabold tracking-wide text-white leading-tight">
-                BATI<span className="text-amber-400">CITY</span>
+              <span className="text-sm sm:text-base font-extrabold tracking-wide text-slate-900 dark:text-white leading-tight whitespace-nowrap">
+                BATI<span className="text-amber-600 dark:text-amber-400">CITY</span>
               </span>
-              <span className="px-1.5 py-0.5 text-[9px] font-bold tracking-wider text-amber-300 bg-amber-500/10 border border-amber-500/20 rounded-md uppercase">
+              <span className="px-1.5 py-0.5 text-[9px] font-bold tracking-wider text-amber-800 dark:text-amber-300 bg-amber-100 dark:bg-amber-500/10 border border-amber-300 dark:border-amber-500/25 rounded-md uppercase shrink-0">
                 Gov
               </span>
             </div>
-            <span className="text-[10px] font-semibold text-indigo-300/80 uppercase tracking-widest leading-none mt-0.5">
+            <span className="hidden sm:block text-[10px] font-semibold text-indigo-700 dark:text-indigo-300/85 uppercase tracking-widest leading-none mt-0.5 truncate">
               Official Municipal Portal
             </span>
           </div>
         </Link>
 
         {/* DESKTOP PUBLIC NAVIGATION */}
-        <div className="hidden md:flex items-center space-x-8 text-xs font-medium tracking-wide">
-          <Link to="/" className="text-slate-300 hover:text-indigo-400 transition">Home</Link>
-          <Link to="/Service" className="text-slate-300 hover:text-indigo-400 transition">Services</Link>
-          <Link to="/About" className="text-slate-300 hover:text-indigo-400 transition">About</Link>
-          <Link to="/Contact" className="text-slate-300 hover:text-indigo-400 transition">Contact</Link>
+        <div className="hidden lg:flex items-center space-x-5 xl:space-x-7 text-xs font-semibold tracking-wide shrink-0">
+          {navLinks.map((item) => {
+            const isActive = item.match.includes(currentPath);
+            return (
+              <Link
+                key={item.to}
+                to={item.to}
+                className={`py-1.5 px-2 rounded-lg transition ${
+                  isActive
+                    ? 'text-indigo-700 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-500/10 font-bold'
+                    : item.highlight
+                      ? 'text-indigo-700 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-500/10'
+                      : 'text-slate-700 dark:text-slate-300 hover:text-indigo-600 dark:hover:text-indigo-400'
+                }`}
+              >
+                {item.label}
+              </Link>
+            );
+          })}
         </div>
 
-        {/* USER PROFILE DROPDOWN */}
-        <div className="flex items-center gap-3 sm:gap-4">
+        {/* USER PROFILE DROPDOWN & THEME TOGGLE */}
+        <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
+          <button
+            type="button"
+            onClick={toggleTheme}
+            aria-label="Toggle Light/Dark Mode"
+            title={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+            className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-900 dark:hover:bg-slate-800 border border-slate-300 dark:border-slate-700/80 flex items-center justify-center transition cursor-pointer shrink-0"
+          >
+            {theme === 'dark' ? (
+              <HiSun className="w-4 h-4 text-amber-400" />
+            ) : (
+              <HiMoon className="w-4 h-4 text-indigo-600" />
+            )}
+          </button>
+
           {currentUser ? (
             <div className="relative" ref={dropdownRef}>
-
-              {/* Profile Avatar Trigger Button */}
               <button
                 type="button"
                 onClick={() => setIsProfileOpen((prev) => !prev)}
-                className="flex items-center justify-center rounded-full focus:outline-none focus:ring-2 focus:ring-indigo-500/80 focus:ring-offset-2 focus:ring-offset-slate-950 transition cursor-pointer"
+                className="flex items-center justify-center rounded-full focus:outline-none focus:ring-2 focus:ring-indigo-500/80 transition cursor-pointer"
               >
                 {currentUser.profilepic ? (
                   <img
@@ -113,21 +141,19 @@ const Navbar = () => {
                         : currentUser.profilepic
                     }
                     alt={currentUser.userName || 'Profile'}
-                    className="w-10 h-10 rounded-full object-cover border-2 border-indigo-500/50 shadow-md shadow-indigo-600/20 hover:border-indigo-400 transition"
+                    className="w-10 h-10 rounded-full object-cover border-2 border-indigo-500/50 shadow-md hover:border-indigo-400 transition"
                   />
                 ) : (
-                  <div className="w-10 h-10 rounded-full flex items-center justify-center text-sm font-bold text-indigo-300 border-2 border-indigo-500/50 shadow-md shadow-indigo-600/20 bg-slate-900">
+                  <div className="w-10 h-10 rounded-full flex items-center justify-center text-sm font-bold text-indigo-700 dark:text-indigo-300 border-2 border-indigo-500/50 shadow-md bg-indigo-50 dark:bg-slate-900">
                     {currentUser.userName ? currentUser.userName.charAt(0).toUpperCase() : 'U'}
                   </div>
                 )}
               </button>
 
-              {/* NON-DUPLICATED ACCESSIBLE DROPDOWN MENU */}
               {isProfileOpen && (
-                <div className="absolute right-0 mt-3 w-64 bg-slate-900/95 backdrop-blur-md border border-slate-800 rounded-2xl shadow-2xl py-2 z-50 text-sm overflow-hidden animate-in fade-in slide-in-from-top-2 duration-150">
-
+                <div className="absolute right-0 mt-3 w-64 bg-white dark:bg-slate-900/95 backdrop-blur-md border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl py-2 z-50 text-sm overflow-hidden">
                   {/* SECTION 1: User Identity & Authority Badge */}
-                  <div className="px-4 py-3 bg-slate-950/60 border-b border-slate-800/80 flex items-center gap-3">
+                  <div className="px-4 py-3 bg-slate-50 dark:bg-slate-950/60 border-b border-slate-200 dark:border-slate-800/80 flex items-center gap-3">
                     {currentUser.profilepic ? (
                       <img
                         src={
@@ -136,10 +162,10 @@ const Navbar = () => {
                             : currentUser.profilepic
                         }
                         alt="User Avatar"
-                        className="w-11 h-11 rounded-full object-cover border-2 border-indigo-500/40 shadow-md shadow-indigo-600/20 flex-shrink-0 transition-transform duration-200 hover:scale-105"
+                        className="w-11 h-11 rounded-full object-cover border-2 border-indigo-500/40 shadow-md flex-shrink-0"
                       />
                     ) : (
-                      <div className="w-11 h-11 rounded-full flex items-center justify-center text-sm font-extrabold text-indigo-300 border-2 border-indigo-500/40 bg-gradient-to-br from-indigo-950 via-slate-900 to-slate-950 shadow-md shadow-indigo-600/20 flex-shrink-0 uppercase tracking-widest ring-1 ring-white/10 select-none">
+                      <div className="w-11 h-11 rounded-full flex items-center justify-center text-sm font-extrabold text-indigo-700 dark:text-indigo-300 border-2 border-indigo-500/40 bg-indigo-50 dark:bg-slate-900 shadow-md flex-shrink-0 uppercase select-none">
                         {currentUser.userName
                           ? currentUser.userName.trim().charAt(0).toUpperCase()
                           : currentUser.name
@@ -148,17 +174,16 @@ const Navbar = () => {
                       </div>
                     )}
                     <div className="flex flex-col min-w-0 flex-1">
-                      <span className="font-semibold text-white truncate text-xs">
+                      <span className="font-semibold text-slate-900 dark:text-white truncate text-xs">
                         {currentUser.userName || currentUser.name || 'Bati Citizen'}
                       </span>
-                      <span className="text-[10px] text-slate-400 truncate mt-0.5">
+                      <span className="text-[10px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
                         {currentUser.email || 'user@example.com'}
                       </span>
 
-                      {/* Municipal Authority Badge */}
-                      <div className="mt-1.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-indigo-600/20 border border-indigo-500/30 w-fit">
-                        <HiShieldCheck className="w-3 h-3 text-indigo-400" />
-                        <span className="text-[9px] font-bold text-indigo-300 capitalize tracking-wider">
+                      <div className="mt-1.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-600/20 border border-indigo-200 dark:border-indigo-500/30 w-fit">
+                        <HiShieldCheck className="w-3 h-3 text-indigo-600 dark:text-indigo-400" />
+                        <span className="text-[9px] font-bold text-indigo-700 dark:text-indigo-300 capitalize tracking-wider">
                           {userRole === 'superadmin' ? 'Kentiba (Super)' : userRole === 'admin' ? 'Sector Admin' : 'Citizen'}
                         </span>
                       </div>
@@ -167,75 +192,80 @@ const Navbar = () => {
 
                   {/* SECTION 2: Standard Account Items */}
                   <ul className="py-1.5 px-1.5 flex flex-col gap-0.5">
-
-                    {/* Access Administrative Panel (Direct shortcut to Dashboard workspace) */}
                     {(userRole === 'superadmin' || userRole === 'admin') && (
                       <li>
                         <Link
                           to="/Dashboard?tab=dash"
                           onClick={() => setIsProfileOpen(false)}
-                          className="flex items-center justify-between px-3 py-2 rounded-xl text-indigo-300 bg-indigo-600/10 hover:bg-indigo-600 hover:text-white transition group border border-indigo-500/20"
+                          className="flex items-center justify-between px-3 py-2 rounded-xl text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-600/10 hover:bg-indigo-600 hover:text-white transition group border border-indigo-200 dark:border-indigo-500/20"
                         >
                           <div className="flex items-center gap-2.5">
-                            <HiChartPie className="w-4 h-4 text-indigo-400 group-hover:text-white" />
+                            <HiChartPie className="w-4 h-4 text-indigo-600 dark:text-indigo-400 group-hover:text-white" />
                             <span className="text-xs font-semibold">Admin Console</span>
                           </div>
-                          <HiChevronRight className="w-3.5 h-3.5 text-indigo-400 group-hover:text-white transition" />
+                          <HiChevronRight className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 group-hover:text-white transition" />
                         </Link>
                       </li>
                     )}
 
-                    {/* Personal Account Profile */}
                     <li>
                       <Link
                         to="/Profile"
                         onClick={() => setIsProfileOpen(false)}
-                        className="flex items-center justify-between px-3 py-2 rounded-xl text-slate-300 hover:bg-slate-800/80 hover:text-white transition group"
+                        className="flex items-center justify-between px-3 py-2 rounded-xl text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/80 hover:text-slate-900 dark:hover:text-white transition group"
                       >
                         <div className="flex items-center gap-2.5">
-                          <div className="p-1.5 rounded-lg bg-slate-800/80 text-slate-400 group-hover:bg-indigo-600/20 group-hover:text-indigo-400 transition">
+                          <div className="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800/80 text-slate-600 dark:text-slate-400 group-hover:bg-indigo-100 dark:group-hover:bg-indigo-600/20 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition">
                             <HiUser className="w-4 h-4" />
                           </div>
                           <span className="text-xs font-medium">My Profile</span>
                         </div>
-                        <HiChevronRight className="w-3.5 h-3.5 text-slate-600 group-hover:text-slate-400 transition" />
+                        <HiChevronRight className="w-3.5 h-3.5 text-slate-400 dark:text-slate-600 group-hover:text-slate-600 dark:group-hover:text-slate-400 transition" />
                       </Link>
                     </li>
                   </ul>
 
                   {/* SECTION 3: Sign Out Action */}
-                  <div className="border-t border-slate-800/80 pt-1.5 px-1.5 mt-1">
+                  <div className="border-t border-slate-200 dark:border-slate-800/80 pt-1.5 px-1.5 mt-1">
                     <button
                       type="button"
                       onClick={handleSignOut}
-                      className="flex items-center gap-2.5 w-full text-left px-3 py-2 rounded-xl text-rose-400 hover:bg-rose-500/10 hover:text-rose-300 transition font-medium text-xs group cursor-pointer"
+                      className="flex items-center gap-2.5 w-full text-left px-3 py-2 rounded-xl text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/10 transition font-medium text-xs group cursor-pointer"
                     >
-                      <div className="p-1.5 rounded-lg bg-rose-500/10 text-rose-400 group-hover:bg-rose-500/20 transition">
+                      <div className="p-1.5 rounded-lg bg-rose-50 dark:bg-rose-500/10 text-rose-600 dark:text-rose-400">
                         <HiLogout className="w-4 h-4" />
                       </div>
                       <span>Sign Out</span>
                     </button>
                   </div>
-
                 </div>
               )}
             </div>
           ) : (
-            <Link
-              to="/Signup"
-              className="bg-indigo-600 hover:bg-indigo-500 text-white text-xs px-4 py-2 rounded-xl font-medium shadow-lg shadow-indigo-600/30 transition active:scale-95"
-            >
-              Signup
-            </Link>
+            <div className="flex items-center gap-1.5 sm:gap-2">
+              <Link
+                to="/Login"
+                className="hidden sm:inline-flex text-xs font-semibold text-slate-700 dark:text-slate-300 hover:text-indigo-600 dark:hover:text-indigo-400 px-2.5 py-2 rounded-xl transition whitespace-nowrap"
+              >
+                Sign In
+              </Link>
+              <Link
+                to="/Signup"
+                className="bg-indigo-600 hover:bg-indigo-500 text-white text-xs px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl font-semibold shadow-md shadow-indigo-600/25 transition active:scale-95 whitespace-nowrap"
+              >
+                Signup
+              </Link>
+            </div>
           )}
 
-          {/* Mobile Hamburger Button */}
+          {/* Mobile & Tablet Hamburger Button */}
           <button
             type="button"
             onClick={() => setIsMenuOpen(!isMenuOpen)}
-            className="md:hidden p-2 text-slate-400 hover:text-white focus:outline-none rounded-lg hover:bg-slate-900 transition"
+            aria-label="Toggle Menu"
+            className="lg:hidden p-1.5 sm:p-2 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white focus:outline-none rounded-lg hover:bg-slate-100 dark:hover:bg-slate-900 transition cursor-pointer shrink-0"
           >
-            <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <svg className="w-5 h-5 sm:w-6 sm:h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               {isMenuOpen ? (
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" />
               ) : (
@@ -244,16 +274,37 @@ const Navbar = () => {
             </svg>
           </button>
         </div>
-
       </div>
 
-      {/* MOBILE NAVIGATION MENU */}
+      {/* MOBILE & IPAD NAVIGATION MENU */}
       {isMenuOpen && (
-        <div className="md:hidden bg-slate-950 border-b border-slate-800/80 px-4 pt-2 pb-4 space-y-2 flex flex-col text-xs font-medium">
-          <Link to="/" onClick={() => setIsMenuOpen(false)} className="text-slate-300 hover:text-indigo-400 py-2 transition">Home</Link>
-          <Link to="/Service" onClick={() => setIsMenuOpen(false)} className="text-slate-300 hover:text-indigo-400 py-2 transition">Services</Link>
-          <Link to="/About" onClick={() => setIsMenuOpen(false)} className="text-slate-300 hover:text-indigo-400 py-2 transition">About</Link>
-          <Link to="/Contact" onClick={() => setIsMenuOpen(false)} className="text-slate-300 hover:text-indigo-400 py-2 transition">Contact</Link>
+        <div className="lg:hidden bg-white dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800/80 px-4 pt-2 pb-4 space-y-1 flex flex-col text-xs font-semibold">
+          {navLinks.map((item) => {
+            const isActive = item.match.includes(currentPath);
+            return (
+              <Link
+                key={item.to}
+                to={item.to}
+                onClick={() => setIsMenuOpen(false)}
+                className={`py-2.5 px-3 rounded-xl transition ${
+                  isActive
+                    ? 'bg-indigo-50 dark:bg-indigo-500/10 text-indigo-700 dark:text-indigo-400 font-bold'
+                    : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-900'
+                }`}
+              >
+                {item.label}
+              </Link>
+            );
+          })}
+          {!currentUser && (
+            <Link
+              to="/Login"
+              onClick={() => setIsMenuOpen(false)}
+              className="sm:hidden py-2.5 px-3 rounded-xl text-indigo-700 dark:text-indigo-400 bg-indigo-50/70 dark:bg-indigo-500/10"
+            >
+              Sign In
+            </Link>
+          )}
         </div>
       )}
     </nav>
@@ -261,9 +312,3 @@ const Navbar = () => {
 };
 
 export default Navbar;
-
-
-
-
-
-

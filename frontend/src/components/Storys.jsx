@@ -301,13 +301,30 @@ const Storys = () => {
               className="bg-slate-900 border border-slate-800 rounded-2xl max-w-lg w-full overflow-hidden shadow-2xl"
             >
               <div className="px-4 py-3 border-b border-slate-800 flex items-center justify-between gap-2">
-                <div className="min-w-0">
-                  <span className="text-[10px] font-mono uppercase text-amber-400 font-bold block truncate">
-                    {selectedStory.sector || 'Municipal Bureau'}
-                  </span>
-                  <h3 className="text-sm font-extrabold text-white truncate">
-                    {selectedStory.title}
-                  </h3>
+                <div className="flex items-center gap-2.5 min-w-0">
+                  {currentMedia && !isVid ? (
+                    <img
+                      src={resolveMediaUrl(currentMedia)}
+                      alt={selectedStory.sector || 'Sector'}
+                      style={{ borderRadius: '50%' }}
+                      className="w-9 h-9 aspect-square shrink-0 rounded-full object-cover border-2 border-amber-400/50"
+                    />
+                  ) : (
+                    <div
+                      style={{ borderRadius: '50%' }}
+                      className="w-9 h-9 aspect-square shrink-0 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-300 font-bold text-xs flex items-center justify-center"
+                    >
+                      {(selectedStory.sector || 'BT').slice(0, 2).toUpperCase()}
+                    </div>
+                  )}
+                  <div className="min-w-0">
+                    <span className="text-[10px] font-mono uppercase text-amber-400 font-bold block truncate">
+                      {selectedStory.sector || 'Municipal Bureau'}
+                    </span>
+                    <h3 className="text-sm font-extrabold text-white truncate">
+                      {selectedStory.title}
+                    </h3>
+                  </div>
                 </div>
                 <button
                   type="button"
@@ -346,7 +363,7 @@ const Storys = () => {
                             prev === 0 ? mediaList.length - 1 : prev - 1
                           )
                         }
-                        className="absolute left-2.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-slate-950/90 hover:bg-slate-900 border border-slate-700 text-white flex items-center justify-center cursor-pointer"
+                        className="absolute left-2.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-black/75 hover:bg-indigo-600 border border-white/20 text-white flex items-center justify-center cursor-pointer"
                       >
                         <HiChevronLeft className="w-4 h-4" />
                       </button>
@@ -357,11 +374,11 @@ const Storys = () => {
                             prev === mediaList.length - 1 ? 0 : prev + 1
                           )
                         }
-                        className="absolute right-2.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-slate-950/90 hover:bg-slate-900 border border-slate-700 text-white flex items-center justify-center cursor-pointer"
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-black/75 hover:bg-indigo-600 border border-white/20 text-white flex items-center justify-center cursor-pointer"
                       >
                         <HiChevronRight className="w-4 h-4" />
                       </button>
-                      <span className="absolute bottom-2.5 left-1/2 -translate-x-1/2 px-2.5 py-0.5 rounded-full bg-slate-950/90 border border-slate-700 text-[10px] font-mono text-slate-200">
+                      <span className="absolute bottom-2.5 left-1/2 -translate-x-1/2 px-2.5 py-0.5 rounded-full bg-black/75 border border-white/20 text-[10px] font-mono text-white">
                         {safeIdx + 1} / {mediaList.length}
                       </span>
                     </>
@@ -708,8 +725,8 @@ const Storys = () => {
                       )}
 
                       {/* Top Sector & Delete */}
-                      <div className="absolute inset-x-0 top-0 p-2 bg-slate-950/75 flex items-center justify-between gap-1.5">
-                        <span className="inline-flex items-center gap-1 text-[10px] font-mono font-bold text-slate-100 bg-slate-900 border border-slate-700/80 px-2 py-0.5 rounded-full truncate">
+                      <div className="absolute inset-x-0 top-0 p-2 bg-black/75 flex items-center justify-between gap-1.5">
+                        <span className="inline-flex items-center gap-1 text-[10px] font-mono font-bold text-white bg-black/60 border border-white/20 px-2 py-0.5 rounded-full truncate">
                           <HiBuildingOffice2 className="w-3 h-3 text-amber-400 flex-shrink-0" />
                           <span className="truncate">{st.sector || 'Bureau'}</span>
                         </span>
@@ -722,7 +739,7 @@ const Storys = () => {
                               e.stopPropagation();
                               setStoryToDelete(st);
                             }}
-                            className="w-6 h-6 rounded-full bg-slate-900 hover:bg-rose-600 text-slate-300 hover:text-white border border-slate-700/80 flex items-center justify-center transition cursor-pointer flex-shrink-0"
+                            className="w-6 h-6 rounded-full bg-black/75 hover:bg-rose-600 text-white border border-white/20 flex items-center justify-center transition cursor-pointer flex-shrink-0"
                           >
                             <HiTrash className="w-3 h-3" />
                           </button>
@@ -731,17 +748,17 @@ const Storys = () => {
 
                       {/* Bottom Date & Slide Count Pills */}
                       <div className="absolute bottom-2 inset-x-2 flex items-center justify-between gap-1.5">
-                        <span className="text-[10px] font-mono bg-slate-950/90 text-slate-300 border border-slate-800 px-2 py-0.5 rounded-full">
+                        <span className="text-[10px] font-mono bg-black/75 text-white border border-white/20 px-2 py-0.5 rounded-full">
                           {formatExactDateTime(st.createdAt)}
                         </span>
 
                         <div className="flex items-center gap-1">
                           {isVid && (
-                            <span className="inline-flex items-center gap-0.5 text-[9px] font-mono font-bold bg-slate-950/90 text-sky-300 border border-sky-500/30 px-1.5 py-0.5 rounded-full">
+                            <span className="inline-flex items-center gap-0.5 text-[9px] font-mono font-bold bg-black/75 text-sky-300 border border-sky-400/40 px-1.5 py-0.5 rounded-full">
                               <HiPlayCircle className="w-2.5 h-2.5" /> Vid
                             </span>
                           )}
-                          <span className="inline-flex items-center gap-0.5 text-[9px] font-mono font-bold bg-slate-950/90 text-amber-300 border border-amber-500/30 px-1.5 py-0.5 rounded-full">
+                          <span className="inline-flex items-center gap-0.5 text-[9px] font-mono font-bold bg-black/75 text-amber-300 border border-amber-400/40 px-1.5 py-0.5 rounded-full">
                             <HiRectangleStack className="w-2.5 h-2.5" /> {mediaList.length || 1}
                           </span>
                         </div>

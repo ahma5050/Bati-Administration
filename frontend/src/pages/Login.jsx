@@ -182,6 +182,7 @@ import { useDispatch, useSelector } from 'react-redux';
 import { clearErrors, signinFail, signinStart, signinSuccess } from '@/redux/user/userSlice';
 import ForgotPassword from '@/components/ForgotPassword';
 import GoogleAuth from '@/components/GoogleAuth';
+import BackButton from '@/components/BackButton';
 
 
 const Login = () => {
@@ -250,6 +251,9 @@ const Login = () => {
   return (
     <div className='bg-slate-950 w-full min-h-screen flex justify-center items-center text-slate-100 px-4'>
       <div className='flex flex-col items-center gap-6 p-8 max-w-md w-full bg-slate-900/80 backdrop-blur-md rounded-2xl shadow-2xl border border-slate-800'>
+        <div className='w-full flex justify-start'>
+          <BackButton fallbackTo='/' />
+        </div>
 
         {/* Logo & Header */}
         <div className='text-center flex flex-col items-center'>
@@ -286,8 +290,12 @@ const Login = () => {
             <div className='flex flex-col gap-1.5'>
               <div className='flex justify-between items-center'>
                 <label className='text-xs font-semibold text-slate-300'>Password</label>
-                <button onClick={() => setshowPasswordForget(!showPasswordForget)}>
-                  <a href='#' className='text-xs text-indigo-400 hover:underline'>Forgot password?</a>
+                <button
+                  type="button"
+                  onClick={() => setshowPasswordForget(!showPasswordForget)}
+                  className='text-xs text-indigo-400 hover:underline cursor-pointer'
+                >
+                  Forgot password?
                 </button>
               </div>
               <div className='relative flex items-center'>

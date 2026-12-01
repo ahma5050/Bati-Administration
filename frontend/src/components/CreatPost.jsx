@@ -231,26 +231,26 @@ const CreatPost = () => {
   };
 
   return (
-    <div className="p-4 md:p-6 w-full max-w-6xl mx-auto space-y-4 text-slate-200 font-sans relative">
+    <div className="p-1 sm:p-4 md:p-6 w-full max-w-6xl mx-auto space-y-4 text-slate-200 font-sans relative">
 
-      {/* STICKY HEADER BANNER ON TOP */}
-      <div className="sticky top-0 z-30 bg-slate-950/90 backdrop-blur-xl p-4 md:p-5 rounded-2xl border border-slate-800 shadow-2xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-        <div className="space-y-0.5">
+      {/* HEADER BANNER */}
+      <div className="sm:sticky sm:top-0 z-30 bg-slate-950/90 backdrop-blur-xl p-3.5 sm:p-4 md:p-5 rounded-2xl border border-slate-800 shadow-2xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+        <div className="space-y-0.5 min-w-0">
           <div className="flex items-center gap-2">
-            <h1 className="text-lg md:text-xl font-extrabold text-white tracking-tight">
+            <h1 className="text-base sm:text-lg md:text-xl font-extrabold text-white tracking-tight">
               Municipal Portal Studio & Publisher
             </h1>
           </div>
-          <p className="text-[11px] text-slate-400">
+          <p className="text-[11px] text-slate-400 leading-relaxed">
             Publish official departmental updates & multi-photo media content for Bati Municipality.
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5 self-start sm:self-auto">
+        <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto">
           <button
             type="button"
             onClick={() => setShowLivePreview(!showLivePreview)}
-            className="px-3.5 py-2 bg-slate-900 border border-slate-800 hover:border-indigo-500/50 rounded-xl text-xs font-bold text-slate-200 transition flex items-center gap-1.5 cursor-pointer shadow-inner"
+            className="w-full sm:w-auto justify-center px-3.5 py-2.5 sm:py-2 bg-slate-900 border border-slate-800 hover:border-indigo-500/50 rounded-xl text-xs font-bold text-slate-200 transition flex items-center gap-1.5 cursor-pointer shadow-inner"
           >
             {showLivePreview ? <HiEyeSlash className="w-4 h-4 text-rose-400" /> : <HiEye className="w-4 h-4 text-indigo-400" />}
             <span>{showLivePreview ? 'Hide Preview' : 'Citizen Preview'}</span>
@@ -273,8 +273,8 @@ const CreatPost = () => {
         </div>
       </div>
 
-      {/* SCROLLABLE CONTAINER */}
-      <div className="max-h-[calc(100vh-140px)] overflow-y-auto pr-1 space-y-4 custom-scrollbar">
+      {/* MAIN CONTENT CONTAINER */}
+      <div className="space-y-4">
 
         {successMessage && (
           <div className="flex items-center gap-3 p-3.5 bg-emerald-500/10 border border-emerald-500/20 rounded-xl text-emerald-400 text-xs font-semibold shadow-lg">
@@ -317,25 +317,35 @@ const CreatPost = () => {
               <div className="space-y-1.5">
                 <label className="block text-[11px] font-semibold text-slate-400 uppercase tracking-wider flex items-center justify-between">
                   <span className="flex items-center gap-1">Publishing Sector</span>
-                  {currentUser?.sector && (
+                  {(currentUser?.role === 'admin' || currentUser?.sector) && (
                     <span className="text-[9px] text-amber-400 font-bold flex items-center gap-0.5">
-                      <HiLockClosed className="w-3 h-3" /> Imposed
+                      <HiLockClosed className="w-3 h-3" /> Locked to Sector
                     </span>
                   )}
                 </label>
-                <select
-                  value={formData.sector}
-                  disabled={Boolean(currentUser?.sector)}
-                  onChange={(e) => setFormData({ ...formData, sector: e.target.value })}
-                  className={`w-full bg-slate-950 border border-slate-800/80 rounded-xl px-3 py-2.5 text-xs text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/50 transition-all cursor-pointer shadow-inner font-medium ${currentUser?.sector ? 'opacity-80 cursor-not-allowed bg-slate-900/90 text-indigo-300 font-bold' : ''
-                    }`}
-                >
-                  {availableSectors.map((sec) => (
-                    <option key={sec._id || sec.code || sec.name} value={sec.name}>
-                      {sec.name} {sec.code ? `(${sec.code})` : ''}
-                    </option>
-                  ))}
-                </select>
+                {currentUser?.role === 'admin' ? (
+                  <input
+                    type="text"
+                    readOnly
+                    disabled
+                    value={currentUser?.sector || formData.sector}
+                    className="w-full bg-slate-900/90 border border-slate-800/80 rounded-xl px-3 py-2.5 text-xs text-indigo-300 font-bold cursor-not-allowed opacity-85"
+                  />
+                ) : (
+                  <select
+                    value={formData.sector}
+                    disabled={Boolean(currentUser?.sector && currentUser?.role !== 'superadmin')}
+                    onChange={(e) => setFormData({ ...formData, sector: e.target.value })}
+                    className={`w-full bg-slate-950 border border-slate-800/80 rounded-xl px-3 py-2.5 text-xs text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/50 transition-all cursor-pointer shadow-inner font-medium ${currentUser?.sector && currentUser?.role !== 'superadmin' ? 'opacity-80 cursor-not-allowed bg-slate-900/90 text-indigo-300 font-bold' : ''
+                      }`}
+                  >
+                    {availableSectors.map((sec) => (
+                      <option key={sec._id || sec.code || sec.name} value={sec.name}>
+                        {sec.name} {sec.code ? `(${sec.code})` : ''}
+                      </option>
+                    ))}
+                  </select>
+                )}
               </div>
 
               <div className="space-y-1.5">
@@ -464,7 +474,7 @@ const CreatPost = () => {
 
                     {/* Top Controls: Item Counter, Remove Current, Clear All */}
                     <div className="absolute top-3 inset-x-3 z-10 flex items-center justify-between gap-2">
-                      <span className="px-2.5 py-1 rounded-lg bg-slate-950/85 border border-slate-700/80 text-[10px] font-mono font-bold text-slate-200">
+                      <span className="px-2.5 py-1 rounded-lg bg-black/75 border border-white/20 text-[10px] font-mono font-bold text-white">
                         {activeMediaIndex + 1} / {mediaItems.length}
                       </span>
 
@@ -517,7 +527,7 @@ const CreatPost = () => {
                             />
                           )}
 
-                          <span className="absolute bottom-1 left-1 px-1.5 py-0.2 rounded bg-slate-950/85 text-[9px] font-mono font-bold text-slate-200">
+                          <span className="absolute bottom-1 left-1 px-1.5 py-0.2 rounded bg-black/75 text-[9px] font-mono font-bold text-white">
                             #{idx + 1}
                           </span>
 
@@ -610,19 +620,22 @@ const CreatPost = () => {
             <button
               type="submit"
               disabled={loading}
-              className="w-full py-3.5 bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white rounded-xl font-bold text-xs shadow-lg shadow-indigo-600/20 transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+              className="w-full py-3.5 px-4 bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white rounded-xl font-bold text-xs shadow-lg shadow-indigo-600/20 transition-all flex flex-col sm:flex-row items-center justify-center gap-1.5 sm:gap-2 text-center cursor-pointer disabled:opacity-50 active:scale-[0.99]"
             >
               {loading ? (
-                <>
-                  <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></span>
+                <span className="inline-flex items-center justify-center gap-2">
+                  <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin shrink-0"></span>
                   <span>Publishing Post ({mediaItems.length} {mediaItems.length === 1 ? 'file' : 'files'})...</span>
-                </>
+                </span>
               ) : (
                 <>
-                  <HiGlobeAlt className="w-4 h-4" />
-                  <span>
-                    Publish Official Post ({formData.sector})
-                    {mediaItems.length > 0 ? ` • ${mediaItems.length} ${mediaItems.length === 1 ? 'Photo/Media' : 'Photos/Media'}` : ''}
+                  <span className="inline-flex items-center justify-center gap-2">
+                    <HiGlobeAlt className="w-4 h-4 shrink-0" />
+                    <span>Publish Official Post</span>
+                  </span>
+                  <span className="text-[10px] font-semibold bg-white/15 px-2.5 py-0.5 rounded-full max-w-full truncate">
+                    {formData.sector}
+                    {mediaItems.length > 0 ? ` • ${mediaItems.length} ${mediaItems.length === 1 ? 'Media' : 'Media Files'}` : ''}
                   </span>
                 </>
               )}
@@ -716,7 +729,7 @@ const CreatPost = () => {
                             />
                           )}
                           {showExtraOverlay && (
-                            <div className="absolute inset-0 bg-slate-950/75 flex items-center justify-center text-sm font-black text-white font-mono">
+                            <div className="absolute inset-0 bg-black/75 flex items-center justify-center text-sm font-black text-white font-mono">
                               +{extraCount}
                             </div>
                           )}
