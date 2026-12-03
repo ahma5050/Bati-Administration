@@ -105,7 +105,13 @@ app.use(
         origin: (origin, callback) => callback(null, isOriginAllowed(origin)),
         methods: ['GET', 'HEAD'],
     }),
-    express.static(uploadsDir, { maxAge: '7d' })
+    express.static(uploadsDir, {
+        maxAge: '7d',
+        setHeaders: (res) => {
+            res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox;");
+            res.setHeader('X-Content-Type-Options', 'nosniff');
+        },
+    })
 );
 
 app.get(['/healthz', '/api/health'], (req, res) => {
@@ -123,7 +129,9 @@ app.get('/baseApi', (req, res) => {
 
 app.use('/baseApi/UserRouter/login', authRateLimiter);
 app.use('/baseApi/UserRouter/signup', authRateLimiter);
+app.use('/baseApi/UserRouter/googleSignin', authRateLimiter);
 app.use('/baseApi/UserRouter/forgetpassword', authRateLimiter);
+app.use('/baseApi/UserRouter/reset-password', authRateLimiter);
 
 app.use('/baseApi/UserRouter', UserRouter);
 app.use('/baseApi/PostRouter', postrouter);
@@ -263,9 +271,13 @@ if (spaDir) {
 // 2. Error-handling middleware MUST be (err, req, res, next)
 app.use((err, req, res, next) => {
     const statusCode = err.statusCode || 500;
-    const message = err.message || 'Internal Server Error';
-    if (process.env.NODE_ENV !== 'production') {
-        console.error('Server error:', statusCode, message);
+    const isProd = process.env.NODE_ENV === 'production';
+    const message =
+        isProd && statusCode >= 500
+            ? 'Internal Server Error'
+            : err.message || 'Internal Server Error';
+    if (!isProd) {
+        console.error('Server error:', statusCode, err.message);
     }
     return res.status(statusCode).json({
         success: false,

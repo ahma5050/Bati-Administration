@@ -8,20 +8,47 @@ fs.mkdirSync(UPLOAD_DIR, { recursive: true });
 // Configure local storage (or memory storage for Cloudinary / AWS S3)
 // storage is varible contain method  multer.diskStorage() this caled by upload to create distnation where file to be saved and filename file to be saved in distnation whan it finish it give the value back to upload instance or object of multer act as multer
 
+const SAFE_MIME_TO_EXT = {
+    'image/jpeg': '.jpg',
+    'image/jpg': '.jpg',
+    'image/png': '.png',
+    'image/webp': '.webp',
+    'image/gif': '.gif',
+    'image/avif': '.avif',
+    'video/mp4': '.mp4',
+    'video/webm': '.webm',
+    'video/quicktime': '.mov',
+    'video/x-m4v': '.m4v',
+    'video/ogg': '.ogv',
+};
+
+const BLOCKED_EXTENSIONS = new Set(['.svg', '.svgz', '.html', '.htm', '.js', '.mjs', '.php', '.xml']);
+
 const storage = multer.diskStorage({
     destination: (req, file, cb) => {
         cb(null, UPLOAD_DIR); // Ensure the 'uploads' folder exists
     },
     filename: (req, file, cb) => {
         const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1e9);
-        cb(null, uniqueSuffix + path.extname(file.originalname));
+        const safeExt = SAFE_MIME_TO_EXT[String(file.mimetype || '').toLowerCase()] || '';
+        cb(null, uniqueSuffix + safeExt);
     }
 });
+export const isSafeMediaUpload = (mimetype = '', originalname = '') => {
+    const cleanMime = String(mimetype || '').toLowerCase();
+    const rawExt = path.extname(originalname || '').toLowerCase();
+    return (
+        !BLOCKED_EXTENSIONS.has(rawExt) &&
+        cleanMime !== 'image/svg+xml' &&
+        Object.prototype.hasOwnProperty.call(SAFE_MIME_TO_EXT, cleanMime)
+    );
+};
+
 const fileFilter = (req, file, cb) => {
-    if (file.mimetype.startsWith('image/') || file.mimetype.startsWith('video/')) {
+    if (isSafeMediaUpload(file.mimetype, file.originalname)) {
         cb(null, true);
     } else {
-        cb(new Error('Only image and video files are allowed!'), false);
+        cb(new Error('Only safe raster images (JPG, PNG, WebP, GIF, AVIF) and videos (MP4, WebM, MOV) are allowed!'), false);
     }
 };
 

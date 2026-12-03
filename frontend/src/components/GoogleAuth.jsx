@@ -28,11 +28,13 @@ const GoogleAuth = ({ redirectTo = '' }) => {
 
     try {
       const googleUserInfo = await signInWithPopup(auth, provider)
+      const idToken = await googleUserInfo.user.getIdToken()
       const res = await fetch('/baseApi/UserRouter/googleSignin', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
         body: JSON.stringify({
+          idToken,
           userName: googleUserInfo.user.displayName,
           email: googleUserInfo.user.email,
           profilepic: googleUserInfo.user.photoURL

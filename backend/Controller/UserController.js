@@ -7,7 +7,74 @@ import { ErrorHandller } from '../Utils/Error.js';
 import { emitSecurityAudit } from '../Utils/auditQueue.js';
 import { signUserVerification, getPublicVerificationKey } from '../Utils/cryptoVerification.js';
 import crypto from 'node:crypto';
+import jwt from 'jsonwebtoken';
 import nodemailer from 'nodemailer';
+
+const FIREBASE_PROJECT_ID =
+    process.env.FIREBASE_PROJECT_ID || 'file-managment-system-1e7a2';
+const GOOGLE_SECURETOKEN_CERTS_URL =
+    'https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com';
+
+let firebaseCertCache = { certs: null, expiresAt: 0 };
+
+async function getFirebasePublicCerts() {
+    const now = Date.now();
+    if (firebaseCertCache.certs && now < firebaseCertCache.expiresAt) {
+        return firebaseCertCache.certs;
+    }
+    const res = await fetch(GOOGLE_SECURETOKEN_CERTS_URL);
+    if (!res.ok) {
+        throw new Error('Failed to fetch Firebase verification certificates.');
+    }
+    const cacheControl = res.headers.get('cache-control') || '';
+    const maxAgeMatch = cacheControl.match(/max-age=(\d+)/i);
+    const maxAgeMs = maxAgeMatch ? Number(maxAgeMatch[1]) * 1000 : 3600 * 1000;
+    const certs = await res.json();
+    firebaseCertCache = { certs, expiresAt: now + maxAgeMs };
+    return certs;
+}
+
+async function verifyFirebaseIdToken(idToken) {
+    if (!idToken || typeof idToken !== 'string') {
+        throw new Error('Missing Firebase authentication token.');
+    }
+    const decodedComplete = jwt.decode(idToken, { complete: true });
+    const kid = decodedComplete?.header?.kid;
+    if (!kid) {
+        throw new Error('Invalid Firebase token header.');
+    }
+    const certs = await getFirebasePublicCerts();
+    let pem = certs?.[kid];
+    if (!pem) {
+        firebaseCertCache.expiresAt = 0;
+        const freshCerts = await getFirebasePublicCerts();
+        pem = freshCerts?.[kid];
+    }
+    if (!pem) {
+        throw new Error('Unrecognized Firebase signing key.');
+    }
+    return jwt.verify(idToken, pem, {
+        algorithms: ['RS256'],
+        audience: FIREBASE_PROJECT_ID,
+        issuer: `https://securetoken.google.com/${FIREBASE_PROJECT_ID}`,
+    });
+}
+
+const isAllowedResetOrigin = (originCandidate) => {
+    if (!originCandidate || typeof originCandidate !== 'string') return false;
+    const normalized = originCandidate.trim().replace(/\/$/, '');
+    const allowlist = [
+        process.env.FRONTEND_URL,
+        ...(process.env.CORS_ORIGINS || '').split(','),
+    ]
+        .map((o) => String(o || '').trim().replace(/\/$/, ''))
+        .filter(Boolean);
+    if (allowlist.includes(normalized)) return true;
+    if (process.env.NODE_ENV !== 'production') {
+        return /^https?:\/\/(localhost|127\.0\.0\.1|192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+)(:\d+)?$/i.test(normalized);
+    }
+    return false;
+};
 
 
 
@@ -17,11 +84,21 @@ export const signup = async (req, res, next) => {
 
     try {
         // Ensure termsAccepted is explicitly true
-        if (!userName || !email || !password || !role || termsAccepted !== true) {
-            return next(ErrorHandller(400, 'All fields and agreement to terms are required'));
+        if (
+            typeof userName !== 'string' ||
+            typeof email !== 'string' ||
+            typeof password !== 'string' ||
+            !userName.trim() ||
+            !email.trim() ||
+            password.length < 6 ||
+            !role ||
+            termsAccepted !== true
+        ) {
+            return next(ErrorHandller(400, 'All valid fields and agreement to terms are required (min 6 char password).'));
         }
 
-        const user = await UserModel.findOne({ email });
+        const normalizedEmail = email.trim().toLowerCase();
+        const user = await UserModel.findOne({ email: normalizedEmail });
         if (user) {
             return next(ErrorHandller(400, 'The user already exists!'));
         }
@@ -32,8 +109,8 @@ export const signup = async (req, res, next) => {
         // Public signup strictly creates Verified Citizen (civilian) accounts;
         // Municipal Personnel must be provisioned by administrative heads.
         const newuser = {
-            userName,
-            email,
+            userName: userName.trim(),
+            email: normalizedEmail,
             password: hashedpassword,
             role: 'user',
             accountClass: 'CITIZEN',
@@ -77,11 +154,12 @@ export const login = async (req, res, next) => { // FIXED: Added 'next' here
     try {
         const { email, password } = req.body;
 
-        if (!email || !password) {
-            return next(ErrorHandller(400, 'All fields are required...!!!'));
+        if (typeof email !== 'string' || typeof password !== 'string' || !email.trim() || !password) {
+            return next(ErrorHandller(400, 'Valid email and password are required.'));
         }
 
-        const user = await UserModel.findOne({ email });
+        const normalizedEmail = email.trim().toLowerCase();
+        const user = await UserModel.findOne({ email: normalizedEmail });
         // FIXED: Changed message because !user means they DO NOT exist
         if (!user) {
             emitSecurityAudit({
@@ -275,11 +353,14 @@ export const updatePassword = async (req, res, next) => {
         // 4. Hash the new password
         const hashedPassword = await bcryptjs.hash(newPassword, 10);
 
-        // 5. Update user password in database
+        // 5. Update user password in database & invalidate existing JWT sessions
         const updatedUser = await UserModel.findByIdAndUpdate(
             userId,
-            { $set: { password: hashedPassword } },
-            { returnDocument: 'after', runValidators: 'true' } // modern wey
+            {
+                $set: { password: hashedPassword },
+                $inc: { tokenVersion: 1 },
+            },
+            { returnDocument: 'after', runValidators: true }
         );
 
         // 6. Remove password from response object for security
@@ -301,21 +382,23 @@ export const forgetPassword = async (req, res, next) => {
     try {
         const { email } = req.body;
 
-        if (!email) {
-            return res.status(400).json({ message: "Email is required" });
+        if (typeof email !== 'string' || !email.trim()) {
+            return res.status(400).json({ message: "Valid email is required" });
         }
 
+        const normalizedEmail = email.trim().toLowerCase();
         // Find user by email
-        const user = await UserModel.findOne({ email });
+        const user = await UserModel.findOne({ email: normalizedEmail });
         if (!user) {
             return res.status(404).json({ message: "User with this email does not exist." });
         }
 
-        // 1. Generate a random secure reset token
+        // 1. Generate a random secure reset token & store only its SHA-256 hash
         const resetToken = crypto.randomBytes(32).toString('hex');
+        const hashedResetToken = crypto.createHash('sha256').update(resetToken).digest('hex');
 
-        // 2. Set token and expiration (15 minutes)
-        user.resetPasswordToken = resetToken;
+        // 2. Set token hash and expiration (15 minutes)
+        user.resetPasswordToken = hashedResetToken;
         user.resetPasswordExpire = Date.now() + 15 * 60 * 1000;
         await user.save();
 
@@ -330,10 +413,11 @@ export const forgetPassword = async (req, res, next) => {
             }
         });
 
-        // 4. Create the frontend link dynamically from configured FRONTEND_URL or request origin
+        // 4. Create the frontend link strictly from configured FRONTEND_URL or allowlisted Origin
+        const headerOrigin = isAllowedResetOrigin(req.headers.origin) ? req.headers.origin : '';
         const clientBaseUrl = (
             process.env.FRONTEND_URL ||
-            req.headers.origin ||
+            headerOrigin ||
             'http://localhost:5173'
         )
             .trim()
@@ -371,13 +455,15 @@ export const resetPassword = async (req, res, next) => {
         const { password } = req.body;
 
         // 1. Basic validation
-        if (!password || password.length < 6) {
-            return res.status(400).json({ message: 'Password must be at least 6 characters long.' });
+        if (typeof token !== 'string' || !token || typeof password !== 'string' || password.length < 6) {
+            return res.status(400).json({ message: 'Valid token and password (min 6 characters) are required.' });
         }
 
-        // 2. Find user with matching unexpired token
+        const hashedToken = crypto.createHash('sha256').update(token).digest('hex');
+
+        // 2. Find user with matching unexpired hashed token
         const user = await UserModel.findOne({
-            resetPasswordToken: token,
+            resetPasswordToken: hashedToken,
             resetPasswordExpire: { $gt: Date.now() } // Token must still be valid (not expired)
         });
 
@@ -390,10 +476,11 @@ export const resetPassword = async (req, res, next) => {
         // 3. Hash the new password
         const hashedPassword = await bcryptjs.hash(password, 10);
 
-        // 4. Update password and invalidate the reset token fields
+        // 4. Update password, invalidate the reset token fields, and rotate session version
         user.password = hashedPassword;
         user.resetPasswordToken = undefined;
         user.resetPasswordExpire = undefined;
+        user.tokenVersion = (user.tokenVersion || 0) + 1;
 
         await user.save();
 
@@ -410,44 +497,91 @@ export const resetPassword = async (req, res, next) => {
 };
 export const googleSignin = async (req, res, next) => {
     try {
-        const { userName, email, profilepic } = req.body;
+        const { idToken, userName, email, profilepic } = req.body;
 
-        if (!userName || !email || !profilepic) {
-            return next(ErrorHandller(400, 'all filled is requaired'))
+        let verifiedPayload;
+        try {
+            verifiedPayload = await verifyFirebaseIdToken(idToken);
+        } catch (verifyErr) {
+            emitSecurityAudit({
+                eventType: 'AUTH_FAILURE',
+                severity: 'CRITICAL',
+                targetResource: '/baseApi/UserRouter/googleSignin',
+                ipAddress: req.ip,
+                message: `Blocked unverified Google Sign-In attempt: ${verifyErr.message}`,
+            });
+            return next(ErrorHandller(401, 'Invalid or unverified Google authentication token.'));
         }
 
-        const user = await UserModel.findOne({ email })
+        const verifiedEmail = String(verifiedPayload?.email || '').trim().toLowerCase();
+        if (!verifiedEmail || verifiedPayload?.email_verified !== true) {
+            return next(ErrorHandller(401, 'Google account email must be verified.'));
+        }
+        if (typeof email === 'string' && email.trim() && email.trim().toLowerCase() !== verifiedEmail) {
+            return next(ErrorHandller(401, 'Token email mismatch.'));
+        }
+
+        const user = await UserModel.findOne({ email: verifiedEmail });
         if (user) {
-            const token = generetToken(user)
-            const { password: _, ...rest } = user._doc
+            if (user.isActive === false || user.status === 'rejected') {
+                return next(ErrorHandller(403, 'Account suspended or deactivated by administration.'));
+            }
+
+            if (user.role !== 'superadmin' && (user.sectorId || user.sectorID || user.sector)) {
+                const sectorMatch = [];
+                if (user.sectorId) sectorMatch.push({ _id: user.sectorId });
+                if (user.sectorID) sectorMatch.push({ sectorID: user.sectorID });
+                if (user.sector) sectorMatch.push({ name: user.sector });
+                if (sectorMatch.length > 0) {
+                    const assignedSector = await SectorModel.findOne({ $or: sectorMatch });
+                    if (assignedSector?.status === 'inactive') {
+                        return next(ErrorHandller(403, `Department "${assignedSector.name}" is currently suspended.`));
+                    }
+                }
+            }
+
+            const token = generetToken(user);
+            const { password: _, ...rest } = user._doc;
             return res.status(200).cookie('FMStoken', token, buildAuthCookieOptions(req)).json({
                 success: true,
                 message: 'Google sign-in was successful',
                 user: rest
             });
         } else {
-            const generatedPassword = crypto.randomBytes(16).toString('hex');
-            const salt = await bcryptjs.genSalt(10)
-            const hashedPassword = await bcryptjs.hash(generatedPassword, salt)
+            const safeName =
+                (typeof userName === 'string' && userName.trim()) ||
+                verifiedPayload?.name ||
+                verifiedEmail.split('@')[0];
+            const safePic =
+                (typeof profilepic === 'string' && profilepic.trim()) ||
+                verifiedPayload?.picture ||
+                '';
+
+            const generatedPassword = crypto.randomBytes(24).toString('hex');
+            const salt = await bcryptjs.genSalt(10);
+            const hashedPassword = await bcryptjs.hash(generatedPassword, salt);
 
             const newUser = new UserModel({
-                userName: userName,
-                email: email,
+                userName: safeName,
+                email: verifiedEmail,
                 password: hashedPassword,
-                profilepic: profilepic
-            })
+                profilepic: safePic,
+                role: 'user',
+                accountClass: 'CITIZEN',
+                termsAccepted: true,
+            });
 
-            const savedUser = await newUser.save()
-            const { password: _, ...rest } = savedUser._doc
-            const token = generetToken(savedUser)
+            const savedUser = await newUser.save();
+            const { password: _, ...rest } = savedUser._doc;
+            const token = generetToken(savedUser);
             return res.status(200).cookie('FMStoken', token, buildAuthCookieOptions(req)).json({
                 success: true,
                 message: 'the signUp with Google is successfully',
                 user: rest
-            })
+            });
         }
     } catch (error) {
-        next(error)
+        next(error);
     }
 }
 
@@ -647,7 +781,6 @@ export const updateUserRole = async (req, res, next) => {
 
 // 1. Update User Profile (Username & Email)
 export const updateUserProfile = async (req, res, next) => {
-    // Optional: Check if the requester is an admin or superadmin
     if (req.user.role !== 'superadmin' && req.user.role !== 'admin') {
         return res.status(403).json({ success: false, message: 'Access denied: Admins only.' });
     }
@@ -655,10 +788,33 @@ export const updateUserProfile = async (req, res, next) => {
     try {
         const { userName, email } = req.body;
         const userId = req.params.id;
+        if (typeof userName !== 'string' || typeof email !== 'string' || !userName.trim() || !email.trim()) {
+            return res.status(400).json({ success: false, message: 'Valid userName and email are required.' });
+        }
+
+        const targetUser = await UserModel.findById(userId).select('role sector sectorId sectorID');
+        if (!targetUser) {
+            return res.status(404).json({ success: false, message: 'User not found.' });
+        }
+
+        if (req.user.role !== 'superadmin') {
+            if (targetUser.role === 'superadmin') {
+                return res.status(403).json({ success: false, message: 'Sector Admins cannot modify Super Admin accounts.' });
+            }
+            const sameSector =
+                targetUser.role === 'user' ||
+                (req.user.sector && targetUser.sector && String(req.user.sector).trim().toLowerCase() === String(targetUser.sector).trim().toLowerCase());
+            if (!sameSector) {
+                return res.status(403).json({ success: false, message: 'Cannot modify personnel outside your assigned sector.' });
+            }
+        }
+
+        const cleanName = userName.trim();
+        const cleanEmail = email.trim().toLowerCase();
 
         // Check if email or username is already taken by another user
         const existingUser = await UserModel.findOne({
-            $or: [{ email }, { userName }],
+            $or: [{ email: cleanEmail }, { userName: cleanName }],
             _id: { $ne: userId }
         });
 
@@ -673,8 +829,8 @@ export const updateUserProfile = async (req, res, next) => {
             userId,
             {
                 $set: {
-                    userName,
-                    email,
+                    userName: cleanName,
+                    email: cleanEmail,
                 },
             },
             { returnDocument: 'after' }

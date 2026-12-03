@@ -22,11 +22,11 @@ const mimeToExt = {
 };
 
 const resolveExtension = (file) => {
-  const rawExt = path.extname(file.originalname || '').toLowerCase();
-  if (/^\.[a-z0-9]{1,8}$/.test(rawExt)) {
-    return rawExt;
+  const mime = String(file.mimetype || '').toLowerCase();
+  if (Object.prototype.hasOwnProperty.call(mimeToExt, mime)) {
+    return mimeToExt[mime];
   }
-  return mimeToExt[file.mimetype?.toLowerCase()] || '';
+  return '';
 };
 
 const storage = multer.diskStorage({
@@ -41,15 +41,18 @@ const storage = multer.diskStorage({
   },
 });
 
-const allowedPrefixes = ['image/', 'video/', 'audio/'];
+const blockedExts = new Set(['.svg', '.svgz', '.html', '.htm', '.js', '.mjs', '.php', '.xml']);
 
 const fileFilter = (_req, file, cb) => {
   const mimetype = String(file.mimetype || '').toLowerCase();
-  const isAllowed = allowedPrefixes.some((prefix) => mimetype.startsWith(prefix));
+  const rawExt = path.extname(file.originalname || '').toLowerCase();
+  const isAllowed =
+    !blockedExts.has(rawExt) &&
+    Object.prototype.hasOwnProperty.call(mimeToExt, mimetype);
   if (isAllowed) {
     cb(null, true);
   } else {
-    cb(new Error('Only image, video, and audio files are allowed.'), false);
+    cb(new Error('Only safe raster image, video, and audio files are allowed.'), false);
   }
 };
 

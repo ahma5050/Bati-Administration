@@ -9,13 +9,13 @@ const AuditRouter = express.Router();
 
 AuditRouter.get('/logs', verifyToken, requireRole(['SUPER_ADMIN'], { enforceSectorMatch: false }), async (req, res, next) => {
     try {
-        const limit = Math.min(Number(req.query.limit) || 100, 500);
+        const limit = Math.min(Math.max(1, Number(req.query.limit) || 100), 500);
         const query = {};
-        if (req.query.eventType && req.query.eventType !== 'ALL') {
-            query.eventType = req.query.eventType;
+        if (typeof req.query.eventType === 'string' && req.query.eventType.trim() && req.query.eventType !== 'ALL') {
+            query.eventType = req.query.eventType.trim();
         }
-        if (req.query.severity && req.query.severity !== 'ALL') {
-            query.severity = req.query.severity;
+        if (typeof req.query.severity === 'string' && req.query.severity.trim() && req.query.severity !== 'ALL') {
+            query.severity = req.query.severity.trim();
         }
 
         const logs = await SecurityAuditLog.find(query)

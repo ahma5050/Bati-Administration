@@ -60,9 +60,6 @@ const detectMediaType = (mimetype = '') => {
 const resolveUserId = (req) =>
     req.user?._id ||
     req.user?.id ||
-    req.query?.userId ||
-    req.body?.userId ||
-    req.body?.senderId ||
     null;
 
 const toObjectId = (id) => {

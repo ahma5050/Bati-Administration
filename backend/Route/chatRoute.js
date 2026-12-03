@@ -1,15 +1,12 @@
 import express from 'express';
-import multer from 'multer';
-import fs from 'fs';
-import path from 'path';
 import { verifyToken } from '../Utils/veriyUser.js';
+import { requireRole } from '../Middleware/rbacMiddleware.js';
 import { emitSecurityAudit } from '../Utils/auditQueue.js';
 import {
     heartbeat,
     getOrCreateThread,
     getConversations,
     deleteConversation,
-    sendMessage,
     setConversationAutoDelete,
     markAsRead,
     markAsUnread,
@@ -33,39 +30,23 @@ import {
 
 const router = express.Router();
 
-const uploadDir = path.join(process.cwd(), 'uploads', 'messages');
-fs.mkdirSync(uploadDir, { recursive: true });
-
-const storage = multer.diskStorage({
-    destination: (_req, _file, cb) => cb(null, uploadDir),
-    filename: (_req, file, cb) => {
-        const ext = path.extname(file.originalname || '').toLowerCase();
-        const safeName = `${Date.now()}-${Math.round(Math.random() * 1e9)}${ext}`;
-        cb(null, safeName);
-    }
-});
-
-const upload = multer({
-    storage,
-    limits: { fileSize: 25 * 1024 * 1024 }
-});
-
-// User chat routes
-router.post('/heartbeat', heartbeat);
-router.get('/thread', getOrCreateThread);
-router.get('/conversations', getConversations);
-router.delete('/conversations/:conversationId', deleteConversation);
+// User chat routes (strictly authenticated via verifyToken)
+router.post('/heartbeat', verifyToken, heartbeat);
+router.get('/thread', verifyToken, getOrCreateThread);
+router.get('/conversations', verifyToken, getConversations);
+router.delete('/conversations/:conversationId', verifyToken, deleteConversation);
 router.patch(
     '/conversations/:conversationId/auto-delete',
+    verifyToken,
     setConversationAutoDelete
 );
 
 // Deprecate unstructured chat message creation in favor of Structured Civic Ticketing (/api/tickets)
-router.post('/send', (req, res) => {
+router.post('/send', verifyToken, (req, res) => {
     emitSecurityAudit({
         eventType: 'CHAT_DEPRECATED_ATTEMPT',
         severity: 'INFO',
-        actorId: req.body?.senderId || null,
+        actorId: req.user?.id || null,
         targetResource: '/baseApi/ChatRouter/send',
         ipAddress: req.ip,
         message: 'Unstructured chat send blocked: redirected to /api/tickets.',
@@ -77,34 +58,36 @@ router.post('/send', (req, res) => {
         redirectTo: '/tickets',
     });
 });
-router.post('/mark-read', markAsRead);
-router.post('/mark-unread', markAsUnread);
+router.post('/mark-read', verifyToken, markAsRead);
+router.post('/mark-unread', verifyToken, markAsUnread);
 
-router.patch('/messages/:messageId', editMessage);
-router.delete('/messages/:messageId', deleteMessage);
-router.patch('/messages/:messageId/pin', togglePinMessage);
-router.post('/messages/:messageId/star', toggleStarMessage);
-router.post('/messages/forward', forwardMessage);
-router.post('/reports', reportChatItem);
+router.patch('/messages/:messageId', verifyToken, editMessage);
+router.delete('/messages/:messageId', verifyToken, deleteMessage);
+router.patch('/messages/:messageId/pin', verifyToken, togglePinMessage);
+router.post('/messages/:messageId/star', verifyToken, toggleStarMessage);
+router.post('/messages/forward', verifyToken, forwardMessage);
+router.post('/reports', verifyToken, reportChatItem);
 
 // Super Admin chat management routes
-router.get('/admin/overview', verifyToken, getAdminChatOverview);
-router.get('/admin/conversations', verifyToken, getAdminConversations);
+router.get('/admin/overview', verifyToken, requireRole(['SUPER_ADMIN'], { enforceSectorMatch: false }), getAdminChatOverview);
+router.get('/admin/conversations', verifyToken, requireRole(['SUPER_ADMIN'], { enforceSectorMatch: false }), getAdminConversations);
 router.get(
     '/admin/conversations/:conversationId/messages',
     verifyToken,
+    requireRole(['SUPER_ADMIN'], { enforceSectorMatch: false }),
     getAdminConversationMessages
 );
-router.delete('/admin/messages/:messageId', verifyToken, adminDeleteMessage);
+router.delete('/admin/messages/:messageId', verifyToken, requireRole(['SUPER_ADMIN'], { enforceSectorMatch: false }), adminDeleteMessage);
 router.delete(
     '/admin/conversations/:conversationId',
     verifyToken,
+    requireRole(['SUPER_ADMIN'], { enforceSectorMatch: false }),
     adminDeleteConversation
 );
-router.patch('/admin/users/:userId/block-chat', verifyToken, adminSetUserChatBlock);
-router.get('/admin/reports', verifyToken, getAdminChatReports);
-router.patch('/admin/reports/:reportId', verifyToken, adminResolveChatReport);
-router.get('/admin/audit-logs', verifyToken, getAdminChatAuditLogs);
-router.get('/stats', getChatStats);
+router.patch('/admin/users/:userId/block-chat', verifyToken, requireRole(['SUPER_ADMIN'], { enforceSectorMatch: false }), adminSetUserChatBlock);
+router.get('/admin/reports', verifyToken, requireRole(['SUPER_ADMIN'], { enforceSectorMatch: false }), getAdminChatReports);
+router.patch('/admin/reports/:reportId', verifyToken, requireRole(['SUPER_ADMIN'], { enforceSectorMatch: false }), adminResolveChatReport);
+router.get('/admin/audit-logs', verifyToken, requireRole(['SUPER_ADMIN'], { enforceSectorMatch: false }), getAdminChatAuditLogs);
+router.get('/stats', verifyToken, requireRole(['SUPER_ADMIN', 'SECTOR_ADMIN'], { enforceSectorMatch: false }), getChatStats);
 
 export default router;

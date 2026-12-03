@@ -36,12 +36,12 @@ export const requireRole = (allowedRoles = [], options = {}) => {
 
     return async (req, res, next) => {
         try {
-            const rawRole = req.user?.role || req.headers?.['x-user-role'];
+            const rawRole = req.user?.role;
             const userRole = normalizeRole(rawRole);
-            const userId = req.user?.id || req.user?._id || req.headers?.['x-user-id'] || null;
+            const userId = req.user?.id || req.user?._id || null;
             const userSectorId = req.user?.sectorId || null;
-            const userSectorID = req.user?.sectorID || req.headers?.['x-user-sector-id'] || null;
-            const userSectorName = req.user?.sector || req.headers?.['x-user-sector'] || '';
+            const userSectorID = req.user?.sectorID || null;
+            const userSectorName = req.user?.sector || '';
 
             if (!userRole || !normalizedAllowed.includes(userRole)) {
                 emitSecurityAudit({

@@ -9,7 +9,7 @@ UserRouter.post('/signup', signup);
 UserRouter.post('/login', login);
 UserRouter.post('/logout', logout);
 UserRouter.get('/me', verifyToken, getCurrentUserSession);
-UserRouter.get('/share-contacts', getShareContacts);
+UserRouter.get('/share-contacts', verifyToken, getShareContacts);
 UserRouter.get('/verification-public-key', getVerificationPublicKey);
 UserRouter.put('/updatePassword/:userId', verifyToken, updatePassword);
 UserRouter.put('/updetProfile/:userId', verifyToken, upload.single('profilepic'), updetProfile);

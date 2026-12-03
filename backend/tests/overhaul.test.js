@@ -21,6 +21,9 @@ import SectorStaffRoute from '../Route/SectorStaffRoute.js';
 import postrouter from '../Route/PostRoute.js';
 import NotificationRoute from '../Route/NotificationRoute.js';
 import SectorRoute from '../Route/SectorRoute.js';
+import chatRoute from '../Route/chatRoute.js';
+import UserRouter from '../Route/UserRoute.js';
+import { isSafeMediaUpload } from '../Middleware/upload.js';
 
 function createMockRes() {
     return {
@@ -297,6 +300,8 @@ describe('Bat City Municipal Portal - Security & Ticketing Verification', () => 
         app.use('/api/posts', postrouter);
         app.use('/api/notifications', NotificationRoute);
         app.use('/baseApi/SectorRouter', SectorRoute);
+        app.use('/baseApi/ChatRouter', chatRoute);
+        app.use('/baseApi/UserRouter', UserRouter);
         app.use((err, req, res, _next) => {
             res.status(err.statusCode || 500).json({ message: err.message });
         });
@@ -336,6 +341,10 @@ describe('Bat City Municipal Portal - Security & Ticketing Verification', () => 
             ['GET', '/api/notifications?limit=20'],
             ['PATCH', '/baseApi/SectorRouter/status/6af9b5600000000000000001'],
             ['POST', '/baseApi/SectorRouter/seed-defaults'],
+            ['GET', '/baseApi/ChatRouter/conversations'],
+            ['DELETE', '/baseApi/ChatRouter/messages/6b0bf35b23a3ee0f44e38558'],
+            ['GET', '/baseApi/ChatRouter/stats'],
+            ['GET', '/baseApi/UserRouter/share-contacts'],
         ];
 
         for (const [method, path] of routeChecks) {
@@ -346,5 +355,29 @@ describe('Bat City Municipal Portal - Security & Ticketing Verification', () => 
                 `Expected ${method} ${path} to hit verifyToken (401), got ${res.status}: ${res.body}`
             );
         }
+    });
+
+    it('blocks header-spoofed RBAC escalation and rejects SVG/HTML XSS uploads', async () => {
+        const middleware = requireRole(['SUPER_ADMIN'], { enforceSectorMatch: false });
+        const spoofedReq = {
+            user: null,
+            headers: { 'x-user-role': 'superadmin', 'x-user-id': 'spoof' },
+            body: {},
+            originalUrl: '/api/audit/logs',
+            ip: '127.0.0.1',
+        };
+        const spoofedRes = createMockRes();
+        let nextCalled = false;
+        await middleware(spoofedReq, spoofedRes, () => {
+            nextCalled = true;
+        });
+        assert.equal(nextCalled, false);
+        assert.equal(spoofedRes.statusCode, 403);
+
+        assert.equal(isSafeMediaUpload('image/png', 'photo.png'), true);
+        assert.equal(isSafeMediaUpload('video/mp4', 'clip.mp4'), true);
+        assert.equal(isSafeMediaUpload('image/svg+xml', 'xss.svg'), false);
+        assert.equal(isSafeMediaUpload('image/png', 'payload.html'), false);
+        assert.equal(isSafeMediaUpload('text/html', 'evil.html'), false);
     });
 });

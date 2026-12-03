@@ -36,8 +36,6 @@ import {
   HiChatBubbleLeftRight,
   HiBookmark,
   HiOutlineBookmark,
-  HiSpeakerWave,
-  HiSpeakerXMark,
   HiArrowUp,
   HiSquares2X2,
   HiChevronDown,
@@ -60,7 +58,10 @@ import {
   HiBookOpen,
   HiArrowsPointingOut,
   HiPlayCircle,
-  HiPlay
+  HiPlay,
+  HiPause,
+  HiSpeakerWave,
+  HiSpeakerXMark
 } from 'react-icons/hi2';
 import { DEFAULT_20_SECTORS, getSectorOperatingStatus } from '@/lib/sectors';
 import { resolveMediaUrl } from '@/utils/media';
@@ -89,21 +90,32 @@ const getUnreadCountFromConv = (conv, userId) => {
   return 0;
 };
 
+const formatMediaDuration = (secs = 0) => {
+  const safe = Number.isFinite(secs) && secs > 0 ? Math.floor(secs) : 0;
+  const mins = Math.floor(safe / 60);
+  const rem = safe % 60;
+  return `${mins}:${String(rem).padStart(2, '0')}`;
+};
+
 /**
- * Feed video player with manual Facebook-style center Play toggle (no autoplay by default),
- * auto-pauses when scrolled out of view or when expanding into the Lightbox viewer.
+ * Standardized compact responsive feed video player using custom unified HUD
+ * (no native `controls` attribute, so mobile/desktop NEVER render doubled center play triangles).
+ * Auto-pauses when scrolled out of view or when expanding into the Lightbox viewer.
  */
 const FeedVideoPlayer = ({
   src,
   downloadAllowed,
   isGlobalMuted,
-  onToggleMute,
+  onMuteChange,
   onOpenLightbox,
   onDoubleTapLike
 }) => {
   const videoRef = useRef(null);
   const lastTapRef = useRef(0);
   const [isPlaying, setIsPlaying] = useState(false);
+  const [hasStarted, setHasStarted] = useState(false);
+  const [currentTime, setCurrentTime] = useState(0);
+  const [duration, setDuration] = useState(0);
 
   useEffect(() => {
     const videoEl = videoRef.current;
@@ -127,7 +139,7 @@ const FeedVideoPlayer = ({
   }, [src]);
 
   useEffect(() => {
-    if (videoRef.current) {
+    if (videoRef.current && videoRef.current.muted !== isGlobalMuted) {
       videoRef.current.muted = isGlobalMuted;
     }
   }, [isGlobalMuted]);
@@ -142,6 +154,7 @@ const FeedVideoPlayer = ({
           otherVideo.pause();
         }
       });
+      setHasStarted(true);
       videoEl
         .play()
         .then(() => setIsPlaying(true))
@@ -164,6 +177,15 @@ const FeedVideoPlayer = ({
     togglePlayPause();
   };
 
+  const handleSeekChange = (e) => {
+    e.stopPropagation();
+    const nextTime = Number(e.target.value);
+    if (videoRef.current && Number.isFinite(nextTime)) {
+      videoRef.current.currentTime = nextTime;
+      setCurrentTime(nextTime);
+    }
+  };
+
   const handleExpandToLightbox = (e) => {
     if (e) e.stopPropagation();
     document.querySelectorAll('video[data-feed-video="true"]').forEach((vid) => {
@@ -174,7 +196,7 @@ const FeedVideoPlayer = ({
   };
 
   return (
-    <div className="relative w-full bg-black group">
+    <div className="relative w-full aspect-video max-h-[240px] sm:max-h-[280px] md:max-h-[300px] bg-black overflow-hidden group select-none">
       <video
         ref={videoRef}
         data-feed-video="true"
@@ -183,70 +205,100 @@ const FeedVideoPlayer = ({
         loop
         playsInline
         preload="metadata"
-        controls
-        controlsList={!downloadAllowed ? 'nodownload' : undefined}
         onContextMenu={!downloadAllowed ? (e) => e.preventDefault() : undefined}
+        onLoadedMetadata={(e) => {
+          const d = e.currentTarget.duration;
+          if (Number.isFinite(d) && d > 0) setDuration(d);
+        }}
+        onTimeUpdate={(e) => setCurrentTime(e.currentTarget.currentTime || 0)}
         onPlay={() => {
           document.querySelectorAll('video[data-feed-video="true"]').forEach((otherVideo) => {
             if (otherVideo !== videoRef.current && !otherVideo.paused) {
               otherVideo.pause();
             }
           });
+          setHasStarted(true);
           setIsPlaying(true);
         }}
         onPause={() => setIsPlaying(false)}
+        onEnded={() => setIsPlaying(false)}
         onClick={handleVideoSurfaceClick}
-        className="w-full max-h-[320px] object-contain bg-black cursor-pointer"
+        className="block w-full h-full object-contain bg-black cursor-pointer"
       />
 
-      {/* Facebook-style Center Play Sign when paused; tap upper video surface to Play/Pause */}
-      <div
-        role="button"
-        tabIndex={0}
+      {/* Unified Center Play Triangle Overlay (high contrast in both Light & Dark mode) */}
+      <button
+        type="button"
         onClick={handleVideoSurfaceClick}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault();
-            togglePlayPause();
-          }
-        }}
         aria-label={isPlaying ? 'Pause video' : 'Play video'}
-        className={`absolute inset-x-0 top-0 bottom-12 z-10 flex items-center justify-center cursor-pointer transition ${
-          isPlaying ? 'bg-transparent' : 'bg-black/25'
+        className={`absolute inset-x-0 top-0 bottom-10 z-10 flex items-center justify-center border-0 cursor-pointer transition ${
+          isPlaying ? 'bg-transparent opacity-0' : 'bg-black/25 opacity-100'
         }`}
       >
         {!isPlaying && (
-          <span className="w-14 h-14 rounded-full bg-black/70 hover:bg-indigo-600 border-2 border-white/85 flex items-center justify-center shadow-2xl transition-transform group-hover:scale-105">
-            <HiPlay className="w-7 h-7 text-white translate-x-0.5" />
+          <span className="feed-video-play-btn w-12 h-12 sm:w-14 sm:h-14 rounded-full backdrop-blur-md flex items-center justify-center group-hover:scale-105">
+            <HiPlay className="w-6 h-6 sm:w-7 sm:h-7 translate-x-0.5" />
           </span>
         )}
-      </div>
+      </button>
 
-      <div className="absolute top-2.5 right-2.5 flex items-center gap-1.5 z-20">
+      {/* Compact Unified Bottom Control Strip */}
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className={`absolute inset-x-0 bottom-0 z-20 px-2.5 sm:px-3 py-1.5 bg-gradient-to-t from-black/85 via-black/55 to-transparent flex items-center gap-2 transition-opacity ${
+          hasStarted || !isPlaying ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
+        }`}
+      >
+        <button
+          type="button"
+          onClick={togglePlayPause}
+          aria-label={isPlaying ? 'Pause video' : 'Play video'}
+          className="w-7 h-7 rounded-full bg-white/15 hover:bg-indigo-600 text-white flex items-center justify-center shrink-0 transition cursor-pointer"
+        >
+          {isPlaying ? (
+            <HiPause className="w-3.5 h-3.5" />
+          ) : (
+            <HiPlay className="w-3.5 h-3.5 translate-x-[0.5px]" />
+          )}
+        </button>
+
+        <span className="text-[10px] sm:text-[11px] font-mono text-white/90 tabular-nums shrink-0">
+          {formatMediaDuration(currentTime)} / {formatMediaDuration(duration)}
+        </span>
+
+        <input
+          type="range"
+          min={0}
+          max={duration || 0}
+          step={0.1}
+          value={Math.min(currentTime, duration || 0)}
+          onChange={handleSeekChange}
+          aria-label="Seek video"
+          className="flex-1 min-w-0 h-1 accent-indigo-500 cursor-pointer"
+        />
+
+        <button
+          type="button"
+          onClick={() => onMuteChange?.(!isGlobalMuted)}
+          aria-label={isGlobalMuted ? 'Unmute video' : 'Mute video'}
+          title={isGlobalMuted ? 'Unmute' : 'Mute'}
+          className="w-7 h-7 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center shrink-0 transition cursor-pointer"
+        >
+          {isGlobalMuted ? (
+            <HiSpeakerXMark className="w-3.5 h-3.5 text-slate-200" />
+          ) : (
+            <HiSpeakerWave className="w-3.5 h-3.5 text-indigo-300" />
+          )}
+        </button>
+
         <button
           type="button"
           onClick={handleExpandToLightbox}
-          aria-label="Expand video to fullscreen viewer"
+          aria-label="Expand video to lightbox viewer"
           title="Expand (View, Download & Share)"
-          className="w-8 h-8 rounded-full bg-black/75 hover:bg-indigo-600 text-white border border-white/15 flex items-center justify-center shadow-lg transition cursor-pointer"
+          className="w-7 h-7 rounded-full bg-white/15 hover:bg-indigo-600 text-white flex items-center justify-center shrink-0 transition cursor-pointer"
         >
-          <HiArrowsPointingOut className="w-4 h-4 text-white" />
-        </button>
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            onToggleMute();
-          }}
-          aria-label={isGlobalMuted ? 'Unmute video' : 'Mute video'}
-          title={isGlobalMuted ? 'Unmute' : 'Mute'}
-          className="w-8 h-8 rounded-full bg-black/75 hover:bg-slate-900 text-white border border-white/15 flex items-center justify-center shadow-lg transition cursor-pointer"
-        >
-          {isGlobalMuted ? (
-            <HiSpeakerXMark className="w-4 h-4 text-slate-200" />
-          ) : (
-            <HiSpeakerWave className="w-4 h-4 text-indigo-300" />
-          )}
+          <HiArrowsPointingOut className="w-3.5 h-3.5" />
         </button>
       </div>
     </div>
@@ -1977,7 +2029,7 @@ const Home = () => {
     setShowMoreShareOptions(false);
     setShareContactQuery('');
 
-    if (shareContacts.length === 0 && !shareContactsLoading) {
+    if (currentUserId && shareContacts.length === 0 && !shareContactsLoading) {
       setShareContactsLoading(true);
       fetch(`/baseApi/UserRouter/share-contacts?excludeId=${encodeURIComponent(currentUserId || '')}`, {
         credentials: 'include'
@@ -3262,11 +3314,11 @@ const Home = () => {
       <article
         id={domId || undefined}
         key={menuKey}
-        className={`relative bg-slate-900 border rounded-2xl shadow-lg transition-shadow ${highlightedPostId && String(highlightedPostId) === String(post._id)
+        className={`relative bg-slate-900/95 border rounded-2xl shadow-xl transition-all duration-200 ${highlightedPostId && String(highlightedPostId) === String(post._id)
           ? 'border-indigo-500 ring-2 ring-indigo-500/45 shadow-indigo-500/20'
           : post.isPinned
             ? 'border-amber-500/50 ring-1 ring-amber-500/20'
-            : 'border-slate-800'
+            : 'border-slate-800/90 hover:border-slate-700'
           }`}
       >
         {/* Pinned Official Notice Banner */}
@@ -3282,7 +3334,7 @@ const Home = () => {
 
         {/* Repost Attribution Header + Optional Commentary */}
         {isRepostCard && (
-          <div className="px-3.5 pt-3 pb-1.5 space-y-1.5 border-b border-slate-800/70 bg-slate-950/35 rounded-t-2xl">
+          <div className="px-3.5 sm:px-4 pt-2.5 pb-2 space-y-1.5 border-b border-slate-800/70 bg-slate-950/35 rounded-t-2xl">
             <div className="flex items-center justify-between gap-2 text-[11px] text-indigo-300 font-semibold">
               <span className="inline-flex items-center gap-2 min-w-0">
                 <CircularUserAvatar
@@ -3301,7 +3353,7 @@ const Home = () => {
               </span>
             </div>
             {post.repostNote && (
-              <p className="text-xs text-slate-100 leading-relaxed whitespace-pre-line pb-1">
+              <p className="text-xs text-slate-100 leading-relaxed whitespace-pre-line pb-0.5">
                 {post.repostNote}
               </p>
             )}
@@ -3309,9 +3361,9 @@ const Home = () => {
         )}
 
         <div className={isRepostCard ? 'mx-2.5 mb-2.5 mt-2 rounded-2xl border border-slate-800 bg-slate-950/60 overflow-hidden' : ''}>
-          {/* Structured International News Header */}
-          <div className="p-3.5 sm:p-4 pb-2.5 flex items-start justify-between gap-2 relative border-b border-slate-800/50">
-            <div className="flex items-start gap-2.5 sm:gap-3 min-w-0 flex-1">
+          {/* Symmetrical Editorial News Card Header */}
+          <div className="px-3.5 sm:px-4 py-3 flex items-center justify-between gap-2.5 relative border-b border-slate-800/60">
+            <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
               <button
                 type="button"
                 title={
@@ -3320,8 +3372,8 @@ const Home = () => {
                     : sourceSectorName
                 }
                 onClick={enableSectorClick ? (e) => handleOpenSectorArchive(e, sourcePost) : undefined}
-                className={`w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-gradient-to-tr from-indigo-600 to-emerald-600 flex items-center justify-center text-sm font-black text-white flex-shrink-0 shadow ring-1 ring-white/15 overflow-hidden transition mt-0.5 ${enableSectorClick
-                  ? 'hover:ring-2 hover:ring-indigo-400 cursor-pointer'
+                className={`w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-gradient-to-tr from-indigo-600 to-emerald-600 flex items-center justify-center text-sm font-black text-white flex-shrink-0 shadow-md ring-2 ring-indigo-500/25 overflow-hidden transition ${enableSectorClick
+                  ? 'hover:ring-indigo-400 hover:scale-[1.03] cursor-pointer'
                   : 'cursor-default'
                   }`}
               >
@@ -3329,36 +3381,42 @@ const Home = () => {
               </button>
 
               <div className="min-w-0 flex-1 space-y-1">
-                {/* Line 1: Sector Name + Inline Verified Badge (never strands onto a lone line) */}
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <h3 className="text-[13.5px] sm:text-sm font-bold text-white leading-snug break-words">
-                    {sourceSectorName}
-                    <HiCheckBadge
-                      className="inline-block w-4 h-4 text-sky-400 ml-1 align-text-bottom"
-                      title="Verified Municipal Bureau"
-                    />
-                  </h3>
-                  {sourcePost.poster?.role?.startsWith('Staff •') && (
-                    <span className="px-2 py-0.5 rounded-full bg-indigo-500/15 border border-indigo-500/30 text-[9px] font-bold text-indigo-300">
-                      {sourcePost.poster.role}
+                {/* Line 1: Clickable Sector Title + Inline Verified Badge + Urgent/Staff Pill */}
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <button
+                    type="button"
+                    onClick={enableSectorClick ? (e) => handleOpenSectorArchive(e, sourcePost) : undefined}
+                    className={`min-w-0 text-left group/sector ${enableSectorClick ? 'cursor-pointer' : 'cursor-default'}`}
+                    title={sourceSectorName}
+                  >
+                    <h3 className="text-[13.5px] sm:text-[14.5px] font-extrabold text-white group-hover/sector:text-indigo-400 leading-tight truncate transition">
+                      {sourceSectorName}
+                    </h3>
+                  </button>
+                  <HiCheckBadge
+                    className="w-4 h-4 text-sky-400 shrink-0"
+                    title="Verified Municipal Bureau"
+                  />
+                  {sourcePost.priority === 'urgent' && (
+                    <span className="px-1.5 py-0.5 bg-rose-500/15 border border-rose-500/35 text-rose-400 text-[9px] font-bold uppercase tracking-wider rounded-full leading-none shrink-0">
+                      Urgent
                     </span>
                   )}
-                  {sourcePost.priority === 'urgent' && (
-                    <span className="px-2 py-0.5 bg-rose-500/15 border border-rose-500/30 text-rose-400 text-[10px] font-bold rounded-full leading-none">
-                      Urgent
+                  {sourcePost.poster?.role?.startsWith('Staff •') && (
+                    <span className="hidden sm:inline-flex px-2 py-0.5 rounded-full bg-indigo-500/15 border border-indigo-500/30 text-[9px] font-bold text-indigo-300 shrink-0 truncate max-w-[140px]">
+                      {sourcePost.poster.role}
                     </span>
                   )}
                 </div>
 
-                {/* Line 2: Clean Non-Dangling Metadata Row + Institutional Hours Pill */}
-                <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[11px] text-slate-400">
-                  <span className="font-medium">{formatTimeAgo(sourcePost.createdAt)}</span>
-                  <span aria-hidden="true">•</span>
-                  <span className="px-1.5 py-0.5 rounded-md bg-indigo-500/10 text-indigo-400 font-semibold capitalize text-[10px] leading-none">
+                {/* Line 2: Clean Aligned Metadata Row + Interactive Institutional Status */}
+                <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[11px] text-slate-400 leading-none">
+                  <span className="px-2 py-0.5 rounded-md bg-indigo-500/12 border border-indigo-500/20 text-indigo-300 font-semibold capitalize text-[10px]">
                     {sourcePost.category || 'Official Bulletin'}
                   </span>
-                  <span aria-hidden="true">•</span>
-                  <span className="text-[10px] text-slate-400 font-medium whitespace-nowrap">
+                  <span className="font-medium whitespace-nowrap">{formatTimeAgo(sourcePost.createdAt)}</span>
+                  <span aria-hidden="true" className="hidden xs:inline">•</span>
+                  <span className="hidden xs:inline text-[10px] text-slate-400 font-medium whitespace-nowrap">
                     {Math.max(1, Math.ceil((sourceText.trim().split(/\s+/).filter(Boolean).length || 20) / 180))} min read
                   </span>
 
@@ -3373,14 +3431,14 @@ const Home = () => {
                       }
                       aria-expanded={openHoursPostKey === menuKey}
                       className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[10px] font-semibold whitespace-nowrap transition cursor-pointer ${sectorOpStatus.isOpen
-                        ? 'bg-emerald-500/10 border-emerald-500/25 text-emerald-400 hover:bg-emerald-500/20'
+                        ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400 hover:bg-emerald-500/20'
                         : 'bg-slate-800/60 border-slate-700/70 text-slate-300 hover:border-indigo-500/40 hover:text-indigo-300'
                         }`}
                     >
-                      <HiClock className="w-3 h-3 shrink-0" />
-                      <span>
-                        {sectorOpStatus.isOpen ? 'Official Sector • Active' : 'Official Sector • Hours'}
-                      </span>
+                      <span
+                        className={`w-1.5 h-1.5 rounded-full shrink-0 ${sectorOpStatus.isOpen ? 'bg-emerald-400' : 'bg-slate-400'}`}
+                      />
+                      <span>{sectorOpStatus.isOpen ? 'Open' : 'Hours'}</span>
                     </button>
 
                     {/* Hover / Click Institutional Hours Popover */}
@@ -3436,7 +3494,7 @@ const Home = () => {
               </div>
             </div>
 
-            <div className="flex items-center gap-1 shrink-0 pt-0.5">
+            <div className="flex items-center gap-1.5 shrink-0">
               {canMessageAuthor && (
                 <button
                   type="button"
@@ -3448,10 +3506,9 @@ const Home = () => {
                     })
                   }
                   title={`Message ${authorName}`}
-                  className="flex items-center gap-1 px-2 sm:px-2.5 py-1.5 rounded-full bg-indigo-500/15 hover:bg-indigo-600 text-indigo-300 hover:text-white border border-indigo-500/30 text-[10px] sm:text-[11px] font-semibold transition cursor-pointer"
+                  className="h-8 flex items-center gap-1 px-2.5 sm:px-3 rounded-full bg-indigo-500/15 hover:bg-indigo-600 text-indigo-300 hover:text-white border border-indigo-500/30 text-[10px] sm:text-[11px] font-semibold transition cursor-pointer"
                 >
                   <HiChatBubbleLeftRight className="w-3.5 h-3.5 shrink-0" />
-                  <span className="hidden xs:inline sm:hidden">Ticket</span>
                   <span className="hidden sm:inline">Civic Ticket</span>
                 </button>
               )}
@@ -3480,7 +3537,7 @@ const Home = () => {
                   onClick={() => setOpenMenuPostKey(isMenuOpen ? null : menuKey)}
                   className="group w-8 h-8 rounded-full bg-slate-800/70 hover:bg-slate-800 border border-slate-700/60 hover:border-slate-600 text-slate-300 hover:text-white flex items-center justify-center transition cursor-pointer"
                 >
-                  <HiEllipsisVertical className="w-5 h-5 stroke-[2.2]" />
+                  <HiEllipsisVertical className="w-4 h-4 stroke-[2.2]" />
                 </button>
 
                 {isMenuOpen && (
@@ -3606,7 +3663,7 @@ const Home = () => {
 
             <div className="relative">
               <p
-                className={`text-[13px] text-slate-200 leading-relaxed whitespace-pre-line ${isSourceLongText && !isExpanded ? 'line-clamp-4' : ''
+                className={`text-[13px] text-slate-200 leading-relaxed whitespace-pre-line ${isSourceLongText && !isExpanded ? 'line-clamp-3' : ''
                   }`}
               >
                 {sourceText}
@@ -3648,7 +3705,7 @@ const Home = () => {
                   src={resolveMediaUrl(postMediaList[0])}
                   downloadAllowed={downloadAllowed}
                   isGlobalMuted={isFeedVideoMuted}
-                  onToggleMute={() => setIsFeedVideoMuted((m) => !m)}
+                  onMuteChange={(nextMuted) => setIsFeedVideoMuted(nextMuted)}
                   onOpenLightbox={() => openPostLightbox(sourcePost, 0)}
                   onDoubleTapLike={() => triggerDoubleTapLike(post)}
                 />
@@ -3672,7 +3729,7 @@ const Home = () => {
                     lastImageTapRef.current[post._id] = now;
                     openPostLightbox(sourcePost, 0);
                   }}
-                  className="w-full max-h-[280px] object-cover cursor-zoom-in"
+                  className="w-full max-h-[240px] sm:max-h-[280px] md:max-h-[300px] object-cover cursor-zoom-in"
                 />
               )}
             </div>
@@ -3693,7 +3750,7 @@ const Home = () => {
                         e.stopPropagation();
                         openPostLightbox(sourcePost, idx);
                       }}
-                      className={`relative bg-black overflow-hidden rounded-lg cursor-zoom-in group ${spansFullRow ? 'col-span-2 h-44 sm:h-48' : 'h-36 sm:h-40'
+                      className={`relative bg-black overflow-hidden rounded-lg cursor-zoom-in group ${spansFullRow ? 'col-span-2 h-36 sm:h-40 md:h-44' : 'h-32 sm:h-36'
                         }`}
                     >
                       {isVideoUrl(mediaUrl) ? (
@@ -5018,7 +5075,8 @@ const Home = () => {
       {/* Professional Full-Viewport Media Lightbox (Facebook & TikTok / YouTube Ratio Fit) */}
       {lightboxMedia && (() => {
         const lbPost = lightboxMedia.post;
-        const lbDownloadAllowed = lbPost ? isPostDownloadAllowed(lbPost) : true;
+        const lbSectorName = lbPost?.sector || lightboxMedia.sector || '';
+        const lbDownloadAllowed = lbPost ? isPostDownloadAllowed(lbPost) : (lightboxMedia.downloadAllowed ?? true);
         const lbAuthorId = lbPost ? getPostAuthorId(lbPost) : '';
         const lbCanToggleDownload = Boolean(
           lbPost && (isSuperAdmin || (currentUserId && lbAuthorId && String(lbAuthorId) === String(currentUserId)))
@@ -5045,7 +5103,7 @@ const Home = () => {
         return (
         <div
           onClick={() => setLightboxMedia(null)}
-          className={`fixed inset-0 z-50 backdrop-blur-md flex flex-col justify-between select-none transition-colors ${isDark ? 'bg-slate-950/95 text-white' : 'bg-white/95 text-slate-900'
+          className={`fixed inset-0 z-[70] backdrop-blur-md flex flex-col justify-between select-none transition-colors ${isDark ? 'bg-slate-950/95 text-white' : 'bg-white/95 text-slate-900'
             }`}
         >
           {/* Standardized Top Header Bar */}
@@ -5062,7 +5120,7 @@ const Home = () => {
                   }`}
               >
                 {getSectorBadgeContent(
-                  lbPost || lbPost?.sector || 'Bati City',
+                  lbPost || lbSectorName || 'Bati City',
                   lbPost
                 )}
               </div>
@@ -5071,14 +5129,14 @@ const Home = () => {
                   className={`text-xs sm:text-sm font-bold truncate max-w-[125px] sm:max-w-xs ${isDark ? 'text-white' : 'text-slate-900'
                     }`}
                 >
-                  {lightboxMedia.title || lbPost?.sector || 'Municipal Media'}
+                  {lightboxMedia.title || lbSectorName || 'Municipal Media'}
                 </p>
                 <div
                   className={`flex items-center gap-2 text-[11px] font-medium ${isDark ? 'text-slate-300' : 'text-slate-600'
                     }`}
                 >
                   <span className="truncate max-w-[110px] sm:max-w-xs">
-                    {lbPost?.sector || 'Official Gallery'}
+                    {lbSectorName || 'Official Gallery'}
                   </span>
                   {lightboxMedia.items.length > 1 && (
                     <span
@@ -5844,8 +5902,29 @@ const Home = () => {
           (isSuperAdmin ||
             (isSectorAdmin && (hasMatchingSectorId || hasMatchingSectorUuid || hasMatchingSectorName)))
         );
-        const rawSectorAvatar = matchedSectorMeta?.profileImage || matchedSectorMeta?.profilePic || '';
-        const avatarPreviewUrl = sectorEditPreview || (rawSectorAvatar ? resolveMediaUrl(rawSectorAvatar) : '');
+        const rawSectorAvatar =
+          matchedSectorMeta?.profileImage ||
+          matchedSectorMeta?.profilePic ||
+          activeSectorArchive.samplePost?.sectorAvatar ||
+          matchedSectorMeta?.avatar ||
+          matchedSectorMeta?.logo ||
+          '';
+        const resolvedSectorAvatarUrl = rawSectorAvatar ? resolveMediaUrl(rawSectorAvatar) : '';
+        const avatarPreviewUrl = sectorEditPreview || resolvedSectorAvatarUrl;
+
+        const handleOpenSectorAvatarLightbox = () => {
+          const targetImageUrl = avatarPreviewUrl || resolvedSectorAvatarUrl;
+          if (!targetImageUrl) return;
+          setIsSectorProfileModalOpen(false);
+          setIsEditingSectorProfile(false);
+          setLightboxMedia({
+            items: [targetImageUrl],
+            activeIndex: 0,
+            title: activeSectorArchive.sectorName,
+            sector: activeSectorArchive.sectorName,
+            downloadAllowed: true,
+          });
+        };
 
         return (
           <div
@@ -5861,7 +5940,7 @@ const Home = () => {
             >
               <div className="flex items-start justify-between gap-3 border-b border-slate-800 pb-4">
                 <div className="flex items-center gap-3.5 min-w-0">
-                  {canEditThisSectorProfile ? (
+                  {canEditThisSectorProfile && isEditingSectorProfile ? (
                     <label
                       htmlFor="sector-profile-avatar-upload"
                       title="Click to change sector profile picture"
@@ -5897,27 +5976,51 @@ const Home = () => {
                       )}
                     </label>
                   ) : (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (rawSectorAvatar) {
-                          setLightboxMedia({
-                            items: [resolveMediaUrl(rawSectorAvatar)],
-                            activeIndex: 0,
-                            postTitle: activeSectorArchive.sectorName,
-                            downloadAllowed: true,
-                          });
+                    <div className="relative flex-shrink-0">
+                      <button
+                        type="button"
+                        onClick={handleOpenSectorAvatarLightbox}
+                        title={
+                          avatarPreviewUrl
+                            ? `View ${activeSectorArchive.sectorName} profile image`
+                            : activeSectorArchive.sectorName
                         }
-                      }}
-                      title={rawSectorAvatar ? 'View sector emblem' : activeSectorArchive.sectorName}
-                      className={`relative w-16 h-16 rounded-full bg-gradient-to-tr from-indigo-600 to-emerald-600 ring-2 ring-indigo-400/50 flex items-center justify-center text-lg font-black text-white flex-shrink-0 shadow-lg overflow-hidden ${rawSectorAvatar ? 'cursor-pointer hover:ring-indigo-300' : 'cursor-default'
+                        className={`relative w-16 h-16 rounded-full bg-gradient-to-tr from-indigo-600 to-emerald-600 ring-2 ring-indigo-400/50 flex items-center justify-center text-lg font-black text-white shadow-lg overflow-hidden transition ${
+                          avatarPreviewUrl
+                            ? 'cursor-pointer hover:ring-indigo-300 hover:scale-[1.03]'
+                            : 'cursor-default'
                         }`}
-                    >
-                      {getSectorBadgeContent(
-                        activeSectorArchive.sectorName,
-                        activeSectorArchive.samplePost
+                      >
+                        {avatarPreviewUrl ? (
+                          <img
+                            src={avatarPreviewUrl}
+                            alt={activeSectorArchive.sectorName}
+                            className="w-full h-full object-cover rounded-full"
+                          />
+                        ) : (
+                          getSectorBadgeContent(
+                            activeSectorArchive.sectorName,
+                            activeSectorArchive.samplePost
+                          )
+                        )}
+                        {uploadingSectorAvatar && (
+                          <span className="absolute inset-0 rounded-full bg-slate-950/75 flex items-center justify-center">
+                            <span className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                          </span>
+                        )}
+                      </button>
+
+                      {canEditThisSectorProfile && (
+                        <label
+                          htmlFor="sector-profile-avatar-upload"
+                          onClick={(e) => e.stopPropagation()}
+                          title="Change sector profile picture"
+                          className="absolute -bottom-0.5 -right-0.5 w-6 h-6 rounded-full bg-indigo-600 hover:bg-indigo-500 border-2 border-slate-900 flex items-center justify-center shadow cursor-pointer transition"
+                        >
+                          <HiCamera className="w-3.5 h-3.5 text-white" />
+                        </label>
                       )}
-                    </button>
+                    </div>
                   )}
                   <input
                     id="sector-profile-avatar-upload"

@@ -8,10 +8,18 @@ const seedSuperAdmin = async () => {
         const existingAdmin = await UserModel.findOne({ role: 'superadmin' });
         if (existingAdmin) return;
 
-        const hashedPassword = bcryptjs.hashSync(
-            process.env.ADMIN_PASSWORD || 'BatiAdmin2026!',
-            10
-        );
+        const rawAdminPassword =
+            process.env.ADMIN_PASSWORD ||
+            (process.env.NODE_ENV === 'production' ? '' : 'BatiAdmin2026!');
+
+        if (!rawAdminPassword) {
+            console.warn(
+                'Skipping default superadmin seed in production: set ADMIN_PASSWORD in environment variables to initialize master admin.'
+            );
+            return;
+        }
+
+        const hashedPassword = bcryptjs.hashSync(rawAdminPassword, 10);
 
         const superAdmin = new UserModel({
             userName: process.env.ADMIN_NAME || 'Kentiba Master',
