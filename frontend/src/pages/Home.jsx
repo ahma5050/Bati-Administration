@@ -66,6 +66,7 @@ import {
 import { DEFAULT_20_SECTORS, getSectorOperatingStatus } from '@/lib/sectors';
 import { resolveMediaUrl } from '@/utils/media';
 import { useTheme } from '@/context/ThemeContext';
+import FormattedBulletinText from '@/components/FormattedBulletinText';
 
 const CATEGORIES = [
   { id: 'all', label: 'All Updates' },
@@ -337,7 +338,7 @@ const CircularUserAvatar = ({
   );
 };
 
-const StoryProgressSlideFill = ({ duration = 8000, onComplete }) => {
+const StoryProgressSlideFill = ({ duration = 8000, paused = false, onComplete }) => {
   const [progress, setProgress] = useState(0);
   const onCompleteRef = useRef(onComplete);
 
@@ -346,48 +347,55 @@ const StoryProgressSlideFill = ({ duration = 8000, onComplete }) => {
   }, [onComplete]);
 
   useEffect(() => {
+    if (paused) return undefined;
     const intervalTime = 80;
     const increment = (intervalTime / duration) * 100;
+    let completed = false;
 
     const progressInterval = setInterval(() => {
-      setProgress((prev) => (prev >= 100 ? 100 : prev + increment));
+      setProgress((prev) => {
+        const next = Math.min(100, prev + increment);
+        if (next >= 100 && !completed) {
+          completed = true;
+          setTimeout(() => {
+            if (typeof onCompleteRef.current === 'function') {
+              onCompleteRef.current();
+            }
+          }, 0);
+        }
+        return next;
+      });
     }, intervalTime);
 
-    const timer = setTimeout(() => {
-      if (typeof onCompleteRef.current === 'function') {
-        onCompleteRef.current();
-      }
-    }, duration);
-
     return () => {
-      clearTimeout(timer);
       clearInterval(progressInterval);
     };
-  }, [duration]);
+  }, [duration, paused]);
 
   return (
     <div
-      className="h-full bg-indigo-500 transition-all duration-75"
+      className="h-full bg-white transition-all duration-75"
       style={{ width: `${progress}%` }}
     />
   );
 };
 
-const StoryProgressBar = ({ totalSlides, activeSlideIndex, storyKey, duration = 8000, onComplete }) => {
+const StoryProgressBar = ({ totalSlides, activeSlideIndex, storyKey, duration = 8000, paused = false, onComplete }) => {
   return (
-    <div className="w-full flex items-center gap-1 px-2 pt-2 bg-slate-950/60">
+    <div className="w-full flex items-center gap-1 px-2.5 pt-2.5">
       {Array.from({ length: Math.max(1, totalSlides) }).map((_, slideIdx) => (
-        <div key={slideIdx} className="flex-1 h-1 bg-slate-800 rounded-full overflow-hidden">
+        <div key={slideIdx} className="flex-1 h-[3px] bg-white/30 rounded-full overflow-hidden">
           {slideIdx < activeSlideIndex ? (
-            <div className="h-full w-full bg-indigo-500" />
+            <div className="h-full w-full bg-white" />
           ) : slideIdx === activeSlideIndex ? (
             <StoryProgressSlideFill
               key={`${storyKey}-${activeSlideIndex}`}
               duration={duration}
+              paused={paused}
               onComplete={onComplete}
             />
           ) : (
-            <div className="h-full w-0 bg-indigo-500" />
+            <div className="h-full w-0 bg-white" />
           )}
         </div>
       ))}
@@ -789,7 +797,10 @@ const Home = () => {
 
   // Standalone Media Lightbox State
   const [lightboxMedia, setLightboxMedia] = useState(null);
-  const [lightboxRatioMode, setLightboxRatioMode] = useState('auto'); // 'auto' | '16:9' | '9:16'
+  const [lightboxRatioMode, setLightboxRatioMode] = useState('auto'); // 'auto' | '1:1' | '4:3' | '16:9' | '9:16' | '21:9'
+  const [lightboxZoom, setLightboxZoom] = useState(1);
+  const [lightboxRotation, setLightboxRotation] = useState(0);
+  const [lightboxShowInfo, setLightboxShowInfo] = useState(false);
   const lightboxTouchStartXRef = useRef(null);
 
   useEffect(() => {
@@ -918,6 +929,12 @@ const Home = () => {
   // Story Viewer & Multi-Slide Tracking
   const [activeStoryIndex, setActiveStoryIndex] = useState(null);
   const [activeSlideIndex, setActiveSlideIndex] = useState(0);
+  const [isStoryPaused, setIsStoryPaused] = useState(false);
+  const [isStoryMuted, setIsStoryMuted] = useState(false);
+  const [storyFitContain, setStoryFitContain] = useState(false);
+  const [isStoryCaptionExpanded, setIsStoryCaptionExpanded] = useState(false);
+  const storyVideoRef = useRef(null);
+  const storyTouchRef = useRef({ x: null, y: null });
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [storyToDelete, setStoryToDelete] = useState(null);
 
@@ -1286,6 +1303,9 @@ const Home = () => {
     }
 
     setLightboxRatioMode('auto');
+    setLightboxZoom(1);
+    setLightboxRotation(0);
+    setLightboxShowInfo(false);
     setLightboxMedia({
       items: rawItems.map((u) => resolveMediaUrl(u)),
       activeIndex: Math.min(Math.max(0, startIndex), rawItems.length - 1),
@@ -1749,6 +1769,8 @@ const Home = () => {
   const handleOpenStory = async (idx) => {
     setActiveStoryIndex(idx);
     setActiveSlideIndex(0);
+    setIsStoryPaused(false);
+    setIsStoryCaptionExpanded(false);
 
     const story = storiesList[idx];
     if (!story?._id) return;
@@ -3241,7 +3263,7 @@ const Home = () => {
     const authorId = getPostAuthorId(post);
     const authorName = getPostAuthorName(post);
     const isPostAuthor = Boolean(currentUserId && authorId && String(authorId) === String(currentUserId));
-    const canMessageAuthor = Boolean(currentUserId && authorId && !isPostAuthor);
+    const canMessageAuthor = Boolean(post?.sector || authorId);
 
     const viewerIdStr = currentUserId ? String(currentUserId) : '';
     const isLiked = Boolean(viewerIdStr && post.likes?.some((id) => String(id) === viewerIdStr));
@@ -3505,10 +3527,11 @@ const Home = () => {
                       sector: post.sector
                     })
                   }
-                  title={`Message ${authorName}`}
+                  title={`Send Civic Ticket to ${authorName}`}
                   className="h-8 flex items-center gap-1 px-2.5 sm:px-3 rounded-full bg-indigo-500/15 hover:bg-indigo-600 text-indigo-300 hover:text-white border border-indigo-500/30 text-[10px] sm:text-[11px] font-semibold transition cursor-pointer"
                 >
                   <HiChatBubbleLeftRight className="w-3.5 h-3.5 shrink-0" />
+                  <span className="sm:hidden">Ticket</span>
                   <span className="hidden sm:inline">Civic Ticket</span>
                 </button>
               )}
@@ -3655,19 +3678,36 @@ const Home = () => {
             </div>
           </div>
 
-          {/* Editorial International News Body with Height Cap & Reader Mode */}
-          <div className="px-3.5 sm:px-4 py-2.5 space-y-1.5">
-            <h2 className="text-[15px] sm:text-base font-extrabold text-white leading-snug tracking-tight line-clamp-2">
-              {sourcePost.title}
-            </h2>
+          {/* Editorial International News Headline & Formatted Body */}
+          <div className="px-3.5 sm:px-4 py-3 space-y-2.5">
+            <div
+              className={`border-l-[3.5px] pl-3 pb-2 border-b border-slate-800/55 ${sourcePost.priority === 'urgent'
+                ? 'border-l-rose-500'
+                : sourcePost.isPinned
+                  ? 'border-l-amber-400'
+                  : 'border-l-indigo-500'
+                }`}
+            >
+              {(sourcePost.priority === 'urgent' || sourcePost.isPinned) && (
+                <span
+                  className={`inline-block text-[9px] font-mono font-black uppercase tracking-widest mb-1 ${sourcePost.priority === 'urgent' ? 'text-rose-400' : 'text-amber-400'
+                    }`}
+                >
+                  {sourcePost.priority === 'urgent' ? 'Breaking Bulletin' : 'Pinned Directive'}
+                </span>
+              )}
+              <h2 className="text-[17px] sm:text-[19px] font-black text-white leading-[1.28] tracking-[-0.015em] line-clamp-2">
+                {sourcePost.title}
+              </h2>
+            </div>
 
             <div className="relative">
-              <p
-                className={`text-[13px] text-slate-200 leading-relaxed whitespace-pre-line ${isSourceLongText && !isExpanded ? 'line-clamp-3' : ''
-                  }`}
-              >
-                {sourceText}
-              </p>
+              <FormattedBulletinText
+                content={sourceText}
+                formatting={sourcePost.textFormatting}
+                clamped={isSourceLongText && !isExpanded}
+                className="text-slate-300"
+              />
             </div>
 
             {isSourceLongText && (
@@ -5082,23 +5122,58 @@ const Home = () => {
           lbPost && (isSuperAdmin || (currentUserId && lbAuthorId && String(lbAuthorId) === String(currentUserId)))
         );
 
+        const LIGHTBOX_RATIOS = [
+          { id: 'auto', label: 'Fit' },
+          { id: '1:1', label: '1:1' },
+          { id: '4:3', label: '4:3' },
+          { id: '16:9', label: '16:9' },
+          { id: '9:16', label: '9:16' },
+          { id: '21:9', label: '21:9' },
+        ];
+
         const mediaBoxClass =
           lightboxRatioMode === '16:9'
             ? `w-full max-w-6xl max-h-full aspect-video bg-black rounded-xl overflow-hidden shadow-2xl border flex items-center justify-center ${
                 isDark ? 'border-slate-800' : 'border-slate-300'
               }`
-            : lightboxRatioMode === '9:16'
-              ? `h-full max-h-full max-w-full aspect-[9/16] bg-black rounded-2xl overflow-hidden shadow-2xl border flex items-center justify-center ${
+            : lightboxRatioMode === '21:9'
+              ? `w-full max-w-6xl max-h-full aspect-[21/9] bg-black rounded-xl overflow-hidden shadow-2xl border flex items-center justify-center ${
                   isDark ? 'border-slate-800' : 'border-slate-300'
                 }`
-              : 'w-full h-full flex items-center justify-center';
+              : lightboxRatioMode === '4:3'
+                ? `w-full max-w-4xl max-h-full aspect-[4/3] bg-black rounded-xl overflow-hidden shadow-2xl border flex items-center justify-center ${
+                    isDark ? 'border-slate-800' : 'border-slate-300'
+                  }`
+                : lightboxRatioMode === '1:1'
+                  ? `h-full max-h-[82dvh] max-w-full aspect-square bg-black rounded-xl overflow-hidden shadow-2xl border flex items-center justify-center ${
+                      isDark ? 'border-slate-800' : 'border-slate-300'
+                    }`
+                  : lightboxRatioMode === '9:16'
+                    ? `h-full max-h-full max-w-full aspect-[9/16] bg-black rounded-2xl overflow-hidden shadow-2xl border flex items-center justify-center ${
+                        isDark ? 'border-slate-800' : 'border-slate-300'
+                      }`
+                    : 'w-full h-full flex items-center justify-center';
 
         const mediaElementClass =
           lightboxRatioMode === 'auto'
-            ? 'w-full h-full max-w-full max-h-full object-contain rounded-lg sm:rounded-xl'
+            ? 'w-full h-full max-w-full max-h-full object-contain rounded-lg sm:rounded-xl transition-transform duration-200'
             : lightboxIsVideo
-              ? 'w-full h-full object-contain bg-black'
-              : 'w-full h-full object-cover';
+              ? 'w-full h-full object-contain bg-black transition-transform duration-200'
+              : 'w-full h-full object-cover transition-transform duration-200';
+
+        const activeMediaStyle = !lightboxIsVideo
+          ? { transform: `scale(${lightboxZoom}) rotate(${lightboxRotation}deg)` }
+          : undefined;
+
+        const handleOpenArchiveFromLightbox = (e) => {
+          e.stopPropagation();
+          const sectorTarget = lbSectorName || lbPost?.sector || '';
+          const postPayload = lbPost || (sectorTarget ? { sector: sectorTarget, title: lightboxMedia.title } : null);
+          setLightboxMedia(null);
+          if (postPayload) {
+            handleOpenSectorArchive(e, postPayload);
+          }
+        };
 
         return (
         <div
@@ -5109,14 +5184,22 @@ const Home = () => {
           {/* Standardized Top Header Bar */}
           <div
             onClick={(e) => e.stopPropagation()}
-            className={`w-full flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 px-3 sm:px-5 py-2 sm:py-2.5 border-b shrink-0 backdrop-blur-md ${isDark
+            className={`w-full flex flex-wrap items-center justify-between gap-2 px-3 sm:px-5 py-2 sm:py-2.5 border-b shrink-0 backdrop-blur-md ${isDark
               ? 'bg-slate-950/90 border-slate-800 text-white'
               : 'bg-white/95 border-slate-200 text-slate-900 shadow-xs'
               }`}
           >
-            <div className="flex items-center gap-2 min-w-0">
+            {/* Clickable Sector Profile Identity -> Navigates into Sector Archive (then click profile for details / picture) */}
+            <button
+              type="button"
+              onClick={handleOpenArchiveFromLightbox}
+              title={lbSectorName ? `Open ${lbSectorName} archive & profile` : 'Open sector archive'}
+              className={`flex items-center gap-2 min-w-0 text-left rounded-xl px-2 py-1 -mx-2 -my-1 transition cursor-pointer group ${
+                isDark ? 'hover:bg-white/10' : 'hover:bg-slate-100'
+              }`}
+            >
               <div
-                className={`w-8 h-8 rounded-full bg-gradient-to-tr from-indigo-600 to-emerald-600 ring-1 flex items-center justify-center text-xs font-black text-white flex-shrink-0 shadow overflow-hidden ${isDark ? 'ring-white/25' : 'ring-slate-300'
+                className={`w-8 h-8 rounded-full bg-gradient-to-tr from-indigo-600 to-emerald-600 ring-1 group-hover:ring-2 group-hover:ring-indigo-400 flex items-center justify-center text-xs font-black text-white flex-shrink-0 shadow overflow-hidden transition ${isDark ? 'ring-white/25' : 'ring-slate-300'
                   }`}
               >
                 {getSectorBadgeContent(
@@ -5126,7 +5209,7 @@ const Home = () => {
               </div>
               <div className="min-w-0">
                 <p
-                  className={`text-xs sm:text-sm font-bold truncate max-w-[125px] sm:max-w-xs ${isDark ? 'text-white' : 'text-slate-900'
+                  className={`text-xs sm:text-sm font-bold truncate max-w-[140px] sm:max-w-xs group-hover:text-indigo-400 transition ${isDark ? 'text-white' : 'text-slate-900'
                     }`}
                 >
                   {lightboxMedia.title || lbSectorName || 'Municipal Media'}
@@ -5135,7 +5218,7 @@ const Home = () => {
                   className={`flex items-center gap-2 text-[11px] font-medium ${isDark ? 'text-slate-300' : 'text-slate-600'
                     }`}
                 >
-                  <span className="truncate max-w-[110px] sm:max-w-xs">
+                  <span className="truncate max-w-[130px] sm:max-w-xs group-hover:underline">
                     {lbSectorName || 'Official Gallery'}
                   </span>
                   {lightboxMedia.items.length > 1 && (
@@ -5151,26 +5234,22 @@ const Home = () => {
                   )}
                 </div>
               </div>
-            </div>
+            </button>
 
-            <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 ml-auto">
-              {/* Ratio Mode Switcher: Fit Free Space | 16:9 YouTube | 9:16 TikTok */}
+            <div className="flex flex-wrap items-center justify-end gap-1.5 sm:gap-2 shrink-0 ml-auto">
+              {/* Expanded Frame Size / Ratio Preset Switcher */}
               <div
-                className={`inline-flex items-center rounded-full border p-0.5 ${
+                className={`inline-flex items-center rounded-full border p-0.5 overflow-x-auto max-w-full ${
                   isDark ? 'border-slate-700 bg-slate-900/90' : 'border-slate-300 bg-slate-100'
                 }`}
-                title="Switch frame ratio (Fit All Space / 16:9 YouTube / 9:16 TikTok)"
+                title="Switch frame size preset (Fit / 1:1 / 4:3 / 16:9 / 9:16 / 21:9)"
               >
-                {[
-                  { id: 'auto', label: 'Fit' },
-                  { id: '16:9', label: '16:9' },
-                  { id: '9:16', label: '9:16' },
-                ].map((opt) => (
+                {LIGHTBOX_RATIOS.map((opt) => (
                   <button
                     key={opt.id}
                     type="button"
                     onClick={() => setLightboxRatioMode(opt.id)}
-                    className={`px-2 py-1 rounded-full text-[10px] font-bold transition cursor-pointer ${
+                    className={`px-2 py-1 rounded-full text-[10px] font-bold transition cursor-pointer whitespace-nowrap ${
                       lightboxRatioMode === opt.id
                         ? 'bg-indigo-600 text-white shadow'
                         : isDark
@@ -5182,6 +5261,82 @@ const Home = () => {
                   </button>
                 ))}
               </div>
+
+              {/* Photo Zoom & Rotate Tools */}
+              {!lightboxIsVideo && (
+                <div
+                  className={`inline-flex items-center rounded-full border p-0.5 ${
+                    isDark ? 'border-slate-700 bg-slate-900/90' : 'border-slate-300 bg-slate-100'
+                  }`}
+                >
+                  <button
+                    type="button"
+                    onClick={() => setLightboxZoom((z) => Math.max(0.75, Number((z - 0.25).toFixed(2))))}
+                    title="Zoom Out"
+                    className={`px-2 py-1 rounded-full text-xs font-bold cursor-pointer ${
+                      isDark ? 'text-slate-300 hover:text-white' : 'text-slate-700 hover:text-slate-950'
+                    }`}
+                  >
+                    &minus;
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setLightboxZoom(1);
+                      setLightboxRotation(0);
+                    }}
+                    title="Reset Zoom & Rotation"
+                    className={`px-1.5 py-1 rounded-full text-[10px] font-mono font-bold tabular-nums cursor-pointer ${
+                      lightboxZoom !== 1 || lightboxRotation !== 0
+                        ? 'text-indigo-400'
+                        : isDark
+                          ? 'text-slate-300'
+                          : 'text-slate-700'
+                    }`}
+                  >
+                    {Math.round(lightboxZoom * 100)}%
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setLightboxZoom((z) => Math.min(2.5, Number((z + 0.25).toFixed(2))))}
+                    title="Zoom In"
+                    className={`px-2 py-1 rounded-full text-xs font-bold cursor-pointer ${
+                      isDark ? 'text-slate-300 hover:text-white' : 'text-slate-700 hover:text-slate-950'
+                    }`}
+                  >
+                    +
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setLightboxRotation((r) => (r + 90) % 360)}
+                    title="Rotate 90°"
+                    aria-label="Rotate image 90 degrees"
+                    className={`px-2 py-1 rounded-full text-xs flex items-center justify-center cursor-pointer ${
+                      isDark ? 'text-slate-300 hover:text-white' : 'text-slate-700 hover:text-slate-950'
+                    }`}
+                  >
+                    <HiArrowPath className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              )}
+
+              {/* Toggle Metadata Info Drawer */}
+              <button
+                type="button"
+                onClick={() => setLightboxShowInfo((prev) => !prev)}
+                title="Media Details & Shortcut Guide"
+                aria-label="Media Info"
+                className={`h-8 sm:h-9 px-2.5 rounded-full border text-xs font-semibold flex items-center gap-1 transition cursor-pointer ${
+                  lightboxShowInfo
+                    ? 'bg-indigo-600 border-indigo-500 text-white'
+                    : isDark
+                      ? 'bg-white/10 hover:bg-white/20 border-white/15 text-white'
+                      : 'bg-slate-100 hover:bg-slate-200 border-slate-300 text-slate-800'
+                }`}
+              >
+                <HiInformationCircle className="w-4 h-4" />
+                <span className="hidden lg:inline">Info</span>
+              </button>
 
               {lbCanToggleDownload && (
                 <button
@@ -5206,44 +5361,60 @@ const Home = () => {
               )}
 
               {lbPost && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    const targetPost = lbPost;
-                    setLightboxMedia(null);
-                    handleShareClick(targetPost);
-                  }}
-                  className={`h-8 sm:h-9 px-2.5 sm:px-3 rounded-full border text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer ${isDark
-                    ? 'bg-white/10 hover:bg-white/20 border-white/15 text-white'
-                    : 'bg-slate-100 hover:bg-slate-200 border-slate-300 text-slate-800'
-                    }`}
-                  title="Share media"
-                  aria-label="Share media"
-                >
-                  <HiShare className="w-4 h-4" />
-                  <span className="hidden sm:inline">Share</span>
-                </button>
+                <>
+                  <button
+                    type="button"
+                    onClick={(e) => handleCopySpecificPostLink(e, lbPost)}
+                    className={`h-8 sm:h-9 px-2.5 rounded-full border text-xs font-semibold flex items-center gap-1 transition cursor-pointer ${isDark
+                      ? 'bg-white/10 hover:bg-white/20 border-white/15 text-white'
+                      : 'bg-slate-100 hover:bg-slate-200 border-slate-300 text-slate-800'
+                      }`}
+                    title="Copy direct bulletin link"
+                    aria-label="Copy link"
+                  >
+                    <HiLink className="w-4 h-4" />
+                    <span className="hidden lg:inline">Link</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const targetPost = lbPost;
+                      setLightboxMedia(null);
+                      handleShareClick(targetPost);
+                    }}
+                    className={`h-8 sm:h-9 px-2.5 sm:px-3 rounded-full border text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer ${isDark
+                      ? 'bg-white/10 hover:bg-white/20 border-white/15 text-white'
+                      : 'bg-slate-100 hover:bg-slate-200 border-slate-300 text-slate-800'
+                      }`}
+                    title="Share media"
+                    aria-label="Share media"
+                  >
+                    <HiShare className="w-4 h-4" />
+                    <span className="hidden sm:inline">Share</span>
+                  </button>
+                </>
               )}
 
-              {lbPost && lbDownloadAllowed && (
+              {(lbDownloadAllowed || !lbPost) && (
                 <button
                   type="button"
                   onClick={(e) =>
                     handleDownloadMedia(
                       e,
-                      lbPost,
+                      lbPost || { title: lightboxMedia.title || lbSectorName || 'bati-media' },
                       lightboxMedia.items[lightboxMedia.activeIndex],
                       lightboxMedia.activeIndex
                     )
                   }
-                  disabled={downloadingPostId === lbPost._id}
+                  disabled={lbPost && downloadingPostId === lbPost._id}
                   className="h-8 sm:h-9 px-2.5 sm:px-3 rounded-full bg-indigo-600 hover:bg-indigo-500 border border-indigo-500 text-white text-xs font-bold flex items-center gap-1.5 shadow-lg transition cursor-pointer disabled:opacity-60"
                   title="Download current media"
                   aria-label="Download media"
                 >
                   <HiArrowDownTray className="w-4 h-4" />
                   <span className="hidden sm:inline">
-                    {downloadingPostId === lbPost._id ? 'Saving...' : 'Download'}
+                    {lbPost && downloadingPostId === lbPost._id ? 'Saving...' : 'Download'}
                   </span>
                 </button>
               )}
@@ -5340,6 +5511,8 @@ const Home = () => {
                 <img
                   src={lightboxCurrentUrl}
                   alt={lightboxMedia.title || 'Post media'}
+                  style={activeMediaStyle}
+                  onDoubleClick={() => setLightboxZoom((z) => (z === 1 ? 1.75 : 1))}
                   draggable={lbDownloadAllowed}
                   onContextMenu={!lbDownloadAllowed ? (e) => e.preventDefault() : undefined}
                   className={mediaElementClass}
@@ -5350,12 +5523,14 @@ const Home = () => {
             {lightboxMedia.items.length > 1 && (
               <button
                 type="button"
-                onClick={() =>
+                onClick={() => {
+                  setLightboxZoom(1);
+                  setLightboxRotation(0);
                   setLightboxMedia((prev) => ({
                     ...prev,
                     activeIndex: (prev.activeIndex + 1) % prev.items.length
-                  }))
-                }
+                  }));
+                }}
                 className={`hidden sm:flex absolute right-4 top-1/2 -translate-y-1/2 z-20 w-11 h-11 rounded-full backdrop-blur-md border items-center justify-center shadow-xl transition hover:scale-105 cursor-pointer ${isDark
                   ? 'bg-black/60 hover:bg-white/25 border-white/25 text-white'
                   : 'bg-white/90 hover:bg-white border-slate-300 text-slate-900'
@@ -5367,6 +5542,32 @@ const Home = () => {
               </button>
             )}
           </div>
+
+          {lightboxShowInfo && (
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className={`w-full border-t px-4 sm:px-6 py-2.5 text-xs flex flex-wrap items-center justify-between gap-2 shrink-0 ${
+                isDark
+                  ? 'bg-slate-950/95 border-slate-800 text-slate-300'
+                  : 'bg-white/95 border-slate-200 text-slate-700'
+              }`}
+            >
+              <div className="min-w-0 space-y-0.5">
+                <p className={`font-bold truncate ${isDark ? 'text-white' : 'text-slate-900'}`}>
+                  {lightboxMedia.title || lbSectorName || 'Municipal Media'}
+                </p>
+                <p className="text-[11px] opacity-80">
+                  {lbSectorName ? `${lbSectorName} • ` : ''}
+                  {lbPost?.createdAt ? `${formatTimeAgo(lbPost.createdAt)} • ` : ''}
+                  Frame: {lightboxRatioMode.toUpperCase()}
+                  {!lightboxIsVideo ? ` • Zoom ${Math.round(lightboxZoom * 100)}% • Rotation ${lightboxRotation}°` : ''}
+                </p>
+              </div>
+              <span className="text-[10px] font-mono opacity-75">
+                Esc to close • Double-click image to zoom
+              </span>
+            </div>
+          )}
 
           {/* Multi-Item Thumbnail Rail (Hidden for single media so viewer maximizes free space) */}
           {lightboxMedia.items.length > 1 && (
@@ -5518,9 +5719,19 @@ const Home = () => {
                 </div>
               </div>
 
-              <h2 className="text-lg sm:text-xl font-extrabold leading-snug tracking-tight">
-                {articleModalPost.title}
-              </h2>
+              <div
+                className={`border-l-[4px] pl-3.5 pb-2.5 border-b ${
+                  articleModalPost.priority === 'urgent'
+                    ? 'border-l-rose-500'
+                    : articleModalPost.isPinned
+                      ? 'border-l-amber-400'
+                      : 'border-l-indigo-500'
+                } ${isDark ? 'border-b-slate-800' : 'border-b-slate-200'}`}
+              >
+                <h2 className="text-xl sm:text-2xl font-black leading-snug tracking-tight">
+                  {articleModalPost.title}
+                </h2>
+              </div>
 
               {readerMedia.length > 0 && (
                 <div className="rounded-xl overflow-hidden border border-slate-200 dark:border-slate-800 bg-black">
@@ -5546,16 +5757,18 @@ const Home = () => {
                 </div>
               )}
 
-              <div
-                className={`whitespace-pre-line ${readerFontSize === 'sm'
-                  ? 'text-[13px] leading-6'
-                  : readerFontSize === 'lg'
-                    ? 'text-base leading-8'
-                    : 'text-sm leading-7'
-                  } ${isDark ? 'text-slate-200' : 'text-slate-800'}`}
-              >
-                {articleModalPost.content}
-              </div>
+              <FormattedBulletinText
+                content={articleModalPost.content}
+                formatting={articleModalPost.textFormatting}
+                overrideSizeClass={
+                  readerFontSize === 'sm'
+                    ? 'text-[13px] leading-6'
+                    : readerFontSize === 'lg'
+                      ? 'text-base leading-8'
+                      : 'text-sm leading-7'
+                }
+                className={isDark ? 'text-slate-200' : 'text-slate-800'}
+              />
 
               <div
                 className={`flex flex-wrap items-center justify-between gap-2 pt-3 border-t ${isDark ? 'border-slate-800' : 'border-slate-200'
@@ -7191,158 +7404,391 @@ const Home = () => {
         );
       })()}
 
-      {/* Multi-Slide Story Viewer Modal */}
-      {activeStory && (
-        <div
-          onClick={() => setActiveStoryIndex(null)}
-          className="fixed inset-0 z-50 bg-black/90 flex items-center justify-center p-2.5 sm:p-4 overscroll-contain"
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="bg-slate-900 border border-slate-800 rounded-3xl max-w-md w-full max-h-[92dvh] overflow-y-auto overscroll-contain shadow-2xl relative flex flex-col justify-between"
-          >
-            <StoryProgressBar
-              totalSlides={activeStoryMediaItems.length}
-              activeSlideIndex={activeSlideIndex}
-              storyKey={activeStory._id || activeStoryIndex}
-              onComplete={handleNextSlideOrStory}
-            />
+      {/* TikTok-Style Vertical Full-Screen Multi-Slide Story Viewer */}
+      {activeStory && (() => {
+        const isCurrentSlideVideo = Boolean(currentSlideUrl && isVideoUrl(currentSlideUrl));
+        const secMeta = sectorsList.find(
+          (s) => String(s.name || '').trim().toLowerCase() === String(activeStory.sector || '').trim().toLowerCase()
+        );
+        const secPic = secMeta?.profileImage || secMeta?.profilePic || secMeta?.avatar;
+        const slideFallback = activeStoryMediaItems[0];
+        const avatarSrc = secPic
+          ? resolveMediaUrl(secPic)
+          : slideFallback && !isVideoUrl(slideFallback)
+            ? resolveMediaUrl(slideFallback)
+            : '';
 
-            <div className="p-4 flex items-center justify-between border-b border-slate-800/80 bg-slate-950/60">
-              <div className="flex items-center gap-2.5 min-w-0">
-                {(() => {
-                  const secMeta = sectorsList.find((s) => s.name === activeStory.sector);
-                  const secPic = secMeta?.profilePic || secMeta?.avatar;
-                  const slideFallback = activeStoryMediaItems[0];
-                  const avatarSrc = secPic ? resolveMediaUrl(secPic) : slideFallback && !isVideoUrl(slideFallback) ? resolveMediaUrl(slideFallback) : '';
-                  return avatarSrc ? (
-                    <img
-                      src={avatarSrc}
-                      alt={activeStory.sector || 'Sector'}
-                      style={{ borderRadius: '50%' }}
-                      className="w-10 h-10 aspect-square shrink-0 rounded-full object-cover border-2 border-indigo-400/60 shadow-md"
+        const toggleStoryPlayState = () => {
+          if (isCurrentSlideVideo && storyVideoRef.current) {
+            if (storyVideoRef.current.paused) {
+              storyVideoRef.current.play().catch(() => {});
+              setIsStoryPaused(false);
+            } else {
+              storyVideoRef.current.pause();
+              setIsStoryPaused(true);
+            }
+          } else {
+            setIsStoryPaused((prev) => !prev);
+          }
+        };
+
+        const storySwipeNext = () => {
+          setIsStoryPaused(false);
+          setIsStoryCaptionExpanded(false);
+          if (activeStoryIndex < storiesList.length - 1) {
+            handleOpenStory(activeStoryIndex + 1);
+          } else {
+            setActiveStoryIndex(null);
+          }
+        };
+
+        const storySwipePrev = () => {
+          setIsStoryPaused(false);
+          setIsStoryCaptionExpanded(false);
+          if (activeStoryIndex > 0) {
+            handleOpenStory(activeStoryIndex - 1);
+          }
+        };
+
+        return (
+          <div
+            onClick={() => setActiveStoryIndex(null)}
+            className="fixed inset-0 z-[75] bg-black/95 flex items-center justify-center p-0 sm:p-4 overscroll-contain"
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              onTouchStart={(e) => {
+                const t = e.touches?.[0];
+                if (t) storyTouchRef.current = { x: t.clientX, y: t.clientY };
+              }}
+              onTouchEnd={(e) => {
+                const start = storyTouchRef.current;
+                const t = e.changedTouches?.[0];
+                storyTouchRef.current = { x: null, y: null };
+                if (!t || start.x === null || start.y === null) return;
+                const dx = t.clientX - start.x;
+                const dy = t.clientY - start.y;
+                if (Math.abs(dy) > 55 && Math.abs(dy) > Math.abs(dx)) {
+                  if (dy < 0) storySwipeNext();
+                  else storySwipePrev();
+                } else if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy)) {
+                  if (dx < 0) handleNextSlideOrStory();
+                  else handlePrevSlideOrStory();
+                }
+              }}
+              className="relative w-full h-[100dvh] sm:h-[min(90dvh,780px)] sm:max-w-[420px] sm:rounded-3xl bg-black border-0 sm:border sm:border-slate-800 shadow-2xl overflow-hidden flex flex-col justify-between select-none"
+            >
+              {/* Full-Bleed Vertical Media Canvas */}
+              <div
+                onClick={toggleStoryPlayState}
+                className="absolute inset-0 bg-black flex items-center justify-center cursor-pointer"
+              >
+                {currentSlideUrl ? (
+                  isCurrentSlideVideo ? (
+                    <video
+                      ref={storyVideoRef}
+                      key={currentSlideUrl}
+                      src={resolveMediaUrl(currentSlideUrl)}
+                      autoPlay
+                      playsInline
+                      muted={isStoryMuted}
+                      onPlay={() => setIsStoryPaused(false)}
+                      onPause={() => setIsStoryPaused(true)}
+                      onEnded={handleNextSlideOrStory}
+                      className={`w-full h-full bg-black transition-all ${storyFitContain ? 'object-contain' : 'object-cover'}`}
                     />
                   ) : (
-                    <div
-                      style={{ borderRadius: '50%' }}
-                      className="w-10 h-10 aspect-square shrink-0 rounded-full bg-indigo-600 text-white font-bold flex items-center justify-center text-xs border-2 border-indigo-400/50"
-                    >
-                      {activeStory.sector?.slice(0, 2).toUpperCase() || 'BT'}
-                    </div>
-                  );
-                })()}
-                <div className="min-w-0">
-                  <h4 className="text-xs font-bold text-white leading-tight">
-                    {activeStory.title}
-                  </h4>
-                  <p className="text-[10px] text-slate-400">
-                    {activeStory.sector} • {formatTimeAgo(activeStory.createdAt)}
-                  </p>
-                </div>
-              </div>
-              <div className="flex items-center gap-2">
-                {(String(activeStory.userId) === String(currentUserId) || isSuperAdmin) && (
-                  <button
-                    type="button"
-                    title="Delete this story"
-                    aria-label="Delete this story"
-                    onClick={(e) => handleDeleteStory(activeStory, e)}
-                    className="w-8 h-8 rounded-full bg-rose-600/15 hover:bg-rose-600 text-rose-400 hover:text-white flex items-center justify-center transition cursor-pointer"
-                  >
-                    <HiTrash className="w-4 h-4" />
-                  </button>
-                )}
-                <button
-                  onClick={() => setActiveStoryIndex(null)}
-                  className="text-slate-400 hover:text-white p-1 cursor-pointer"
-                  aria-label="Close story"
-                >
-                  <HiXMark className="w-5 h-5" />
-                </button>
-              </div>
-            </div>
-
-            <div className="bg-black flex-1 flex items-center justify-center max-h-[380px] min-h-[240px] relative">
-              {currentSlideUrl ? (
-                isVideoUrl(currentSlideUrl) ? (
-                  <video
-                    key={currentSlideUrl}
-                    src={resolveMediaUrl(currentSlideUrl)}
-                    controls
-                    autoPlay
-                    playsInline
-                    className="w-full max-h-[380px] object-contain bg-black"
-                  />
+                    <img
+                      src={resolveMediaUrl(currentSlideUrl)}
+                      alt={activeStory.title || 'Story slide'}
+                      className={`w-full h-full bg-black transition-all ${storyFitContain ? 'object-contain' : 'object-cover'}`}
+                    />
+                  )
                 ) : (
-                  <img
-                    src={resolveMediaUrl(currentSlideUrl)}
-                    alt=""
-                    className="w-full max-h-[380px] object-cover"
-                  />
-                )
-              ) : (
-                <div className="p-6 text-center text-slate-300 text-xs leading-relaxed">
-                  {activeStory.content}
-                </div>
-              )}
-            </div>
-
-            <div className="p-4 space-y-3 bg-slate-950/80 border-t border-slate-800/80">
-              {currentSlideUrl && (
-                <p className="text-xs text-slate-300 leading-relaxed">
-                  {activeStory.content}
-                </p>
-              )}
-
-              <div className="flex items-center justify-between pt-1">
-                <div className="flex items-center gap-4">
-                  <div className="flex items-center gap-1.5 text-xs text-slate-400 font-mono">
-                    <HiEye className="w-4 h-4 text-indigo-400" />
-                    <span>{getStoryViewCount(activeStory)}</span>
+                  <div className="w-full h-full bg-gradient-to-br from-indigo-950 via-slate-950 to-slate-900 flex flex-col items-center justify-center px-6 text-center space-y-4">
+                    <span className="px-3 py-1 rounded-full bg-indigo-500/20 border border-indigo-400/30 text-[10px] font-mono font-bold uppercase tracking-widest text-indigo-300">
+                      {activeStory.sector || 'Municipal Briefing'}
+                    </span>
+                    <h3 className="text-xl font-black text-white leading-snug">
+                      {activeStory.title}
+                    </h3>
+                    <p className="text-sm text-slate-200 leading-relaxed max-w-sm">
+                      {activeStory.content}
+                    </p>
                   </div>
+                )}
 
+                {isStoryPaused && (
+                  <div className="pointer-events-none absolute inset-0 bg-black/20 flex items-center justify-center z-10">
+                    <span className="feed-video-play-btn w-16 h-16 rounded-full flex items-center justify-center">
+                      <HiPlay className="w-8 h-8 translate-x-0.5" />
+                    </span>
+                  </div>
+                )}
+              </div>
+
+              {/* Left / Right Subtle Slide Tap Zones (on edges) */}
+              {activeStoryMediaItems.length > 1 && (
+                <>
                   <button
                     type="button"
-                    onClick={() => handleLikeStory(activeStory._id)}
-                    className={`flex items-center gap-1.5 text-xs font-bold transition cursor-pointer ${hasUserLikedStory(activeStory)
-                      ? 'text-rose-500'
-                      : 'text-slate-400 hover:text-rose-400'
-                      }`}
+                    aria-label="Previous slide"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handlePrevSlideOrStory();
+                    }}
+                    className="hidden sm:flex absolute left-2 top-1/2 -translate-y-1/2 z-20 w-9 h-9 rounded-full bg-black/45 hover:bg-black/70 border border-white/20 text-white items-center justify-center transition cursor-pointer"
+                  >
+                    <HiChevronLeft className="w-5 h-5" />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Next slide"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleNextSlideOrStory();
+                    }}
+                    className="hidden sm:flex absolute right-14 top-1/2 -translate-y-1/2 z-20 w-9 h-9 rounded-full bg-black/45 hover:bg-black/70 border border-white/20 text-white items-center justify-center transition cursor-pointer"
+                  >
+                    <HiChevronRight className="w-5 h-5" />
+                  </button>
+                </>
+              )}
+
+              {/* Top Frosted Progress & Clickable Sector Profile Header */}
+              <div className="relative z-30 bg-gradient-to-b from-black/85 via-black/45 to-transparent pb-8">
+                <StoryProgressBar
+                  totalSlides={activeStoryMediaItems.length}
+                  activeSlideIndex={activeSlideIndex}
+                  storyKey={activeStory._id || activeStoryIndex}
+                  duration={isCurrentSlideVideo ? 20000 : 8000}
+                  paused={isStoryPaused}
+                  onComplete={handleNextSlideOrStory}
+                />
+
+                <div className="px-3.5 pt-3 flex items-center justify-between gap-2">
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      const secName = activeStory.sector || 'Bati City Administration';
+                      setActiveStoryIndex(null);
+                      handleOpenSectorArchive(e, { sector: secName });
+                    }}
+                    className="flex items-center gap-2.5 min-w-0 text-left group cursor-pointer"
+                    title={`Open ${activeStory.sector || 'Sector'} archive`}
+                  >
+                    {avatarSrc ? (
+                      <img
+                        src={avatarSrc}
+                        alt={activeStory.sector || 'Sector'}
+                        style={{ borderRadius: '50%' }}
+                        className="w-10 h-10 aspect-square shrink-0 rounded-full object-cover border-2 border-white/80 shadow-md"
+                      />
+                    ) : (
+                      <div
+                        style={{ borderRadius: '50%' }}
+                        className="w-10 h-10 aspect-square shrink-0 rounded-full bg-indigo-600 text-white font-bold flex items-center justify-center text-xs border-2 border-white/70"
+                      >
+                        {activeStory.sector?.slice(0, 2).toUpperCase() || 'BT'}
+                      </div>
+                    )}
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1">
+                        <span className="text-xs font-extrabold text-white truncate group-hover:underline">
+                          {activeStory.sector || 'Bati City'}
+                        </span>
+                        <HiCheckBadge className="w-3.5 h-3.5 text-sky-400 shrink-0" />
+                      </div>
+                      <p className="text-[10px] text-white/75 font-medium">
+                        {formatTimeAgo(activeStory.createdAt)} • Story {activeStoryIndex + 1}/{storiesList.length}
+                      </p>
+                    </div>
+                  </button>
+
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        toggleStoryPlayState();
+                      }}
+                      aria-label={isStoryPaused ? 'Resume story' : 'Pause story'}
+                      className="w-8 h-8 rounded-full bg-black/45 hover:bg-black/70 border border-white/20 text-white flex items-center justify-center cursor-pointer transition"
+                    >
+                      {isStoryPaused ? <HiPlay className="w-4 h-4 translate-x-0.5" /> : <HiPause className="w-4 h-4" />}
+                    </button>
+
+                    {isCurrentSlideVideo && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setIsStoryMuted((m) => !m);
+                        }}
+                        aria-label={isStoryMuted ? 'Unmute story video' : 'Mute story video'}
+                        className="w-8 h-8 rounded-full bg-black/45 hover:bg-black/70 border border-white/20 text-white flex items-center justify-center cursor-pointer transition"
+                      >
+                        {isStoryMuted ? <HiSpeakerXMark className="w-4 h-4" /> : <HiSpeakerWave className="w-4 h-4" />}
+                      </button>
+                    )}
+
+                    {(String(activeStory.userId) === String(currentUserId) || isSuperAdmin) && (
+                      <button
+                        type="button"
+                        title="Delete this story"
+                        aria-label="Delete this story"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleDeleteStory(activeStory, e);
+                        }}
+                        className="w-8 h-8 rounded-full bg-rose-600/80 hover:bg-rose-600 text-white flex items-center justify-center transition cursor-pointer"
+                      >
+                        <HiTrash className="w-4 h-4" />
+                      </button>
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setActiveStoryIndex(null);
+                      }}
+                      className="w-8 h-8 rounded-full bg-black/50 hover:bg-black/80 border border-white/20 text-white flex items-center justify-center cursor-pointer transition"
+                      aria-label="Close story"
+                    >
+                      <HiXMark className="w-5 h-5" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              {/* Right-Side Floating TikTok Action Rail */}
+              <div
+                onClick={(e) => e.stopPropagation()}
+                className="absolute right-3 bottom-24 sm:bottom-28 z-30 flex flex-col items-center gap-3.5"
+              >
+                <button
+                  type="button"
+                  onClick={() => handleLikeStory(activeStory._id)}
+                  className="flex flex-col items-center gap-1 cursor-pointer group"
+                >
+                  <span
+                    className={`w-11 h-11 rounded-full backdrop-blur-md border flex items-center justify-center shadow-lg transition group-active:scale-90 ${
+                      hasUserLikedStory(activeStory)
+                        ? 'bg-rose-600 border-rose-400 text-white'
+                        : 'bg-black/50 border-white/20 text-white hover:bg-black/75'
+                    }`}
                   >
                     {hasUserLikedStory(activeStory) ? (
-                      <HiHeart className="w-4 h-4" />
+                      <HiHeart className="w-6 h-6" />
                     ) : (
-                      <HiOutlineHeart className="w-4 h-4" />
+                      <HiOutlineHeart className="w-6 h-6" />
                     )}
-                    <span>{getStoryLikeCount(activeStory)}</span>
-                  </button>
+                  </span>
+                  <span className="text-[11px] font-bold text-white drop-shadow tabular-nums">
+                    {getStoryLikeCount(activeStory)}
+                  </span>
+                </button>
+
+                <div className="flex flex-col items-center gap-1">
+                  <span className="w-11 h-11 rounded-full bg-black/50 backdrop-blur-md border border-white/20 text-white flex items-center justify-center shadow-lg">
+                    <HiEye className="w-5 h-5" />
+                  </span>
+                  <span className="text-[11px] font-bold text-white drop-shadow tabular-nums">
+                    {getStoryViewCount(activeStory)}
+                  </span>
                 </div>
 
+                {currentSlideUrl && (
+                  <button
+                    type="button"
+                    onClick={() => setStoryFitContain((prev) => !prev)}
+                    title={storyFitContain ? 'Fill Full Screen' : 'Fit Full Frame'}
+                    className="flex flex-col items-center gap-1 cursor-pointer"
+                  >
+                    <span className="w-10 h-10 rounded-full bg-black/50 hover:bg-black/75 backdrop-blur-md border border-white/20 text-white flex items-center justify-center shadow-lg">
+                      <HiArrowsPointingOut className="w-4 h-4" />
+                    </span>
+                    <span className="text-[10px] font-semibold text-white/90 drop-shadow">
+                      {storyFitContain ? 'Fill' : 'Fit'}
+                    </span>
+                  </button>
+                )}
+
+                {storiesList.length > 1 && (
+                  <div className="flex flex-col items-center gap-1.5 pt-1">
+                    <button
+                      type="button"
+                      disabled={activeStoryIndex === 0}
+                      onClick={storySwipePrev}
+                      aria-label="Previous story"
+                      className="w-9 h-9 rounded-full bg-black/50 hover:bg-black/75 border border-white/20 text-white disabled:opacity-35 flex items-center justify-center cursor-pointer transition"
+                    >
+                      <HiChevronLeft className="w-4 h-4 rotate-90" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={storySwipeNext}
+                      aria-label="Next story"
+                      className="w-9 h-9 rounded-full bg-black/50 hover:bg-black/75 border border-white/20 text-white flex items-center justify-center cursor-pointer transition"
+                    >
+                      <HiChevronRight className="w-4 h-4 rotate-90" />
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              {/* Bottom Gradient Caption & Slide Overlay */}
+              <div
+                onClick={(e) => e.stopPropagation()}
+                className="relative z-20 bg-gradient-to-t from-black/95 via-black/70 to-transparent pt-14 pb-5 px-4 pr-16 space-y-1.5"
+              >
                 <div className="flex items-center gap-2">
-                  <button
-                    disabled={activeStoryIndex === 0 && activeSlideIndex === 0}
-                    onClick={handlePrevSlideOrStory}
-                    className="p-2 rounded-xl bg-slate-800 disabled:opacity-40 text-white cursor-pointer"
-                  >
-                    <HiChevronLeft className="w-4 h-4" />
-                  </button>
-                  <span className="text-[11px] text-slate-400 font-mono">
-                    {activeStoryMediaItems.length > 1
-                      ? `Slide ${activeSlideIndex + 1}/${activeStoryMediaItems.length}`
-                      : `${activeStoryIndex + 1}/${storiesList.length}`}
+                  <span className="px-2 py-0.5 rounded-full bg-indigo-600/80 text-white text-[10px] font-bold uppercase tracking-wider">
+                    Official Story
                   </span>
-                  <button
-                    onClick={handleNextSlideOrStory}
-                    className="p-2 rounded-xl bg-slate-800 text-white cursor-pointer"
-                  >
-                    <HiChevronRight className="w-4 h-4" />
-                  </button>
+                  {activeStoryMediaItems.length > 1 && (
+                    <span className="px-2 py-0.5 rounded-full bg-white/15 text-white text-[10px] font-mono tabular-nums">
+                      Slide {activeSlideIndex + 1} / {activeStoryMediaItems.length}
+                    </span>
+                  )}
                 </div>
+
+                <h4 className="text-sm sm:text-base font-black text-white leading-snug drop-shadow">
+                  {activeStory.title}
+                </h4>
+
+                {currentSlideUrl && activeStory.content && (
+                  <div>
+                    <p
+                      onClick={() => setIsStoryCaptionExpanded((p) => !p)}
+                      className={`text-xs text-white/90 leading-relaxed cursor-pointer ${
+                        isStoryCaptionExpanded ? '' : 'line-clamp-2'
+                      }`}
+                    >
+                      {activeStory.content}
+                    </p>
+                    {activeStory.content.length > 90 && (
+                      <button
+                        type="button"
+                        onClick={() => setIsStoryCaptionExpanded((p) => !p)}
+                        className="text-[11px] font-bold text-indigo-300 mt-0.5 cursor-pointer"
+                      >
+                        {isStoryCaptionExpanded ? 'Show less' : 'More'}
+                      </button>
+                    )}
+                  </div>
+                )}
+
+                <p className="text-[10px] text-white/60 sm:hidden pt-0.5">
+                  Swipe up/down for next story • Tap video to pause
+                </p>
               </div>
             </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* Create Story Modal */}
       {isCreateStoryOpen && (

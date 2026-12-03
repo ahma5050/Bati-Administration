@@ -129,6 +129,35 @@ export const createPost = async (req, res) => {
             }
         }
 
+        let parsedTextFormatting = {
+            align: 'left',
+            fontSize: 'base',
+            lineSpacing: 'relaxed',
+            dropCap: false,
+        };
+        if (req.body.textFormatting) {
+            try {
+                const rawFmt =
+                    typeof req.body.textFormatting === 'string'
+                        ? JSON.parse(req.body.textFormatting)
+                        : req.body.textFormatting;
+                if (rawFmt && typeof rawFmt === 'object') {
+                    if (['left', 'center', 'right', 'justify'].includes(rawFmt.align)) {
+                        parsedTextFormatting.align = rawFmt.align;
+                    }
+                    if (['sm', 'base', 'lg'].includes(rawFmt.fontSize)) {
+                        parsedTextFormatting.fontSize = rawFmt.fontSize;
+                    }
+                    if (['snug', 'relaxed', 'loose'].includes(rawFmt.lineSpacing)) {
+                        parsedTextFormatting.lineSpacing = rawFmt.lineSpacing;
+                    }
+                    parsedTextFormatting.dropCap = Boolean(rawFmt.dropCap);
+                }
+            } catch {
+                // fallback to default textFormatting
+            }
+        }
+
         const newPost = new Post({
             userId: req.user?.id || req.user?._id || req.body.userId || 'admin-system',
             title: req.body.title.trim(),
@@ -160,6 +189,7 @@ export const createPost = async (req, res) => {
                 : [],
             caption: req.body.caption || '',
             content: req.body.content.trim(),
+            textFormatting: parsedTextFormatting,
             mediaUrl,
             mediaUrls,
             mediaType,

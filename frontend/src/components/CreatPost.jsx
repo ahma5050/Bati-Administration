@@ -27,6 +27,14 @@ import {
 
 import { DEFAULT_20_SECTORS } from '@/lib/sectors';
 import { resolveMediaUrl } from '@/utils/media';
+import FormattedBulletinText from './FormattedBulletinText';
+
+const DEFAULT_TEXT_FORMATTING = {
+  align: 'left',
+  fontSize: 'base',
+  lineSpacing: 'relaxed',
+  dropCap: false,
+};
 
 const STUDIO_PRESETS = [
   {
@@ -317,6 +325,7 @@ const CreatPost = () => {
     tags: '',
     caption: '',
     content: '',
+    textFormatting: { ...DEFAULT_TEXT_FORMATTING },
     allowDownload: true,
     watermarkText: currentUser?.sector
       ? `${currentUser.sector.toUpperCase()} - BATI`
@@ -352,6 +361,7 @@ const CreatPost = () => {
 
   const activeVideoRef = useRef(null);
   const mediaItemsRef = useRef([]);
+  const contentTextareaRef = useRef(null);
 
   // UI States
   const [showLivePreview, setShowLivePreview] = useState(true);
@@ -702,6 +712,7 @@ const CreatPost = () => {
       submissionData.append('tags', formData.tags);
       submissionData.append('caption', formData.caption);
       submissionData.append('content', formData.content);
+      submissionData.append('textFormatting', JSON.stringify(formData.textFormatting || DEFAULT_TEXT_FORMATTING));
       submissionData.append('allowDownload', String(formData.allowDownload));
       submissionData.append('watermarkText', formData.watermarkText);
       submissionData.append('enableWatermark', String(formData.enableWatermark));
@@ -746,6 +757,7 @@ const CreatPost = () => {
         tags: '',
         caption: '',
         content: '',
+        textFormatting: { ...DEFAULT_TEXT_FORMATTING },
         allowDownload: true,
         watermarkText: currentUser?.sector
           ? `${currentUser.sector.toUpperCase()} - BATI`
@@ -1802,20 +1814,292 @@ const CreatPost = () => {
               </button>
             </div>
 
-            {/* Article Content Body */}
-            <div className="space-y-1.5">
-              <label className="block text-[11px] font-semibold text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
-                Article Body Content <span className="text-indigo-400">*</span>
-              </label>
-              <textarea
-                rows="5"
-                placeholder="Provide full official details regarding this municipal publication..."
-                value={formData.content}
-                onChange={(e) => setFormData({ ...formData, content: e.target.value })}
-                required
-                className="w-full bg-slate-950 border border-slate-800/80 rounded-xl p-3.5 text-xs text-slate-200 placeholder-slate-600 focus:outline-none focus:ring-2 focus:ring-indigo-500/50 transition-all shadow-inner resize-y"
-              />
-            </div>
+            {/* Pro Editorial Article Content Studio */}
+            {(() => {
+              const txtFmt = formData.textFormatting || DEFAULT_TEXT_FORMATTING;
+              const updateTextFmt = (patch) =>
+                setFormData((prev) => ({
+                  ...prev,
+                  textFormatting: { ...(prev.textFormatting || DEFAULT_TEXT_FORMATTING), ...patch },
+                }));
+
+              const applyTextMarkup = (type) => {
+                const el = contentTextareaRef.current;
+                const value = String(formData.content || '');
+                const start = el ? el.selectionStart ?? value.length : value.length;
+                const end = el ? el.selectionEnd ?? value.length : value.length;
+                const selected = value.slice(start, end);
+
+                if (type === 'clear') {
+                  const cleaned = (selected || value)
+                    .replace(/^#{1,3}\s+/gm, '')
+                    .replace(/^>\s+/gm, '')
+                    .replace(/^[-•]\s+/gm, '')
+                    .replace(/^\d+\.\s+/gm, '')
+                    .replace(/\*\*([^*]+)\*\*/g, '$1')
+                    .replace(/==([^=]+)==/g, '$1')
+                    .replace(/\*([^*]+)\*/g, '$1');
+                  const nextContent = selected
+                    ? value.slice(0, start) + cleaned + value.slice(end)
+                    : cleaned;
+                  setFormData((prev) => ({ ...prev, content: nextContent }));
+                  return;
+                }
+
+                let inserted = '';
+                let cursorOffset = 0;
+
+                if (type === 'bold') {
+                  const inner = selected || 'Important Text';
+                  inserted = `**${inner}**`;
+                  cursorOffset = inserted.length;
+                } else if (type === 'italic') {
+                  const inner = selected || 'Italic Emphasis';
+                  inserted = `*${inner}*`;
+                  cursorOffset = inserted.length;
+                } else if (type === 'highlight') {
+                  const inner = selected || 'Key Notice';
+                  inserted = `==${inner}==`;
+                  cursorOffset = inserted.length;
+                } else if (type === 'heading') {
+                  const inner = selected || 'Section Heading';
+                  const prefix = start > 0 && value[start - 1] !== '\n' ? '\n' : '';
+                  inserted = `${prefix}## ${inner}`;
+                  cursorOffset = inserted.length;
+                } else if (type === 'bullet') {
+                  const rawBlock = selected || 'Key bulletin point';
+                  const formatted = rawBlock
+                    .split('\n')
+                    .map((line) => (line.trim() ? `• ${line.replace(/^[•-]\s*/, '')}` : line))
+                    .join('\n');
+                  const prefix = start > 0 && value[start - 1] !== '\n' ? '\n' : '';
+                  inserted = `${prefix}${formatted}`;
+                  cursorOffset = inserted.length;
+                } else if (type === 'numbered') {
+                  const rawBlock = selected || 'Action step';
+                  let n = 1;
+                  const formatted = rawBlock
+                    .split('\n')
+                    .map((line) => (line.trim() ? `${n++}. ${line.replace(/^\d+\.\s*/, '')}` : line))
+                    .join('\n');
+                  const prefix = start > 0 && value[start - 1] !== '\n' ? '\n' : '';
+                  inserted = `${prefix}${formatted}`;
+                  cursorOffset = inserted.length;
+                } else if (type === 'quote') {
+                  const inner = selected || 'Official administrative directive or statement';
+                  const prefix = start > 0 && value[start - 1] !== '\n' ? '\n' : '';
+                  inserted = `${prefix}> ${inner}`;
+                  cursorOffset = inserted.length;
+                } else if (type === 'divider') {
+                  const prefix = start > 0 && value[start - 1] !== '\n' ? '\n' : '';
+                  inserted = `${prefix}---\n`;
+                  cursorOffset = inserted.length;
+                }
+
+                const nextContent = value.slice(0, start) + inserted + value.slice(end);
+                setFormData((prev) => ({ ...prev, content: nextContent }));
+                requestAnimationFrame(() => {
+                  if (contentTextareaRef.current) {
+                    contentTextareaRef.current.focus();
+                    const caret = start + cursorOffset;
+                    contentTextareaRef.current.setSelectionRange(caret, caret);
+                  }
+                });
+              };
+
+              const wordTotal = String(formData.content || '').trim().split(/\s+/).filter(Boolean).length;
+              const charTotal = String(formData.content || '').length;
+              const estMins = Math.max(1, Math.ceil(wordTotal / 180));
+              const editorAlignClass =
+                txtFmt.align === 'center'
+                  ? 'text-center'
+                  : txtFmt.align === 'right'
+                    ? 'text-right'
+                    : txtFmt.align === 'justify'
+                      ? 'text-justify'
+                      : 'text-left';
+              const editorSizeClass =
+                txtFmt.fontSize === 'sm'
+                  ? 'text-[11.5px]'
+                  : txtFmt.fontSize === 'lg'
+                    ? 'text-sm'
+                    : 'text-xs';
+              const editorLeadingClass =
+                txtFmt.lineSpacing === 'snug'
+                  ? 'leading-snug'
+                  : txtFmt.lineSpacing === 'loose'
+                    ? 'leading-loose'
+                    : 'leading-relaxed';
+
+              return (
+                <div className="space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <label className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
+                      Article Body Content <span className="text-indigo-400">*</span>
+                    </label>
+                    <div className="flex items-center gap-2 text-[10px] font-mono text-slate-400">
+                      <span>{wordTotal} words</span>
+                      <span>•</span>
+                      <span>{charTotal} chars</span>
+                      <span>•</span>
+                      <span className="text-indigo-300">{estMins} min read</span>
+                    </div>
+                  </div>
+
+                  {/* Rich Text Editing & Alignment Toolbar */}
+                  <div className="rounded-xl bg-slate-950 border border-slate-800/90 p-2 space-y-2 shadow-inner">
+                    <div className="flex flex-wrap items-center gap-1.5 pb-2 border-b border-slate-800/80">
+                      {/* Text Alignment / Justification */}
+                      <div className="inline-flex items-center rounded-lg bg-slate-900 border border-slate-800 p-0.5 gap-0.5" title="Text Alignment & Justification">
+                        {[
+                          { id: 'left', label: 'Left', title: 'Align Left' },
+                          { id: 'center', label: 'Center', title: 'Center Align' },
+                          { id: 'right', label: 'Right', title: 'Align Right' },
+                          { id: 'justify', label: 'Justify', title: 'Justify Paragraph (News Style)' },
+                        ].map((opt) => (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() => updateTextFmt({ align: opt.id })}
+                            title={opt.title}
+                            className={`px-2 py-1 rounded-md text-[10px] font-bold flex items-center gap-1 transition cursor-pointer ${
+                              txtFmt.align === opt.id
+                                ? 'bg-indigo-600 text-white shadow'
+                                : 'text-slate-400 hover:text-white hover:bg-slate-800'
+                            }`}
+                          >
+                            <svg viewBox="0 0 16 14" className="w-3 h-3 stroke-current fill-none" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true">
+                              {opt.id === 'left' && (
+                                <>
+                                  <line x1="1" y1="2.5" x2="15" y2="2.5" />
+                                  <line x1="1" y1="6.5" x2="10" y2="6.5" />
+                                  <line x1="1" y1="10.5" x2="13" y2="10.5" />
+                                </>
+                              )}
+                              {opt.id === 'center' && (
+                                <>
+                                  <line x1="1" y1="2.5" x2="15" y2="2.5" />
+                                  <line x1="3.5" y1="6.5" x2="12.5" y2="6.5" />
+                                  <line x1="2" y1="10.5" x2="14" y2="10.5" />
+                                </>
+                              )}
+                              {opt.id === 'right' && (
+                                <>
+                                  <line x1="1" y1="2.5" x2="15" y2="2.5" />
+                                  <line x1="6" y1="6.5" x2="15" y2="6.5" />
+                                  <line x1="3" y1="10.5" x2="15" y2="10.5" />
+                                </>
+                              )}
+                              {opt.id === 'justify' && (
+                                <>
+                                  <line x1="1" y1="2.5" x2="15" y2="2.5" />
+                                  <line x1="1" y1="6.5" x2="15" y2="6.5" />
+                                  <line x1="1" y1="10.5" x2="15" y2="10.5" />
+                                </>
+                              )}
+                            </svg>
+                            <span className="hidden xs:inline">{opt.label}</span>
+                          </button>
+                        ))}
+                      </div>
+
+                      {/* Text Size */}
+                      <div className="inline-flex items-center rounded-lg bg-slate-900 border border-slate-800 p-0.5 gap-0.5" title="Body Font Size">
+                        {[
+                          { id: 'sm', label: 'S' },
+                          { id: 'base', label: 'M' },
+                          { id: 'lg', label: 'L' },
+                        ].map((sz) => (
+                          <button
+                            key={sz.id}
+                            type="button"
+                            onClick={() => updateTextFmt({ fontSize: sz.id })}
+                            className={`px-2 py-1 rounded-md text-[10px] font-bold transition cursor-pointer ${
+                              txtFmt.fontSize === sz.id
+                                ? 'bg-indigo-600 text-white'
+                                : 'text-slate-400 hover:text-white hover:bg-slate-800'
+                            }`}
+                          >
+                            {sz.label}
+                          </button>
+                        ))}
+                      </div>
+
+                      {/* Line Spacing */}
+                      <div className="inline-flex items-center rounded-lg bg-slate-900 border border-slate-800 p-0.5 gap-0.5" title="Line Spacing">
+                        {[
+                          { id: 'snug', label: 'Tight' },
+                          { id: 'relaxed', label: 'Normal' },
+                          { id: 'loose', label: 'Wide' },
+                        ].map((sp) => (
+                          <button
+                            key={sp.id}
+                            type="button"
+                            onClick={() => updateTextFmt({ lineSpacing: sp.id })}
+                            className={`px-2 py-1 rounded-md text-[10px] font-semibold transition cursor-pointer ${
+                              txtFmt.lineSpacing === sp.id
+                                ? 'bg-indigo-600 text-white'
+                                : 'text-slate-400 hover:text-white hover:bg-slate-800'
+                            }`}
+                          >
+                            {sp.label}
+                          </button>
+                        ))}
+                      </div>
+
+                      {/* Editorial Drop Cap */}
+                      <button
+                        type="button"
+                        onClick={() => updateTextFmt({ dropCap: !txtFmt.dropCap })}
+                        title="Toggle Newspaper Drop Cap on first paragraph"
+                        className={`px-2 py-1 rounded-lg border text-[10px] font-extrabold transition cursor-pointer ${
+                          txtFmt.dropCap
+                            ? 'bg-emerald-600/20 border-emerald-500/40 text-emerald-300'
+                            : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-white'
+                        }`}
+                      >
+                        Drop Cap
+                      </button>
+                    </div>
+
+                    {/* Inline & Block Formatting Buttons */}
+                    <div className="flex flex-wrap items-center gap-1">
+                      {[
+                        { id: 'bold', label: 'B', cls: 'font-black', title: 'Bold (**text**)' },
+                        { id: 'italic', label: 'I', cls: 'italic font-serif font-bold', title: 'Italic (*text*)' },
+                        { id: 'highlight', label: 'Highlight', cls: 'text-amber-300 font-bold', title: 'Highlight Notice (==text==)' },
+                        { id: 'heading', label: 'H2', cls: 'font-extrabold text-indigo-300', title: 'Section Subheading (##)' },
+                        { id: 'bullet', label: '• List', cls: 'font-semibold', title: 'Bullet List' },
+                        { id: 'numbered', label: '1. List', cls: 'font-mono font-semibold', title: 'Numbered List' },
+                        { id: 'quote', label: '❝ Quote', cls: 'font-semibold text-sky-300', title: 'Official Quote / Callout (>)' },
+                        { id: 'divider', label: '— Line', cls: 'font-semibold', title: 'Section Divider (---)' },
+                        { id: 'clear', label: 'Clear', cls: 'text-rose-300 font-semibold', title: 'Strip Text Markup' },
+                      ].map((tool) => (
+                        <button
+                          key={tool.id}
+                          type="button"
+                          onClick={() => applyTextMarkup(tool.id)}
+                          title={tool.title}
+                          className={`px-2 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 text-[10px] text-slate-200 transition cursor-pointer ${tool.cls}`}
+                        >
+                          {tool.label}
+                        </button>
+                      ))}
+                    </div>
+
+                    <textarea
+                      ref={contentTextareaRef}
+                      rows="6"
+                      placeholder="Write or paste official details. Highlight any phrase and use Bold, Italic, Highlight, Heading, List, Quote, or Justify alignment above..."
+                      value={formData.content}
+                      onChange={(e) => setFormData({ ...formData, content: e.target.value })}
+                      required
+                      className={`w-full bg-slate-950/90 border border-slate-800/80 rounded-xl p-3 text-slate-200 placeholder-slate-600 focus:outline-none focus:ring-2 focus:ring-indigo-500/50 transition-all shadow-inner resize-y ${editorAlignClass} ${editorSizeClass} ${editorLeadingClass}`}
+                    />
+                  </div>
+                </div>
+              );
+            })()}
 
             {/* Submit Button */}
             <button
@@ -1897,9 +2181,15 @@ const CreatPost = () => {
                   <span>Just now</span>
                 </div>
 
-                <h2 className="text-sm md:text-base font-bold text-white leading-snug">
-                  {formData.title || 'Official Municipal Post Headline Preview...'}
-                </h2>
+                <div className={`border-l-[3.5px] pl-3 pb-2 border-b border-slate-800/70 ${
+                  formData.priority === 'urgent'
+                    ? 'border-l-rose-500'
+                    : 'border-l-indigo-500'
+                }`}>
+                  <h2 className="text-[16px] sm:text-[17px] font-black text-white leading-snug tracking-tight">
+                    {formData.title || 'Official Municipal Post Headline Preview...'}
+                  </h2>
+                </div>
 
                 {/* Single Media Preview */}
                 {mediaItems.length === 1 && (() => {
@@ -1986,10 +2276,16 @@ const CreatPost = () => {
                   <p className="text-xs text-slate-300 font-medium italic">"{formData.caption}"</p>
                 )}
 
-                <p className="text-xs text-slate-400 whitespace-pre-wrap leading-relaxed pt-1 border-t border-slate-900">
-                  {formData.content ||
-                    'Full article description content will appear here once entered in the publishing studio form...'}
-                </p>
+                <div className="pt-1 border-t border-slate-900">
+                  <FormattedBulletinText
+                    content={
+                      formData.content ||
+                      'Full article description content will appear here once entered in the publishing studio form...'
+                    }
+                    formatting={formData.textFormatting}
+                    className="text-slate-300"
+                  />
+                </div>
 
                 {formData.tags && (
                   <div className="flex flex-wrap gap-1.5 pt-2">

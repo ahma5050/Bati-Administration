@@ -123,6 +123,27 @@ const postSchema = new mongoose.Schema(
             type: String,
             required: true,
         },
+        textFormatting: {
+            align: {
+                type: String,
+                enum: ['left', 'center', 'right', 'justify'],
+                default: 'left',
+            },
+            fontSize: {
+                type: String,
+                enum: ['sm', 'base', 'lg'],
+                default: 'base',
+            },
+            lineSpacing: {
+                type: String,
+                enum: ['snug', 'relaxed', 'loose'],
+                default: 'relaxed',
+            },
+            dropCap: {
+                type: Boolean,
+                default: false,
+            },
+        },
         mediaUrl: {
             type: String,
             default: '',
