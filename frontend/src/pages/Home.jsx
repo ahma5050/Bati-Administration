@@ -98,6 +98,80 @@ const formatMediaDuration = (secs = 0) => {
   return `${mins}:${String(rem).padStart(2, '0')}`;
 };
 
+const STORY_BADGE_PRESETS = [
+  { value: 'RED EMERGENCY', label: 'Red Emergency', tone: 'crimson' },
+  { value: 'URGENT BRIEFING', label: 'Urgent Briefing', tone: 'crimson' },
+  { value: 'LIVE UPDATE', label: 'Live Update', tone: 'indigo' },
+  { value: 'CITY PROJECT', label: 'City Project', tone: 'emerald' },
+  { value: 'PUBLIC NOTICE', label: 'Public Notice', tone: 'amber' }
+];
+
+const STORY_THEME_STYLES = {
+  crimson: {
+    label: 'Crimson Red',
+    bg: 'from-rose-950 via-red-900/95 to-slate-950',
+    pill: 'bg-rose-600/90 border border-rose-400/50 text-white shadow-sm shadow-rose-600/30',
+    ring: 'conic-gradient(#ef4444, #f43f5e, #fb7185, #f59e0b, #ef4444)',
+    swatch: 'bg-gradient-to-tr from-rose-600 to-red-500',
+    btnGradient: 'from-rose-600 via-red-600 to-rose-500 shadow-rose-600/25'
+  },
+  indigo: {
+    label: 'Royal Indigo',
+    bg: 'from-indigo-950 via-slate-950 to-slate-900',
+    pill: 'bg-indigo-600/85 border border-indigo-400/40 text-white',
+    ring: 'conic-gradient(#06b6d4, #6366f1, #8b5cf6, #10b981, #06b6d4)',
+    swatch: 'bg-gradient-to-tr from-indigo-600 to-cyan-500',
+    btnGradient: 'from-indigo-600 to-indigo-500 shadow-indigo-600/20'
+  },
+  emerald: {
+    label: 'Emerald Civic',
+    bg: 'from-emerald-950 via-teal-950 to-slate-950',
+    pill: 'bg-emerald-600/85 border border-emerald-400/40 text-white',
+    ring: 'conic-gradient(#10b981, #06b6d4, #34d399, #10b981)',
+    swatch: 'bg-gradient-to-tr from-emerald-600 to-teal-500',
+    btnGradient: 'from-emerald-600 to-teal-500 shadow-emerald-600/20'
+  },
+  amber: {
+    label: 'Amber Alert',
+    bg: 'from-amber-950 via-orange-950 to-slate-950',
+    pill: 'bg-amber-600/85 border border-amber-400/45 text-white',
+    ring: 'conic-gradient(#f59e0b, #f97316, #fbbf24, #f43f5e, #f59e0b)',
+    swatch: 'bg-gradient-to-tr from-amber-500 to-orange-600',
+    btnGradient: 'from-amber-600 to-orange-500 shadow-amber-600/20'
+  },
+  slate: {
+    label: 'Obsidian Slate',
+    bg: 'from-slate-900 via-slate-950 to-black',
+    pill: 'bg-slate-700/85 border border-slate-400/35 text-white',
+    ring: 'conic-gradient(#38bdf8, #818cf8, #94a3b8, #38bdf8)',
+    swatch: 'bg-gradient-to-tr from-slate-700 to-slate-500',
+    btnGradient: 'from-slate-700 to-slate-600 shadow-slate-700/20'
+  }
+};
+
+// Module-scoped press-and-hold tracker for active-story post avatars
+let activeAvatarLongPressTimer = null;
+let activeAvatarLongPressStart = { x: 0, y: 0 };
+let activeAvatarLongPressTriggered = false;
+
+const clearActiveAvatarLongPress = () => {
+  if (activeAvatarLongPressTimer) {
+    clearTimeout(activeAvatarLongPressTimer);
+    activeAvatarLongPressTimer = null;
+  }
+};
+
+const getStoryTheme = (story) => {
+  if (!story) return STORY_THEME_STYLES.indigo;
+  if (story.themeColor && STORY_THEME_STYLES[story.themeColor]) {
+    return STORY_THEME_STYLES[story.themeColor];
+  }
+  if (/red|emerg|urgent/i.test(String(story.badge || ''))) {
+    return STORY_THEME_STYLES.crimson;
+  }
+  return STORY_THEME_STYLES.indigo;
+};
+
 /**
  * Standardized compact responsive feed video player using custom unified HUD
  * (no native `controls` attribute, so mobile/desktop NEVER render doubled center play triangles).
@@ -232,9 +306,8 @@ const FeedVideoPlayer = ({
         type="button"
         onClick={handleVideoSurfaceClick}
         aria-label={isPlaying ? 'Pause video' : 'Play video'}
-        className={`absolute inset-x-0 top-0 bottom-10 z-10 flex items-center justify-center border-0 cursor-pointer transition ${
-          isPlaying ? 'bg-transparent opacity-0' : 'bg-black/25 opacity-100'
-        }`}
+        className={`absolute inset-x-0 top-0 bottom-10 z-10 flex items-center justify-center border-0 cursor-pointer transition ${isPlaying ? 'bg-transparent opacity-0' : 'bg-black/25 opacity-100'
+          }`}
       >
         {!isPlaying && (
           <span className="feed-video-play-btn w-12 h-12 sm:w-14 sm:h-14 rounded-full backdrop-blur-md flex items-center justify-center group-hover:scale-105">
@@ -246,9 +319,8 @@ const FeedVideoPlayer = ({
       {/* Compact Unified Bottom Control Strip */}
       <div
         onClick={(e) => e.stopPropagation()}
-        className={`absolute inset-x-0 bottom-0 z-20 px-2.5 sm:px-3 py-1.5 bg-gradient-to-t from-black/85 via-black/55 to-transparent flex items-center gap-2 transition-opacity ${
-          hasStarted || !isPlaying ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
-        }`}
+        className={`absolute inset-x-0 bottom-0 z-20 px-2.5 sm:px-3 py-1.5 bg-gradient-to-t from-black/85 via-black/55 to-transparent flex items-center gap-2 transition-opacity ${hasStarted || !isPlaying ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
+          }`}
       >
         <button
           type="button"
@@ -903,15 +975,23 @@ const Home = () => {
     }
   }, [watchedStorageKey]);
 
-  // Close open 3-dot menu, hours popover, or quick hub popover when clicking outside
+  // Telegram-style Long-Press Popover on Story-Linked Post Avatars
+  const [avatarStoryMenuKey, setAvatarStoryMenuKey] = useState(null);
+
+  useEffect(() => clearActiveAvatarLongPress, []);
+
+  // Close open 3-dot menu, hours popover, avatar story menu, or quick hub popover when clicking outside
   useEffect(() => {
-    if (!openMenuPostKey && !openHoursPostKey && !isQuickHubOpen) return;
+    if (!openMenuPostKey && !openHoursPostKey && !isQuickHubOpen && !avatarStoryMenuKey) return;
     const handleOutsideClick = (e) => {
       if (openMenuPostKey) {
         setOpenMenuPostKey(null);
       }
       if (openHoursPostKey) {
         setOpenHoursPostKey(null);
+      }
+      if (avatarStoryMenuKey) {
+        setAvatarStoryMenuKey(null);
       }
       if (isQuickHubOpen && quickHubRef.current && !quickHubRef.current.contains(e.target)) {
         setIsQuickHubOpen(false);
@@ -920,7 +1000,7 @@ const Home = () => {
     };
     window.addEventListener('click', handleOutsideClick);
     return () => window.removeEventListener('click', handleOutsideClick);
-  }, [openMenuPostKey, openHoursPostKey, isQuickHubOpen]);
+  }, [openMenuPostKey, openHoursPostKey, isQuickHubOpen, avatarStoryMenuKey]);
 
   // Share Modal (Fallback when native device share is unavailable)
   const [sharePostItem, setSharePostItem] = useState(null);
@@ -938,17 +1018,20 @@ const Home = () => {
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [storyToDelete, setStoryToDelete] = useState(null);
 
-  // Story Creation Modal
+  // Story Creation Modal (Rich Red / Multi-Theme Story Studio)
   const [isCreateStoryOpen, setIsCreateStoryOpen] = useState(false);
   const [storyFormData, setStoryFormData] = useState({
     title: '',
     sector: userSector,
-    badge: 'URGENT BRIEFING',
+    badge: 'RED EMERGENCY',
+    themeColor: 'crimson',
     content: '',
+    textFormatting: { align: 'left', fontSize: 'base' },
     mediaFiles: []
   });
   const [storyMediaPreviews, setStoryMediaPreviews] = useState([]);
   const [isSubmittingStory, setIsSubmittingStory] = useState(false);
+  const storyContentRef = useRef(null);
 
   // My Stories Archive Drawer
   const [isArchiveOpen, setIsArchiveOpen] = useState(false);
@@ -1182,8 +1265,8 @@ const Home = () => {
   const urlPostId = urlSearchParams.get('post') || '';
   const isNotificationDeepLink = Boolean(
     urlSearchParams.get('openComments') === '1' ||
-      urlSearchParams.has('nt') ||
-      location.state?.fromNotification
+    urlSearchParams.has('nt') ||
+    location.state?.fromNotification
   );
   const activeSharedPostId = urlPostId && !isNotificationDeepLink ? urlPostId : '';
 
@@ -1432,9 +1515,9 @@ const Home = () => {
     setLightboxMedia((prev) =>
       prev && String(prev.post?._id) === targetId
         ? {
-            ...prev,
-            post: { ...prev.post, allowDownload: nextAllowDownload, disableDownload: !nextAllowDownload },
-          }
+          ...prev,
+          post: { ...prev.post, allowDownload: nextAllowDownload, disableDownload: !nextAllowDownload },
+        }
         : prev
     );
 
@@ -1608,6 +1691,58 @@ const Home = () => {
       samplePost: post
     });
   };
+
+  const handleOpenSectorProfileDirectly = (e, post) => {
+    e.stopPropagation();
+    const sectorName = post.sector || 'Bati City Administration';
+    setActiveSectorArchive({
+      sectorName,
+      clickedPostId: post._id,
+      samplePost: post
+    });
+    setIsSectorProfileModalOpen(true);
+  };
+
+  const clearAvatarLongPressTimer = useCallback(() => {
+    clearActiveAvatarLongPress();
+  }, []);
+
+  const handleStoryAvatarPointerDown = useCallback((e, menuKey) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    activeAvatarLongPressTriggered = false;
+    activeAvatarLongPressStart = { x: e.clientX, y: e.clientY };
+    clearActiveAvatarLongPress();
+    activeAvatarLongPressTimer = setTimeout(() => {
+      activeAvatarLongPressTriggered = true;
+      setAvatarStoryMenuKey(menuKey);
+    }, 450);
+  }, []);
+
+  const handleStoryAvatarPointerMove = useCallback((e) => {
+    if (!activeAvatarLongPressTimer) return;
+    const dx = Math.abs(e.clientX - activeAvatarLongPressStart.x);
+    const dy = Math.abs(e.clientY - activeAvatarLongPressStart.y);
+    if (dx > 10 || dy > 10) {
+      clearActiveAvatarLongPress();
+    }
+  }, []);
+
+  const handleStoryAvatarContextMenu = useCallback((e, menuKey) => {
+    e.preventDefault();
+    e.stopPropagation();
+    clearActiveAvatarLongPress();
+    setAvatarStoryMenuKey(menuKey);
+  }, []);
+
+  const handleStoryAvatarTap = useCallback((e) => {
+    e.stopPropagation();
+    if (activeAvatarLongPressTriggered) {
+      activeAvatarLongPressTriggered = false;
+      return false;
+    }
+    setAvatarStoryMenuKey(null);
+    return true;
+  }, []);
 
   const handleExitSectorArchive = () => {
     setIsSectorProfileModalOpen(false);
@@ -3078,6 +3213,67 @@ const Home = () => {
     setStoryMediaPreviews(updatedPreviews);
   };
 
+  const handleMakeStoryCover = (indexToPromote) => {
+    if (indexToPromote <= 0) return;
+    const files = [...storyFormData.mediaFiles];
+    const previews = [...storyMediaPreviews];
+    const [pickedFile] = files.splice(indexToPromote, 1);
+    const [pickedPreview] = previews.splice(indexToPromote, 1);
+    files.unshift(pickedFile);
+    previews.unshift(pickedPreview);
+    setStoryFormData((prev) => ({ ...prev, mediaFiles: files }));
+    setStoryMediaPreviews(previews);
+  };
+
+  const applyStoryTextToken = (tokenType) => {
+    const textarea = storyContentRef.current;
+    const current = storyFormData.content || '';
+    if (!textarea) {
+      const snippet =
+        tokenType === 'bold'
+          ? '**Urgent Notice**'
+          : tokenType === 'highlight'
+            ? '==Key Highlight=='
+            : '- Action item';
+      setStoryFormData((prev) => ({
+        ...prev,
+        content: prev.content ? `${prev.content}\n${snippet}` : snippet
+      }));
+      return;
+    }
+
+    const start = textarea.selectionStart ?? current.length;
+    const end = textarea.selectionEnd ?? current.length;
+    const selected = current.slice(start, end);
+    let nextText = current;
+    let cursorPos = start;
+
+    if (tokenType === 'bold') {
+      const inner = selected || 'Important Text';
+      nextText = `${current.slice(0, start)}**${inner}**${current.slice(end)}`;
+      cursorPos = start + inner.length + 4;
+    } else if (tokenType === 'highlight') {
+      const inner = selected || 'Highlighted Alert';
+      nextText = `${current.slice(0, start)}==${inner}==${current.slice(end)}`;
+      cursorPos = start + inner.length + 4;
+    } else if (tokenType === 'bullet') {
+      const block = (selected || 'Key update point')
+        .split('\n')
+        .map((line) => (line.trim().startsWith('- ') ? line : `- ${line}`))
+        .join('\n');
+      nextText = `${current.slice(0, start)}${block}${current.slice(end)}`;
+      cursorPos = start + block.length;
+    }
+
+    setStoryFormData((prev) => ({ ...prev, content: nextText }));
+    requestAnimationFrame(() => {
+      if (storyContentRef.current) {
+        storyContentRef.current.focus();
+        storyContentRef.current.setSelectionRange(cursorPos, cursorPos);
+      }
+    });
+  };
+
   const handleCreateStorySubmit = async (e) => {
     e.preventDefault();
     if (!isOfficerOrAdmin) {
@@ -3094,7 +3290,9 @@ const Home = () => {
       const formData = new FormData();
       formData.append('title', storyFormData.title);
       formData.append('sector', isSuperAdmin ? storyFormData.sector : userSector);
-      formData.append('badge', storyFormData.badge);
+      formData.append('badge', storyFormData.badge || 'RED EMERGENCY');
+      formData.append('themeColor', storyFormData.themeColor || 'crimson');
+      formData.append('textFormatting', JSON.stringify(storyFormData.textFormatting || { align: 'left', fontSize: 'base' }));
       formData.append('content', storyFormData.content);
       formData.append('userId', currentUserId);
 
@@ -3111,23 +3309,26 @@ const Home = () => {
       const data = await res.json();
       if (res.ok && data.story) {
         setStoriesList((prev) => {
-          const filtered = prev.filter((s) => String(s.userId) !== String(currentUserId));
+          const filtered = prev.filter((s) => String(s._id) !== String(data.story._id));
           return [data.story, ...filtered];
         });
         setIsCreateStoryOpen(false);
         setStoryFormData({
           title: '',
           sector: userSector,
-          badge: 'URGENT BRIEFING',
+          badge: 'RED EMERGENCY',
+          themeColor: 'crimson',
           content: '',
+          textFormatting: { align: 'left', fontSize: 'base' },
           mediaFiles: []
         });
         setStoryMediaPreviews([]);
-        showToast('24-Hour story published successfully!');
+        showToast('24-Hour flash story published successfully!');
       } else {
         showToast(data.message || 'Failed to publish story.');
       }
-    } catch (err) {
+    } catch {
+      showToast('Network error while publishing story. Please try again.');
     } finally {
       setIsSubmittingStory(false);
     }
@@ -3140,6 +3341,7 @@ const Home = () => {
       return;
     }
 
+    setIsStoryPaused(true);
     setStoryToDelete(story);
     setShowDeleteModal(true);
   };
@@ -3224,6 +3426,31 @@ const Home = () => {
     });
   }, [filteredPosts, onlySaved, highlightedPostId]);
 
+  const sectorStoryMap = useMemo(() => {
+    const map = new Map();
+    (storiesList || []).forEach((story, idx) => {
+      const secKey = String(story?.sector || 'Bati City Administration').trim().toLowerCase();
+      if (!map.has(secKey)) {
+        map.set(secKey, { story, index: idx });
+      }
+    });
+    return map;
+  }, [storiesList]);
+
+  const latestPostIdBySector = useMemo(() => {
+    const map = new Map();
+    const latestTime = new Map();
+    (posts || []).forEach((p) => {
+      const secKey = String(p?.sector || 'Bati City Administration').trim().toLowerCase();
+      const t = new Date(p?.createdAt || 0).getTime();
+      if (!map.has(secKey) || t > (latestTime.get(secKey) ?? -1)) {
+        map.set(secKey, String(p._id));
+        latestTime.set(secKey, t);
+      }
+    });
+    return map;
+  }, [posts]);
+
   const sectorArchivePosts = useMemo(() => {
     if (!activeSectorArchive) return [];
     const matching = posts.filter(
@@ -3283,6 +3510,23 @@ const Home = () => {
     const sourceSectorName = sourcePost.sector || post.sector || 'Bati City Administration';
     const postMediaList = getPostMediaItems(sourcePost);
     const postSectorMeta = sectorsList?.find((s) => s.name === sourceSectorName);
+
+    const sectorStoryKey = String(sourceSectorName).trim().toLowerCase();
+    const sectorStoryEntry = sectorStoryMap.get(sectorStoryKey) || null;
+    const isLatestSectorPost =
+      latestPostIdBySector.get(sectorStoryKey) === String(post._id) ||
+      latestPostIdBySector.get(sectorStoryKey) === String(sourcePost._id);
+    const hasActivePostStory = Boolean(enableSectorClick && sectorStoryEntry && isLatestSectorPost);
+    const isPostStoryWatched = Boolean(
+      hasActivePostStory &&
+      (watchedStoryIds.includes(sectorStoryEntry.story._id) ||
+        (Array.isArray(sectorStoryEntry.story.views) &&
+          sectorStoryEntry.story.views.some(
+            (v) => String(v?.userId || v?._id || v) === String(currentUserId)
+          )))
+    );
+    const postStoryTheme = hasActivePostStory ? getStoryTheme(sectorStoryEntry.story) : null;
+    const isAvatarMenuOpen = hasActivePostStory && avatarStoryMenuKey === menuKey;
     const sectorOpStatus = getSectorOperatingStatus(postSectorMeta);
     const sourceText = sourcePost.content || '';
     const isSourceLongText = sourceText.length > 260;
@@ -3386,21 +3630,154 @@ const Home = () => {
           {/* Symmetrical Editorial News Card Header */}
           <div className="px-3.5 sm:px-4 py-3 flex items-center justify-between gap-2.5 relative border-b border-slate-800/60">
             <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
-              <button
-                type="button"
-                title={
-                  enableSectorClick
-                    ? `Open ${sourceSectorName} profile & posts archive`
-                    : sourceSectorName
-                }
-                onClick={enableSectorClick ? (e) => handleOpenSectorArchive(e, sourcePost) : undefined}
-                className={`w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-gradient-to-tr from-indigo-600 to-emerald-600 flex items-center justify-center text-sm font-black text-white flex-shrink-0 shadow-md ring-2 ring-indigo-500/25 overflow-hidden transition ${enableSectorClick
-                  ? 'hover:ring-indigo-400 hover:scale-[1.03] cursor-pointer'
-                  : 'cursor-default'
-                  }`}
-              >
-                {getSectorBadgeContent(sourcePost)}
-              </button>
+              <div className="relative flex-shrink-0 w-11 h-11 sm:w-12 sm:h-12 aspect-square flex items-center justify-center">
+                <button
+                  type="button"
+                  title={
+                    hasActivePostStory
+                      ? `Tap to watch ${sourceSectorName}'s active story • Press & hold for Profile or Archive`
+                      : enableSectorClick
+                        ? `Open ${sourceSectorName} profile & posts archive`
+                        : sourceSectorName
+                  }
+                  onPointerDown={
+                    hasActivePostStory
+                      ? (e) => handleStoryAvatarPointerDown(e, menuKey)
+                      : undefined
+                  }
+                  onPointerMove={
+                    hasActivePostStory
+                      ? handleStoryAvatarPointerMove
+                      : undefined
+                  }
+                  onPointerUp={
+                    hasActivePostStory
+                      ? clearAvatarLongPressTimer
+                      : undefined
+                  }
+                  onPointerCancel={
+                    hasActivePostStory
+                      ? clearAvatarLongPressTimer
+                      : undefined
+                  }
+                  onContextMenu={
+                    hasActivePostStory
+                      ? (e) => handleStoryAvatarContextMenu(e, menuKey)
+                      : undefined
+                  }
+                  onClick={
+                    hasActivePostStory
+                      ? (e) => {
+                        if (handleStoryAvatarTap(e)) {
+                          handleOpenStory(sectorStoryEntry.index);
+                        }
+                      }
+                      : enableSectorClick
+                        ? (e) => handleOpenSectorArchive(e, sourcePost)
+                        : undefined
+                  }
+                  style={
+                    hasActivePostStory
+                      ? {
+                        borderRadius: '50%',
+                        background: isPostStoryWatched
+                          ? 'conic-gradient(#64748b, #475569, #64748b)'
+                          : postStoryTheme?.ring || 'conic-gradient(#06b6d4, #6366f1, #f43f5e, #10b981, #06b6d4)'
+                      }
+                      : { borderRadius: '50%' }
+                  }
+                  className={
+                    hasActivePostStory
+                      ? 'relative w-full h-full aspect-square rounded-full p-[3px] flex items-center justify-center flex-shrink-0 overflow-hidden shadow-lg hover:scale-[1.04] active:scale-95 transition cursor-pointer select-none touch-manipulation box-border'
+                      : `w-10 h-10 sm:w-11 sm:h-11 aspect-square rounded-full bg-gradient-to-tr from-indigo-600 to-emerald-600 flex items-center justify-center text-sm font-black text-white flex-shrink-0 shadow-md ring-2 ring-indigo-500/25 overflow-hidden transition ${enableSectorClick
+                        ? 'hover:ring-indigo-400 hover:scale-[1.03] cursor-pointer'
+                        : 'cursor-default'
+                      }`
+                  }
+                >
+                  {hasActivePostStory ? (
+                    <span
+                      style={{ borderRadius: '50%' }}
+                      className="w-full h-full aspect-square rounded-full p-[2px] bg-slate-900 flex items-center justify-center overflow-hidden box-border"
+                    >
+                      <span
+                        style={{ borderRadius: '50%' }}
+                        className="w-full h-full aspect-square rounded-full bg-gradient-to-tr from-indigo-600 to-emerald-600 flex items-center justify-center text-sm font-black text-white overflow-hidden"
+                      >
+                        {getSectorBadgeContent(sourcePost)}
+                      </span>
+                    </span>
+                  ) : (
+                    getSectorBadgeContent(sourcePost)
+                  )}
+                </button>
+
+                {hasActivePostStory && (
+                  <span
+                    className={`pointer-events-none absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full border-2 border-slate-900 ${isPostStoryWatched
+                        ? 'bg-slate-500'
+                        : sectorStoryEntry.story?.themeColor === 'crimson' ||
+                          /red|emerg|urgent/i.test(String(sectorStoryEntry.story?.badge || ''))
+                          ? 'bg-rose-500 animate-pulse'
+                          : 'bg-cyan-400'
+                      }`}
+                    title="Active 24h Story (hold for Profile / Archive)"
+                  />
+                )}
+
+                {isAvatarMenuOpen && (
+                  <div
+                    onClick={(e) => e.stopPropagation()}
+                    className="absolute left-0 top-13 z-40 w-56 rounded-2xl bg-slate-900/95 backdrop-blur-xl border border-slate-700/80 shadow-2xl p-1.5 space-y-1 animate-fade-in"
+                  >
+                    <div className="px-2.5 py-1.5 border-b border-slate-800 flex items-center justify-between gap-2">
+                      <span className="text-[10px] font-bold text-slate-300 truncate">
+                        {sourceSectorName}
+                      </span>
+                      <span className="text-[9px] font-mono uppercase text-rose-400 shrink-0">
+                        Live Story
+                      </span>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setAvatarStoryMenuKey(null);
+                        handleOpenStory(sectorStoryEntry.index);
+                      }}
+                      className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-semibold text-white hover:bg-indigo-600/20 hover:text-indigo-300 transition text-left cursor-pointer"
+                    >
+                      <HiPlayCircle className="w-4 h-4 text-rose-400 shrink-0" />
+                      <span>Watch Active Story</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        setAvatarStoryMenuKey(null);
+                        handleOpenSectorProfileDirectly(e, sourcePost);
+                      }}
+                      className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-semibold text-slate-200 hover:bg-slate-800 hover:text-white transition text-left cursor-pointer"
+                    >
+                      <HiBuildingOffice2 className="w-4 h-4 text-sky-400 shrink-0" />
+                      <span>View Sector Profile</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        setAvatarStoryMenuKey(null);
+                        handleOpenSectorArchive(e, sourcePost);
+                      }}
+                      className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-semibold text-slate-200 hover:bg-slate-800 hover:text-white transition text-left cursor-pointer"
+                    >
+                      <HiArchiveBox className="w-4 h-4 text-emerald-400 shrink-0" />
+                      <span>Open Sector Archive</span>
+                    </button>
+                  </div>
+                )}
+              </div>
 
               <div className="min-w-0 flex-1 space-y-1">
                 {/* Line 1: Clickable Sector Title + Inline Verified Badge + Urgent/Staff Pill */}
@@ -4460,9 +4837,9 @@ const Home = () => {
   );
   const isSharedPostError = Boolean(
     activeSharedPostId &&
-      !activeSharedPost &&
-      sharedPostFetchState.id === activeSharedPostId &&
-      sharedPostFetchState.error
+    !activeSharedPost &&
+    sharedPostFetchState.id === activeSharedPostId &&
+    sharedPostFetchState.error
   );
 
   const lightboxCurrentUrl = lightboxMedia
@@ -4594,507 +4971,517 @@ const Home = () => {
           </div>
         ) : (
           <>
-        {/* 1. Live Emergency Banner */}
-        {urgentPost && (
-          <div
-            onClick={() => scrollToPost(urgentPost._id)}
-            className="flex items-center justify-between gap-3 bg-gradient-to-r from-rose-950/80 via-slate-900 to-slate-900 border border-rose-900/60 px-4 py-2.5 rounded-2xl shadow-lg cursor-pointer hover:border-rose-500/60 transition group"
-          >
-            <div className="flex items-center gap-2.5 overflow-hidden">
-              <span className="flex items-center gap-1 px-2.5 py-0.5 bg-rose-600 text-white text-[10px] font-black uppercase tracking-wider rounded-full flex-shrink-0 animate-pulse">
-                <HiMegaphone className="w-3.5 h-3.5" />
-                Live Alert
-              </span>
-              <span className="text-xs font-bold text-white truncate group-hover:text-rose-300 transition">
-                {urgentPost.title}
-              </span>
-            </div>
-            <span className="text-[11px] font-bold text-rose-400 font-mono flex-shrink-0">
-              View &darr;
-            </span>
-          </div>
-        )}
-
-        {/* 2. Compact Top Portal Bar, Inline Search & Combined Quick Hub */}
-        <div className="bg-slate-900 border border-slate-800 px-3.5 py-2.5 rounded-2xl shadow-lg">
-          <div className="flex items-center justify-between gap-2.5 flex-wrap sm:flex-nowrap">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-9 h-9 rounded-full bg-indigo-600/20 border border-indigo-500/30 flex items-center justify-center text-lg flex-shrink-0">
-                🏛️
-              </div>
-              <div className="min-w-0">
-                <div className="flex items-center gap-1">
-                  <h1 className="text-sm font-black text-white tracking-tight truncate">
-                    Bati City Administration
-                  </h1>
-                  <HiCheckBadge className="w-3.5 h-3.5 text-sky-400 flex-shrink-0" />
-                </div>
-                <p className="text-[10px] text-slate-400 truncate">
-                  Official Civic Feed • 20 Municipal Bureaus
-                </p>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
-              <div className="relative flex-1 sm:w-44 md:w-52">
-                <HiMagnifyingGlass className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
-                <input
-                  type="text"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search updates..."
-                  className="w-full bg-slate-950 border border-slate-800 rounded-full pl-8 pr-6 py-1 text-[11px] text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 transition"
-                />
-                {searchQuery && (
-                  <button
-                    type="button"
-                    onClick={() => setSearchQuery('')}
-                    title="Clear search"
-                    className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-500 hover:text-white text-xs leading-none cursor-pointer"
-                  >
-                    &times;
-                  </button>
-                )}
-              </div>
-
-              <button
-                type="button"
-                onClick={() => fetchHomeData({ isManualRefresh: true })}
-                disabled={refreshingFeed}
-                title="Refresh feed"
-                aria-label="Refresh feed"
-                className="p-1.5 rounded-full bg-slate-800 hover:bg-slate-700 border border-slate-700/80 text-slate-200 transition cursor-pointer shrink-0 disabled:opacity-60 disabled:brightness-75"
-              >
-                <HiArrowPath className={`w-3.5 h-3.5 ${refreshingFeed ? 'animate-spin' : ''}`} />
-              </button>
-
-              {/* Single Container Button with One Indicator Icon for Chat, Stories, Saved & Sectors */}
-              <div className="relative flex-shrink-0" ref={quickHubRef}>
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setIsQuickHubOpen((prev) => {
-                      const next = !prev;
-                      if (!next) setIsHubSectorsExpanded(false);
-                      return next;
-                    });
-                  }}
-                  aria-expanded={isQuickHubOpen}
-                  aria-label="Open Chat, Stories, Saved, and Sectors menu"
-                  className={`flex items-center gap-1.5 px-3 py-1 rounded-full border text-[11px] font-bold transition cursor-pointer ${isQuickHubOpen
-                    ? 'bg-indigo-600 text-white border-indigo-400 shadow-lg shadow-indigo-600/25'
-                    : 'bg-slate-800 hover:bg-slate-700 text-slate-200 border-slate-700/80'
-                    }`}
-                >
-                  <HiSquares2X2 className={`w-3.5 h-3.5 ${isQuickHubOpen ? 'text-white' : 'text-indigo-600 dark:text-indigo-300'}`} />
-                  <span>Hub</span>
-                  {totalMessageCount > 0 && (
-                    <span className="min-w-4 h-4 px-1 rounded-full bg-rose-500 text-white text-[10px] font-mono font-extrabold inline-flex items-center justify-center">
-                      {totalMessageCount > 99 ? '99+' : totalMessageCount}
-                    </span>
-                  )}
-                  <HiChevronDown
-                    className={`w-3.5 h-3.5 transition-transform ${isQuickHubOpen ? 'rotate-180' : ''
-                      }`}
-                  />
-                </button>
-
-                {isQuickHubOpen && (
-                  <div
-                    onClick={(e) => e.stopPropagation()}
-                    className="absolute right-0 mt-2 w-64 max-w-[calc(100vw-2rem)] bg-slate-950 border border-slate-800 rounded-2xl shadow-2xl p-1.5 z-40 text-xs space-y-1"
-                  >
-                    {currentUserId && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setIsQuickHubOpen(false);
-                          setIsHubSectorsExpanded(false);
-                          navigate('/chat');
-                        }}
-                        className="w-full px-3 py-2 rounded-xl text-left text-slate-200 hover:bg-slate-900 flex items-center justify-between gap-2 transition cursor-pointer"
-                      >
-                        <span className="flex items-center gap-2 font-semibold">
-                          <HiChatBubbleLeftRight className="w-4 h-4 text-indigo-400 flex-shrink-0" />
-                          <span>Chat</span>
-                        </span>
-                        {totalMessageCount > 0 && (
-                          <span className="min-w-5 h-5 px-1.5 rounded-full bg-rose-500 text-white text-[10px] font-mono font-extrabold inline-flex items-center justify-center">
-                            {totalMessageCount > 99 ? '99+' : totalMessageCount}
-                          </span>
-                        )}
-                      </button>
-                    )}
-
-                    {isOfficerOrAdmin && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setIsQuickHubOpen(false);
-                          setIsHubSectorsExpanded(false);
-                          setIsArchiveOpen(true);
-                        }}
-                        className="w-full px-3 py-2 rounded-xl text-left text-slate-200 hover:bg-slate-900 flex items-center justify-between gap-2 transition cursor-pointer"
-                      >
-                        <span className="flex items-center gap-2 font-semibold">
-                          <HiArchiveBox className="w-4 h-4 text-emerald-400 flex-shrink-0" />
-                          <span>Stories ({myArchivedStories.length})</span>
-                        </span>
-                        <span className="text-[10px] font-mono text-slate-400">
-                          Archive
-                        </span>
-                      </button>
-                    )}
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setIsQuickHubOpen(false);
-                        setIsHubSectorsExpanded(false);
-                        if (!currentUserId) {
-                          showToast('Please sign in to submit a Civic Ticket.');
-                          return;
-                        }
-                        navigate('/tickets');
-                      }}
-                      className="w-full px-3 py-2 rounded-xl text-left text-indigo-200 bg-indigo-500/10 hover:bg-indigo-600 hover:text-white border border-indigo-500/25 flex items-center justify-between gap-2 transition cursor-pointer"
-                    >
-                      <span className="flex items-center gap-2 font-semibold">
-                        <HiChatBubbleLeftRight className="w-4 h-4 text-indigo-400 flex-shrink-0" />
-                        <span>Civic Tickets</span>
-                      </span>
-                      <span className="text-[10px] font-mono text-indigo-300">
-                        Send
-                      </span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setOnlySaved((prev) => !prev);
-                        setIsQuickHubOpen(false);
-                        setIsHubSectorsExpanded(false);
-                      }}
-                      className={`w-full px-3 py-2 rounded-xl text-left flex items-center justify-between gap-2 transition cursor-pointer ${onlySaved
-                        ? 'bg-amber-500/15 text-amber-300 border border-amber-500/30'
-                        : 'text-slate-200 hover:bg-slate-900'
-                        }`}
-                    >
-                      <span className="flex items-center gap-2 font-semibold">
-                        <HiBookmark className="w-4 h-4 text-amber-400 flex-shrink-0" />
-                        <span>Saved ({savedPostIds.length})</span>
-                      </span>
-                      <span className="text-[10px] font-mono text-amber-300">
-                        {onlySaved ? 'Active' : 'Filter'}
-                      </span>
-                    </button>
-
-                    {/* Sectors Row inside Hub with Expandable All Sectors List */}
-                    <div className="pt-0.5">
-                      <button
-                        type="button"
-                        onClick={() => setIsHubSectorsExpanded((prev) => !prev)}
-                        aria-expanded={isHubSectorsExpanded}
-                        className={`w-full px-3 py-2 rounded-xl text-left flex items-center justify-between gap-2 transition cursor-pointer ${activeSector !== 'all' || isHubSectorsExpanded
-                          ? 'bg-indigo-500/15 text-indigo-300 border border-indigo-500/30'
-                          : 'text-slate-200 hover:bg-slate-900'
-                          }`}
-                      >
-                        <span className="flex items-center gap-2 font-semibold min-w-0">
-                          <HiBuildingOffice2 className="w-4 h-4 text-sky-400 flex-shrink-0" />
-                          <span className="truncate">
-                            {activeSector === 'all'
-                              ? `Sectors (${sectorsList.length})`
-                              : activeSector}
-                          </span>
-                        </span>
-                        <HiChevronDown
-                          className={`w-3.5 h-3.5 flex-shrink-0 transition-transform ${isHubSectorsExpanded ? 'rotate-180' : ''
-                            }`}
-                        />
-                      </button>
-
-                      {isHubSectorsExpanded && (
-                        <div className="mt-1 p-1 rounded-xl bg-slate-900/95 border border-slate-800 max-h-56 overflow-y-auto space-y-0.5">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setOnlySaved(false);
-                              setActiveSector('all');
-                              setIsQuickHubOpen(false);
-                              setIsHubSectorsExpanded(false);
-                            }}
-                            className={`w-full px-2.5 py-1.5 rounded-lg text-left text-[11px] font-bold flex items-center justify-between transition cursor-pointer ${activeSector === 'all' && !onlySaved
-                              ? 'bg-indigo-600 text-white'
-                              : 'text-slate-300 hover:bg-slate-800'
-                              }`}
-                          >
-                            <span>All Bureaus</span>
-                            <span className="font-mono text-[10px] opacity-80">
-                              {posts.length}
-                            </span>
-                          </button>
-
-                          {sectorsList.map((sec) => {
-                            const count = posts.filter((p) => p.sector === sec.name).length;
-                            const isSelected = activeSector === sec.name;
-
-                            return (
-                              <div
-                                key={sec._id || sec.code || sec.name}
-                                className={`w-full px-2 py-1 rounded-lg text-[11px] font-medium flex items-center justify-between gap-1.5 transition ${isSelected
-                                  ? 'bg-indigo-600 text-white font-semibold'
-                                  : 'text-slate-300 hover:bg-slate-800'
-                                  }`}
-                              >
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setOnlySaved(false);
-                                    setActiveSector(isSelected ? 'all' : sec.name);
-                                    setIsQuickHubOpen(false);
-                                    setIsHubSectorsExpanded(false);
-                                  }}
-                                  className="flex-1 text-left flex items-center gap-1.5 min-w-0 py-0.5 cursor-pointer"
-                                >
-                                  <span className="flex-shrink-0">{sec.icon || '🏢'}</span>
-                                  <span className="truncate">{sec.name}</span>
-                                  {count > 0 && (
-                                    <span className="font-mono text-[10px] px-1.5 rounded-full bg-black/30 flex-shrink-0">
-                                      {count}
-                                    </span>
-                                  )}
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    setIsQuickHubOpen(false);
-                                    setIsHubSectorsExpanded(false);
-                                    if (!currentUserId) {
-                                      showToast('Please sign in to send a Civic Ticket.');
-                                      return;
-                                    }
-                                    navigate(`/tickets?sector=${encodeURIComponent(sec.name)}`);
-                                  }}
-                                  title={`Send Civic Ticket to ${sec.name}`}
-                                  className="px-2 py-0.5 rounded-md bg-indigo-500/20 hover:bg-indigo-500 text-indigo-300 hover:text-white border border-indigo-500/30 text-[10px] font-semibold shrink-0 cursor-pointer transition"
-                                >
-                                  Ticket
-                                </button>
-                              </div>
-                            );
-                          })}
-                        </div>
-                      )}
-                    </div>
-
-                    {savedPostIds.length > 0 && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setIsQuickHubOpen(false);
-                          setIsHubSectorsExpanded(false);
-                          handleClearSavedPosts();
-                        }}
-                        className="w-full px-3 py-2 rounded-xl text-left text-rose-300 hover:bg-rose-500/15 flex items-center gap-2 font-semibold border-t border-slate-800/80 mt-1 pt-2 transition cursor-pointer"
-                      >
-                        <HiTrash className="w-4 h-4 text-rose-400 flex-shrink-0" />
-                        <span>Clear Saved ({savedPostIds.length})</span>
-                      </button>
-                    )}
-                  </div>
-                )}
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* 4. Compact Category & Sort Filter Bar */}
-        <div className="bg-slate-900 border border-slate-800 px-3 py-2 rounded-2xl shadow-lg">
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-1 overflow-x-auto scrollbar-none">
-              {CATEGORIES.map((cat) => (
-                <button
-                  type="button"
-                  key={cat.id}
-                  onClick={() => setActiveCategory(cat.id)}
-                  className={`px-2 py-0.5 rounded-lg text-[11px] font-semibold transition cursor-pointer flex-shrink-0 ${activeCategory === cat.id
-                    ? 'bg-indigo-500/20 text-indigo-300 border border-indigo-500/30'
-                    : 'text-slate-400 hover:text-white'
-                    }`}
-                >
-                  {cat.label}
-                </button>
-              ))}
-            </div>
-
-            <select
-              value={sortBy}
-              onChange={(e) => setSortBy(e.target.value)}
-              className="bg-slate-950 border border-slate-800 text-slate-300 text-[11px] rounded-lg px-2 py-0.5 focus:outline-none cursor-pointer flex-shrink-0"
-            >
-              <option value="latest">Newest</option>
-              <option value="popular">Top Posts</option>
-            </select>
-          </div>
-        </div>
-
-        {/* 3. Circular Stories Tray */}
-        <div className="bg-slate-900 border border-slate-800 p-3 rounded-2xl shadow-lg">
-          <div className="flex items-center justify-between mb-2.5 px-1">
-            <span className="text-xs font-bold text-slate-300 flex items-center gap-1.5">
-              <HiFire className="text-amber-400 w-4 h-4" /> Flash Stories
-            </span>
-            <span className="text-[10px] text-slate-500 font-mono">24h Updates</span>
-          </div>
-
-          <div className="flex items-center gap-3 overflow-x-auto pb-1 scrollbar-none">
-            {isOfficerOrAdmin && (
+            {/* 1. Live Emergency Banner */}
+            {urgentPost && (
               <div
-                onClick={() => setIsCreateStoryOpen(true)}
-                className="flex flex-col items-center gap-1 flex-shrink-0 cursor-pointer group"
+                onClick={() => scrollToPost(urgentPost._id)}
+                className="flex items-center justify-between gap-3 bg-gradient-to-r from-rose-950/80 via-slate-900 to-slate-900 border border-rose-900/60 px-4 py-2.5 rounded-2xl shadow-lg cursor-pointer hover:border-rose-500/60 transition group"
               >
-                <div className="w-16 h-16 rounded-full p-[3px] border-2 border-dashed border-indigo-500 group-hover:border-indigo-400 group-hover:scale-105 transition duration-200 flex items-center justify-center bg-slate-950">
-                  <div className="w-full h-full rounded-full bg-slate-900 flex items-center justify-center text-indigo-400 group-hover:bg-indigo-600 group-hover:text-white transition">
-                    <HiPlus className="w-5 h-5" />
-                  </div>
+                <div className="flex items-center gap-2.5 overflow-hidden">
+                  <span className="flex items-center gap-1 px-2.5 py-0.5 bg-rose-600 text-white text-[10px] font-black uppercase tracking-wider rounded-full flex-shrink-0 animate-pulse">
+                    <HiMegaphone className="w-3.5 h-3.5" />
+                    Live Alert
+                  </span>
+                  <span className="text-xs font-bold text-white truncate group-hover:text-rose-300 transition">
+                    {urgentPost.title}
+                  </span>
                 </div>
-                <span className="text-[10px] font-bold text-indigo-400 group-hover:text-indigo-300 transition">
-                  Add Story
+                <span className="text-[11px] font-bold text-rose-400 font-mono flex-shrink-0">
+                  View &darr;
                 </span>
               </div>
             )}
 
-            {storiesList.length === 0 && !isOfficerOrAdmin && (
-              <div className="w-full py-2.5 text-center text-xs text-slate-500 italic">
-                No active 24-hour stories right now.
-              </div>
-            )}
-
-            {storiesList.map((story, idx) => {
-              const isWatched =
-                watchedStoryIds.includes(story._id) ||
-                (Array.isArray(story.views) &&
-                  story.views.some(
-                    (view) => String(view?.userId || view?._id || view) === String(currentUserId)
-                  ));
-              const thumbUrl = getStoryMediaItems(story)[0] || '';
-
-              return (
-                <div
-                  key={story._id || idx}
-                  onClick={() => handleOpenStory(idx)}
-                  className="flex flex-col items-center gap-1 flex-shrink-0 cursor-pointer group relative"
-                >
-                  <div
-                    style={{
-                      borderRadius: '50%',
-                      ...(isWatched
-                        ? {
-                          background: 'conic-gradient(#475569, #334155, #64748b, #475569)'
-                        }
-                        : {
-                          background:
-                            'conic-gradient(#f59e0b, #f43f5e, #8b5cf6, #06b6d4, #10b981, #f59e0b)'
-                        })
-                    }}
-                    className={`w-16 h-16 aspect-square shrink-0 rounded-full p-[3px] transition duration-200 shadow-md flex items-center justify-center ${isWatched ? 'opacity-75' : 'group-hover:scale-105'
-                      }`}
-                  >
-                    <div
-                      style={{ borderRadius: '50%' }}
-                      className="w-full h-full aspect-square rounded-full p-[2px] bg-slate-900 flex items-center justify-center overflow-hidden"
-                    >
-                      <div
-                        style={{ borderRadius: '50%' }}
-                        className="w-full h-full aspect-square rounded-full bg-slate-950 flex items-center justify-center text-white overflow-hidden"
-                      >
-                        {thumbUrl ? (
-                          isVideoUrl(thumbUrl) ? (
-                            <video
-                              src={resolveMediaUrl(thumbUrl)}
-                              style={{ borderRadius: '50%' }}
-                              className="w-full h-full object-cover rounded-full"
-                              muted
-                            />
-                          ) : (
-                            <img
-                              src={resolveMediaUrl(thumbUrl)}
-                              alt=""
-                              style={{ borderRadius: '50%' }}
-                              className="w-full h-full object-cover rounded-full"
-                            />
-                          )
-                        ) : (
-                          <span className="text-[11px] font-mono font-bold text-amber-300">
-                            {story.sector ? story.sector.slice(0, 2).toUpperCase() : 'BT'}
-                          </span>
-                        )}
-                      </div>
+            {/* 2. Compact Top Portal Bar, Inline Search & Combined Quick Hub */}
+            <div className="bg-slate-900 border border-slate-800 px-3.5 py-2.5 rounded-2xl shadow-lg">
+              <div className="flex items-center justify-between gap-2.5 flex-wrap sm:flex-nowrap">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="w-9 h-9 rounded-full bg-indigo-600/20 border border-indigo-500/30 flex items-center justify-center text-lg flex-shrink-0">
+                    🏛️
+                  </div>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1">
+                      <h1 className="text-sm font-black text-white tracking-tight truncate">
+                        Bati City Administration
+                      </h1>
+                      <HiCheckBadge className="w-3.5 h-3.5 text-sky-400 flex-shrink-0" />
                     </div>
+                    <p className="text-[10px] text-slate-400 truncate">
+                      Official Civic Feed • 20 Municipal Bureaus
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
+                  <div className="relative flex-1 sm:w-44 md:w-52">
+                    <HiMagnifyingGlass className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
+                    <input
+                      type="text"
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      placeholder="Search updates..."
+                      className="w-full bg-slate-950 border border-slate-800 rounded-full pl-8 pr-6 py-1 text-[11px] text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 transition"
+                    />
+                    {searchQuery && (
+                      <button
+                        type="button"
+                        onClick={() => setSearchQuery('')}
+                        title="Clear search"
+                        className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-500 hover:text-white text-xs leading-none cursor-pointer"
+                      >
+                        &times;
+                      </button>
+                    )}
                   </div>
 
-                  <span
-                    className={`text-[10px] font-semibold transition tracking-tight max-w-[66px] truncate text-center ${isWatched
-                      ? 'text-slate-500'
-                      : 'text-slate-200 group-hover:text-amber-300'
-                      }`}
+                  <button
+                    type="button"
+                    onClick={() => fetchHomeData({ isManualRefresh: true })}
+                    disabled={refreshingFeed}
+                    title="Refresh feed"
+                    aria-label="Refresh feed"
+                    className="p-1.5 rounded-full bg-slate-800 hover:bg-slate-700 border border-slate-700/80 text-slate-200 transition cursor-pointer shrink-0 disabled:opacity-60 disabled:brightness-75"
                   >
-                    {story.title}
-                  </span>
-                </div>
-              );
-            })}
-          </div>
-        </div>
+                    <HiArrowPath className={`w-3.5 h-3.5 ${refreshingFeed ? 'animate-spin' : ''}`} />
+                  </button>
 
-        {/* 5. Single-Column Post Feed */}
-        {loading ? (
-          <div className="text-center py-20 text-slate-400 flex flex-col items-center space-y-3">
-            <div className="w-8 h-8 border-3 border-indigo-500 border-t-transparent rounded-full animate-spin" />
-            <p className="text-xs">Loading feed...</p>
-          </div>
-        ) : errorMessage ? (
-          <div className="bg-rose-950/40 border border-rose-800/60 p-4 rounded-2xl text-rose-300 text-xs">
-            {errorMessage}
-          </div>
-        ) : latestPerSectorPosts.length === 0 ? (
-          <div className="bg-slate-900 border border-slate-800 p-10 rounded-2xl text-center text-slate-400 space-y-1.5">
-            <p className="text-sm font-bold text-white">No posts found</p>
-            <p className="text-xs">
-              {onlySaved
-                ? 'You have not saved any bulletins yet. Tap the bookmark icon on any post.'
-                : 'Try clearing your search or choosing "All Bureaus" inside Hub > Sectors.'}
-            </p>
-          </div>
-        ) : (
-          <div className="space-y-4">
-            {latestPerSectorPosts.slice(0, effectiveFeedLimit).map((post) =>
-              renderPostCard(post, {
-                domId: `post-${post._id}`,
-                enableSectorClick: true
-              })
-            )}
-            {latestPerSectorPosts.length > effectiveFeedLimit && (
-              <div className="pt-2 flex justify-center">
-                <button
-                  type="button"
-                  onClick={() =>
-                    setFeedPaging((prev) => ({
-                      key: filterSignature,
-                      limit: (prev.key === filterSignature ? prev.limit : 12) + 12,
-                    }))
-                  }
-                  className="px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-bold text-slate-200 transition cursor-pointer shadow-md"
+                  {/* Single Container Button with One Indicator Icon for Chat, Stories, Saved & Sectors */}
+                  <div className="relative flex-shrink-0" ref={quickHubRef}>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setIsQuickHubOpen((prev) => {
+                          const next = !prev;
+                          if (!next) setIsHubSectorsExpanded(false);
+                          return next;
+                        });
+                      }}
+                      aria-expanded={isQuickHubOpen}
+                      aria-label="Open Chat, Stories, Saved, and Sectors menu"
+                      className={`flex items-center gap-1.5 px-3 py-1 rounded-full border text-[11px] font-bold transition cursor-pointer ${isQuickHubOpen
+                        ? 'bg-indigo-600 text-white border-indigo-400 shadow-lg shadow-indigo-600/25'
+                        : 'bg-slate-800 hover:bg-slate-700 text-slate-200 border-slate-700/80'
+                        }`}
+                    >
+                      <HiSquares2X2 className={`w-3.5 h-3.5 ${isQuickHubOpen ? 'text-white' : 'text-indigo-600 dark:text-indigo-300'}`} />
+                      <span>Hub</span>
+                      {totalMessageCount > 0 && (
+                        <span className="min-w-4 h-4 px-1 rounded-full bg-rose-500 text-white text-[10px] font-mono font-extrabold inline-flex items-center justify-center">
+                          {totalMessageCount > 99 ? '99+' : totalMessageCount}
+                        </span>
+                      )}
+                      <HiChevronDown
+                        className={`w-3.5 h-3.5 transition-transform ${isQuickHubOpen ? 'rotate-180' : ''
+                          }`}
+                      />
+                    </button>
+
+                    {isQuickHubOpen && (
+                      <div
+                        onClick={(e) => e.stopPropagation()}
+                        className="absolute right-0 mt-2 w-64 max-w-[calc(100vw-2rem)] bg-slate-950 border border-slate-800 rounded-2xl shadow-2xl p-1.5 z-40 text-xs space-y-1"
+                      >
+                        {currentUserId && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setIsQuickHubOpen(false);
+                              setIsHubSectorsExpanded(false);
+                              navigate('/chat');
+                            }}
+                            className="w-full px-3 py-2 rounded-xl text-left text-slate-200 hover:bg-slate-900 flex items-center justify-between gap-2 transition cursor-pointer"
+                          >
+                            <span className="flex items-center gap-2 font-semibold">
+                              <HiChatBubbleLeftRight className="w-4 h-4 text-indigo-400 flex-shrink-0" />
+                              <span>Chat</span>
+                            </span>
+                            {totalMessageCount > 0 && (
+                              <span className="min-w-5 h-5 px-1.5 rounded-full bg-rose-500 text-white text-[10px] font-mono font-extrabold inline-flex items-center justify-center">
+                                {totalMessageCount > 99 ? '99+' : totalMessageCount}
+                              </span>
+                            )}
+                          </button>
+                        )}
+
+                        {isOfficerOrAdmin && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setIsQuickHubOpen(false);
+                              setIsHubSectorsExpanded(false);
+                              setIsArchiveOpen(true);
+                            }}
+                            className="w-full px-3 py-2 rounded-xl text-left text-slate-200 hover:bg-slate-900 flex items-center justify-between gap-2 transition cursor-pointer"
+                          >
+                            <span className="flex items-center gap-2 font-semibold">
+                              <HiArchiveBox className="w-4 h-4 text-emerald-400 flex-shrink-0" />
+                              <span>Stories ({myArchivedStories.length})</span>
+                            </span>
+                            <span className="text-[10px] font-mono text-slate-400">
+                              Archive
+                            </span>
+                          </button>
+                        )}
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setIsQuickHubOpen(false);
+                            setIsHubSectorsExpanded(false);
+                            if (!currentUserId) {
+                              showToast('Please sign in to submit a Civic Ticket.');
+                              return;
+                            }
+                            navigate('/tickets');
+                          }}
+                          className="w-full px-3 py-2 rounded-xl text-left text-indigo-200 bg-indigo-500/10 hover:bg-indigo-600 hover:text-white border border-indigo-500/25 flex items-center justify-between gap-2 transition cursor-pointer"
+                        >
+                          <span className="flex items-center gap-2 font-semibold">
+                            <HiChatBubbleLeftRight className="w-4 h-4 text-indigo-400 flex-shrink-0" />
+                            <span>Civic Tickets</span>
+                          </span>
+                          <span className="text-[10px] font-mono text-indigo-300">
+                            Send
+                          </span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setOnlySaved((prev) => !prev);
+                            setIsQuickHubOpen(false);
+                            setIsHubSectorsExpanded(false);
+                          }}
+                          className={`w-full px-3 py-2 rounded-xl text-left flex items-center justify-between gap-2 transition cursor-pointer ${onlySaved
+                            ? 'bg-amber-500/15 text-amber-300 border border-amber-500/30'
+                            : 'text-slate-200 hover:bg-slate-900'
+                            }`}
+                        >
+                          <span className="flex items-center gap-2 font-semibold">
+                            <HiBookmark className="w-4 h-4 text-amber-400 flex-shrink-0" />
+                            <span>Saved ({savedPostIds.length})</span>
+                          </span>
+                          <span className="text-[10px] font-mono text-amber-300">
+                            {onlySaved ? 'Active' : 'Filter'}
+                          </span>
+                        </button>
+
+                        {/* Sectors Row inside Hub with Expandable All Sectors List */}
+                        <div className="pt-0.5">
+                          <button
+                            type="button"
+                            onClick={() => setIsHubSectorsExpanded((prev) => !prev)}
+                            aria-expanded={isHubSectorsExpanded}
+                            className={`w-full px-3 py-2 rounded-xl text-left flex items-center justify-between gap-2 transition cursor-pointer ${activeSector !== 'all' || isHubSectorsExpanded
+                              ? 'bg-indigo-500/15 text-indigo-300 border border-indigo-500/30'
+                              : 'text-slate-200 hover:bg-slate-900'
+                              }`}
+                          >
+                            <span className="flex items-center gap-2 font-semibold min-w-0">
+                              <HiBuildingOffice2 className="w-4 h-4 text-sky-400 flex-shrink-0" />
+                              <span className="truncate">
+                                {activeSector === 'all'
+                                  ? `Sectors (${sectorsList.length})`
+                                  : activeSector}
+                              </span>
+                            </span>
+                            <HiChevronDown
+                              className={`w-3.5 h-3.5 flex-shrink-0 transition-transform ${isHubSectorsExpanded ? 'rotate-180' : ''
+                                }`}
+                            />
+                          </button>
+
+                          {isHubSectorsExpanded && (
+                            <div className="mt-1 p-1 rounded-xl bg-slate-900/95 border border-slate-800 max-h-56 overflow-y-auto space-y-0.5">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setOnlySaved(false);
+                                  setActiveSector('all');
+                                  setIsQuickHubOpen(false);
+                                  setIsHubSectorsExpanded(false);
+                                }}
+                                className={`w-full px-2.5 py-1.5 rounded-lg text-left text-[11px] font-bold flex items-center justify-between transition cursor-pointer ${activeSector === 'all' && !onlySaved
+                                  ? 'bg-indigo-600 text-white'
+                                  : 'text-slate-300 hover:bg-slate-800'
+                                  }`}
+                              >
+                                <span>All Bureaus</span>
+                                <span className="font-mono text-[10px] opacity-80">
+                                  {posts.length}
+                                </span>
+                              </button>
+
+                              {sectorsList.map((sec) => {
+                                const count = posts.filter((p) => p.sector === sec.name).length;
+                                const isSelected = activeSector === sec.name;
+
+                                return (
+                                  <div
+                                    key={sec._id || sec.code || sec.name}
+                                    className={`w-full px-2 py-1 rounded-lg text-[11px] font-medium flex items-center justify-between gap-1.5 transition ${isSelected
+                                      ? 'bg-indigo-600 text-white font-semibold'
+                                      : 'text-slate-300 hover:bg-slate-800'
+                                      }`}
+                                  >
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setOnlySaved(false);
+                                        setActiveSector(isSelected ? 'all' : sec.name);
+                                        setIsQuickHubOpen(false);
+                                        setIsHubSectorsExpanded(false);
+                                      }}
+                                      className="flex-1 text-left flex items-center gap-1.5 min-w-0 py-0.5 cursor-pointer"
+                                    >
+                                      <span className="flex-shrink-0">{sec.icon || '🏢'}</span>
+                                      <span className="truncate">{sec.name}</span>
+                                      {count > 0 && (
+                                        <span className="font-mono text-[10px] px-1.5 rounded-full bg-black/30 flex-shrink-0">
+                                          {count}
+                                        </span>
+                                      )}
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        setIsQuickHubOpen(false);
+                                        setIsHubSectorsExpanded(false);
+                                        if (!currentUserId) {
+                                          showToast('Please sign in to send a Civic Ticket.');
+                                          return;
+                                        }
+                                        navigate(`/tickets?sector=${encodeURIComponent(sec.name)}`);
+                                      }}
+                                      title={`Send Civic Ticket to ${sec.name}`}
+                                      className="px-2 py-0.5 rounded-md bg-indigo-500/20 hover:bg-indigo-500 text-indigo-300 hover:text-white border border-indigo-500/30 text-[10px] font-semibold shrink-0 cursor-pointer transition"
+                                    >
+                                      Ticket
+                                    </button>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          )}
+                        </div>
+
+                        {savedPostIds.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setIsQuickHubOpen(false);
+                              setIsHubSectorsExpanded(false);
+                              handleClearSavedPosts();
+                            }}
+                            className="w-full px-3 py-2 rounded-xl text-left text-rose-300 hover:bg-rose-500/15 flex items-center gap-2 font-semibold border-t border-slate-800/80 mt-1 pt-2 transition cursor-pointer"
+                          >
+                            <HiTrash className="w-4 h-4 text-rose-400 flex-shrink-0" />
+                            <span>Clear Saved ({savedPostIds.length})</span>
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* 4. Compact Category & Sort Filter Bar */}
+            <div className="bg-slate-900 border border-slate-800 px-3 py-2 rounded-2xl shadow-lg">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-1 overflow-x-auto scrollbar-none">
+                  {CATEGORIES.map((cat) => (
+                    <button
+                      type="button"
+                      key={cat.id}
+                      onClick={() => setActiveCategory(cat.id)}
+                      className={`px-2 py-0.5 rounded-lg text-[11px] font-semibold transition cursor-pointer flex-shrink-0 ${activeCategory === cat.id
+                        ? 'bg-indigo-500/20 text-indigo-300 border border-indigo-500/30'
+                        : 'text-slate-400 hover:text-white'
+                        }`}
+                    >
+                      {cat.label}
+                    </button>
+                  ))}
+                </div>
+
+                <select
+                  value={sortBy}
+                  onChange={(e) => setSortBy(e.target.value)}
+                  className="bg-slate-950 border border-slate-800 text-slate-300 text-[11px] rounded-lg px-2 py-0.5 focus:outline-none cursor-pointer flex-shrink-0"
                 >
-                  Load More Bulletins ({latestPerSectorPosts.length - effectiveFeedLimit} remaining)
-                </button>
+                  <option value="latest">Newest</option>
+                  <option value="popular">Top Posts</option>
+                </select>
+              </div>
+            </div>
+
+            {/* 3. Circular Stories Tray */}
+            <div className="bg-slate-900 border border-slate-800 p-3 rounded-2xl shadow-lg">
+              <div className="flex items-center justify-between mb-1 px-1">
+                <span className="text-xs font-bold text-slate-300 flex items-center gap-1.5">
+                  <HiFire className="text-amber-400 w-4 h-4" /> Flash Stories
+                </span>
+                <span className="text-[10px] text-slate-500 font-mono">24h Updates</span>
+              </div>
+
+              <div className="flex items-center gap-3 overflow-x-auto pt-2 pb-1 px-1.5 scrollbar-none">
+                {isOfficerOrAdmin && (
+                  <div
+                    onClick={() => setIsCreateStoryOpen(true)}
+                    className="flex flex-col items-center gap-1 flex-shrink-0 cursor-pointer group"
+                  >
+                    <div className="w-16 h-16 rounded-full p-[3px] border-2 border-dashed border-indigo-500 group-hover:border-indigo-400 group-hover:scale-105 transition duration-200 flex items-center justify-center bg-slate-950">
+                      <div className="w-full h-full rounded-full bg-slate-900 flex items-center justify-center text-indigo-400 group-hover:bg-indigo-600 group-hover:text-white transition">
+                        <HiPlus className="w-5 h-5" />
+                      </div>
+                    </div>
+                    <span className="text-[10px] font-bold text-indigo-400 group-hover:text-indigo-300 transition">
+                      Add Story
+                    </span>
+                  </div>
+                )}
+
+                {storiesList.length === 0 && !isOfficerOrAdmin && (
+                  <div className="w-full py-2.5 text-center text-xs text-slate-500 italic">
+                    No active 24-hour stories right now.
+                  </div>
+                )}
+
+                {storiesList.map((story, idx) => {
+                  const isWatched =
+                    watchedStoryIds.includes(story._id) ||
+                    (Array.isArray(story.views) &&
+                      story.views.some(
+                        (view) => String(view?.userId || view?._id || view) === String(currentUserId)
+                      ));
+                  const thumbUrl = getStoryMediaItems(story)[0] || '';
+                  const storyTheme = getStoryTheme(story);
+                  const isRedAlertStory =
+                    story?.themeColor === 'crimson' ||
+                    /red|emerg|urgent/i.test(String(story?.badge || ''));
+
+                  return (
+                    <div
+                      key={story._id || idx}
+                      onClick={() => handleOpenStory(idx)}
+                      className="flex flex-col items-center gap-1 flex-shrink-0 cursor-pointer group"
+                    >
+                      <div className="relative w-16 h-16 aspect-square shrink-0">
+                        {isRedAlertStory && !isWatched && (
+                          <span className="absolute -top-1 -right-1 z-20 inline-flex items-center justify-center px-1.5 py-[2.5px] rounded-full bg-rose-600 text-white text-[8px] leading-none font-black uppercase tracking-wider shadow-md ring-2 ring-slate-900 whitespace-nowrap">
+                            RED
+                          </span>
+                        )}
+                        <div
+                          style={{
+                            borderRadius: '50%',
+                            ...(isWatched
+                              ? {
+                                background: 'conic-gradient(#475569, #334155, #64748b, #475569)'
+                              }
+                              : {
+                                background: storyTheme.ring
+                              })
+                          }}
+                          className={`w-full h-full aspect-square rounded-full p-[3px] transition duration-200 shadow-md flex items-center justify-center ${isWatched ? 'opacity-75' : 'group-hover:scale-105'
+                            }`}
+                        >
+                          <div
+                            style={{ borderRadius: '50%' }}
+                            className="w-full h-full aspect-square rounded-full p-[2px] bg-slate-900 flex items-center justify-center overflow-hidden"
+                          >
+                            <div
+                              style={{ borderRadius: '50%' }}
+                              className="w-full h-full aspect-square rounded-full bg-slate-950 flex items-center justify-center text-white overflow-hidden"
+                            >
+                              {thumbUrl ? (
+                                isVideoUrl(thumbUrl) ? (
+                                  <video
+                                    src={resolveMediaUrl(thumbUrl)}
+                                    style={{ borderRadius: '50%' }}
+                                    className="w-full h-full object-cover rounded-full"
+                                    muted
+                                  />
+                                ) : (
+                                  <img
+                                    src={resolveMediaUrl(thumbUrl)}
+                                    alt=""
+                                    style={{ borderRadius: '50%' }}
+                                    className="w-full h-full object-cover rounded-full"
+                                  />
+                                )
+                              ) : (
+                                <span className="text-[11px] font-mono font-bold text-amber-300">
+                                  {story.sector ? story.sector.slice(0, 2).toUpperCase() : 'BT'}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+
+                      <span
+                        className={`text-[10px] font-semibold transition tracking-tight max-w-[66px] truncate text-center ${isWatched
+                          ? 'text-slate-500'
+                          : 'text-slate-200 group-hover:text-amber-300'
+                          }`}
+                      >
+                        {story.title}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* 5. Single-Column Post Feed */}
+            {loading ? (
+              <div className="text-center py-20 text-slate-400 flex flex-col items-center space-y-3">
+                <div className="w-8 h-8 border-3 border-indigo-500 border-t-transparent rounded-full animate-spin" />
+                <p className="text-xs">Loading feed...</p>
+              </div>
+            ) : errorMessage ? (
+              <div className="bg-rose-950/40 border border-rose-800/60 p-4 rounded-2xl text-rose-300 text-xs">
+                {errorMessage}
+              </div>
+            ) : latestPerSectorPosts.length === 0 ? (
+              <div className="bg-slate-900 border border-slate-800 p-10 rounded-2xl text-center text-slate-400 space-y-1.5">
+                <p className="text-sm font-bold text-white">No posts found</p>
+                <p className="text-xs">
+                  {onlySaved
+                    ? 'You have not saved any bulletins yet. Tap the bookmark icon on any post.'
+                    : 'Try clearing your search or choosing "All Bureaus" inside Hub > Sectors.'}
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                {latestPerSectorPosts.slice(0, effectiveFeedLimit).map((post) =>
+                  renderPostCard(post, {
+                    domId: `post-${post._id}`,
+                    enableSectorClick: true
+                  })
+                )}
+                {latestPerSectorPosts.length > effectiveFeedLimit && (
+                  <div className="pt-2 flex justify-center">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setFeedPaging((prev) => ({
+                          key: filterSignature,
+                          limit: (prev.key === filterSignature ? prev.limit : 12) + 12,
+                        }))
+                      }
+                      className="px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-bold text-slate-200 transition cursor-pointer shadow-md"
+                    >
+                      Load More Bulletins ({latestPerSectorPosts.length - effectiveFeedLimit} remaining)
+                    </button>
+                  </div>
+                )}
               </div>
             )}
-          </div>
-        )}
           </>
         )}
       </div>
@@ -5133,25 +5520,20 @@ const Home = () => {
 
         const mediaBoxClass =
           lightboxRatioMode === '16:9'
-            ? `w-full max-w-6xl max-h-full aspect-video bg-black rounded-xl overflow-hidden shadow-2xl border flex items-center justify-center ${
-                isDark ? 'border-slate-800' : 'border-slate-300'
-              }`
+            ? `w-full max-w-6xl max-h-full aspect-video bg-black rounded-xl overflow-hidden shadow-2xl border flex items-center justify-center ${isDark ? 'border-slate-800' : 'border-slate-300'
+            }`
             : lightboxRatioMode === '21:9'
-              ? `w-full max-w-6xl max-h-full aspect-[21/9] bg-black rounded-xl overflow-hidden shadow-2xl border flex items-center justify-center ${
-                  isDark ? 'border-slate-800' : 'border-slate-300'
-                }`
+              ? `w-full max-w-6xl max-h-full aspect-[21/9] bg-black rounded-xl overflow-hidden shadow-2xl border flex items-center justify-center ${isDark ? 'border-slate-800' : 'border-slate-300'
+              }`
               : lightboxRatioMode === '4:3'
-                ? `w-full max-w-4xl max-h-full aspect-[4/3] bg-black rounded-xl overflow-hidden shadow-2xl border flex items-center justify-center ${
-                    isDark ? 'border-slate-800' : 'border-slate-300'
-                  }`
+                ? `w-full max-w-4xl max-h-full aspect-[4/3] bg-black rounded-xl overflow-hidden shadow-2xl border flex items-center justify-center ${isDark ? 'border-slate-800' : 'border-slate-300'
+                }`
                 : lightboxRatioMode === '1:1'
-                  ? `h-full max-h-[82dvh] max-w-full aspect-square bg-black rounded-xl overflow-hidden shadow-2xl border flex items-center justify-center ${
-                      isDark ? 'border-slate-800' : 'border-slate-300'
-                    }`
+                  ? `h-full max-h-[82dvh] max-w-full aspect-square bg-black rounded-xl overflow-hidden shadow-2xl border flex items-center justify-center ${isDark ? 'border-slate-800' : 'border-slate-300'
+                  }`
                   : lightboxRatioMode === '9:16'
-                    ? `h-full max-h-full max-w-full aspect-[9/16] bg-black rounded-2xl overflow-hidden shadow-2xl border flex items-center justify-center ${
-                        isDark ? 'border-slate-800' : 'border-slate-300'
-                      }`
+                    ? `h-full max-h-full max-w-full aspect-[9/16] bg-black rounded-2xl overflow-hidden shadow-2xl border flex items-center justify-center ${isDark ? 'border-slate-800' : 'border-slate-300'
+                    }`
                     : 'w-full h-full flex items-center justify-center';
 
         const mediaElementClass =
@@ -5176,469 +5558,458 @@ const Home = () => {
         };
 
         return (
-        <div
-          onClick={() => setLightboxMedia(null)}
-          className={`fixed inset-0 z-[70] backdrop-blur-md flex flex-col justify-between select-none transition-colors ${isDark ? 'bg-slate-950/95 text-white' : 'bg-white/95 text-slate-900'
-            }`}
-        >
-          {/* Standardized Top Header Bar */}
           <div
-            onClick={(e) => e.stopPropagation()}
-            className={`w-full flex flex-wrap items-center justify-between gap-2 px-3 sm:px-5 py-2 sm:py-2.5 border-b shrink-0 backdrop-blur-md ${isDark
-              ? 'bg-slate-950/90 border-slate-800 text-white'
-              : 'bg-white/95 border-slate-200 text-slate-900 shadow-xs'
+            onClick={() => setLightboxMedia(null)}
+            className={`fixed inset-0 z-[70] backdrop-blur-md flex flex-col justify-between select-none transition-colors ${isDark ? 'bg-slate-950/95 text-white' : 'bg-white/95 text-slate-900'
               }`}
           >
-            {/* Clickable Sector Profile Identity -> Navigates into Sector Archive (then click profile for details / picture) */}
-            <button
-              type="button"
-              onClick={handleOpenArchiveFromLightbox}
-              title={lbSectorName ? `Open ${lbSectorName} archive & profile` : 'Open sector archive'}
-              className={`flex items-center gap-2 min-w-0 text-left rounded-xl px-2 py-1 -mx-2 -my-1 transition cursor-pointer group ${
-                isDark ? 'hover:bg-white/10' : 'hover:bg-slate-100'
-              }`}
+            {/* Standardized Top Header Bar */}
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className={`w-full flex flex-wrap items-center justify-between gap-2 px-3 sm:px-5 py-2 sm:py-2.5 border-b shrink-0 backdrop-blur-md ${isDark
+                ? 'bg-slate-950/90 border-slate-800 text-white'
+                : 'bg-white/95 border-slate-200 text-slate-900 shadow-xs'
+                }`}
             >
-              <div
-                className={`w-8 h-8 rounded-full bg-gradient-to-tr from-indigo-600 to-emerald-600 ring-1 group-hover:ring-2 group-hover:ring-indigo-400 flex items-center justify-center text-xs font-black text-white flex-shrink-0 shadow overflow-hidden transition ${isDark ? 'ring-white/25' : 'ring-slate-300'
+              {/* Clickable Sector Profile Identity -> Navigates into Sector Archive (then click profile for details / picture) */}
+              <button
+                type="button"
+                onClick={handleOpenArchiveFromLightbox}
+                title={lbSectorName ? `Open ${lbSectorName} archive & profile` : 'Open sector archive'}
+                className={`flex items-center gap-2 min-w-0 text-left rounded-xl px-2 py-1 -mx-2 -my-1 transition cursor-pointer group ${isDark ? 'hover:bg-white/10' : 'hover:bg-slate-100'
                   }`}
               >
-                {getSectorBadgeContent(
-                  lbPost || lbSectorName || 'Bati City',
-                  lbPost
-                )}
-              </div>
-              <div className="min-w-0">
-                <p
-                  className={`text-xs sm:text-sm font-bold truncate max-w-[140px] sm:max-w-xs group-hover:text-indigo-400 transition ${isDark ? 'text-white' : 'text-slate-900'
-                    }`}
-                >
-                  {lightboxMedia.title || lbSectorName || 'Municipal Media'}
-                </p>
                 <div
-                  className={`flex items-center gap-2 text-[11px] font-medium ${isDark ? 'text-slate-300' : 'text-slate-600'
+                  className={`w-8 h-8 rounded-full bg-gradient-to-tr from-indigo-600 to-emerald-600 ring-1 group-hover:ring-2 group-hover:ring-indigo-400 flex items-center justify-center text-xs font-black text-white flex-shrink-0 shadow overflow-hidden transition ${isDark ? 'ring-white/25' : 'ring-slate-300'
                     }`}
                 >
-                  <span className="truncate max-w-[130px] sm:max-w-xs group-hover:underline">
-                    {lbSectorName || 'Official Gallery'}
-                  </span>
-                  {lightboxMedia.items.length > 1 && (
-                    <span
-                      className={`inline-flex items-center px-2 py-0.5 rounded-full border text-[10px] font-bold tabular-nums shrink-0 ${isDark
-                        ? 'bg-white/15 border-white/20 text-white'
-                        : 'bg-slate-100 border-slate-300 text-slate-800'
-                        }`}
-                    >
-                      {lightboxIsVideo ? 'Video' : 'Photo'} {lightboxMedia.activeIndex + 1} /{' '}
-                      {lightboxMedia.items.length}
-                    </span>
+                  {getSectorBadgeContent(
+                    lbPost || lbSectorName || 'Bati City',
+                    lbPost
                   )}
                 </div>
-              </div>
-            </button>
-
-            <div className="flex flex-wrap items-center justify-end gap-1.5 sm:gap-2 shrink-0 ml-auto">
-              {/* Expanded Frame Size / Ratio Preset Switcher */}
-              <div
-                className={`inline-flex items-center rounded-full border p-0.5 overflow-x-auto max-w-full ${
-                  isDark ? 'border-slate-700 bg-slate-900/90' : 'border-slate-300 bg-slate-100'
-                }`}
-                title="Switch frame size preset (Fit / 1:1 / 4:3 / 16:9 / 9:16 / 21:9)"
-              >
-                {LIGHTBOX_RATIOS.map((opt) => (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    onClick={() => setLightboxRatioMode(opt.id)}
-                    className={`px-2 py-1 rounded-full text-[10px] font-bold transition cursor-pointer whitespace-nowrap ${
-                      lightboxRatioMode === opt.id
-                        ? 'bg-indigo-600 text-white shadow'
-                        : isDark
-                          ? 'text-slate-300 hover:text-white'
-                          : 'text-slate-600 hover:text-slate-900'
-                    }`}
+                <div className="min-w-0">
+                  <p
+                    className={`text-xs sm:text-sm font-bold truncate max-w-[140px] sm:max-w-xs group-hover:text-indigo-400 transition ${isDark ? 'text-white' : 'text-slate-900'
+                      }`}
                   >
-                    {opt.label}
-                  </button>
-                ))}
-              </div>
-
-              {/* Photo Zoom & Rotate Tools */}
-              {!lightboxIsVideo && (
-                <div
-                  className={`inline-flex items-center rounded-full border p-0.5 ${
-                    isDark ? 'border-slate-700 bg-slate-900/90' : 'border-slate-300 bg-slate-100'
-                  }`}
-                >
-                  <button
-                    type="button"
-                    onClick={() => setLightboxZoom((z) => Math.max(0.75, Number((z - 0.25).toFixed(2))))}
-                    title="Zoom Out"
-                    className={`px-2 py-1 rounded-full text-xs font-bold cursor-pointer ${
-                      isDark ? 'text-slate-300 hover:text-white' : 'text-slate-700 hover:text-slate-950'
-                    }`}
+                    {lightboxMedia.title || lbSectorName || 'Municipal Media'}
+                  </p>
+                  <div
+                    className={`flex items-center gap-2 text-[11px] font-medium ${isDark ? 'text-slate-300' : 'text-slate-600'
+                      }`}
                   >
-                    &minus;
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setLightboxZoom(1);
-                      setLightboxRotation(0);
-                    }}
-                    title="Reset Zoom & Rotation"
-                    className={`px-1.5 py-1 rounded-full text-[10px] font-mono font-bold tabular-nums cursor-pointer ${
-                      lightboxZoom !== 1 || lightboxRotation !== 0
-                        ? 'text-indigo-400'
-                        : isDark
-                          ? 'text-slate-300'
-                          : 'text-slate-700'
-                    }`}
-                  >
-                    {Math.round(lightboxZoom * 100)}%
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setLightboxZoom((z) => Math.min(2.5, Number((z + 0.25).toFixed(2))))}
-                    title="Zoom In"
-                    className={`px-2 py-1 rounded-full text-xs font-bold cursor-pointer ${
-                      isDark ? 'text-slate-300 hover:text-white' : 'text-slate-700 hover:text-slate-950'
-                    }`}
-                  >
-                    +
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setLightboxRotation((r) => (r + 90) % 360)}
-                    title="Rotate 90°"
-                    aria-label="Rotate image 90 degrees"
-                    className={`px-2 py-1 rounded-full text-xs flex items-center justify-center cursor-pointer ${
-                      isDark ? 'text-slate-300 hover:text-white' : 'text-slate-700 hover:text-slate-950'
-                    }`}
-                  >
-                    <HiArrowPath className="w-3.5 h-3.5" />
-                  </button>
+                    <span className="truncate max-w-[130px] sm:max-w-xs group-hover:underline">
+                      {lbSectorName || 'Official Gallery'}
+                    </span>
+                    {lightboxMedia.items.length > 1 && (
+                      <span
+                        className={`inline-flex items-center px-2 py-0.5 rounded-full border text-[10px] font-bold tabular-nums shrink-0 ${isDark
+                          ? 'bg-white/15 border-white/20 text-white'
+                          : 'bg-slate-100 border-slate-300 text-slate-800'
+                          }`}
+                      >
+                        {lightboxIsVideo ? 'Video' : 'Photo'} {lightboxMedia.activeIndex + 1} /{' '}
+                        {lightboxMedia.items.length}
+                      </span>
+                    )}
+                  </div>
                 </div>
-              )}
-
-              {/* Toggle Metadata Info Drawer */}
-              <button
-                type="button"
-                onClick={() => setLightboxShowInfo((prev) => !prev)}
-                title="Media Details & Shortcut Guide"
-                aria-label="Media Info"
-                className={`h-8 sm:h-9 px-2.5 rounded-full border text-xs font-semibold flex items-center gap-1 transition cursor-pointer ${
-                  lightboxShowInfo
-                    ? 'bg-indigo-600 border-indigo-500 text-white'
-                    : isDark
-                      ? 'bg-white/10 hover:bg-white/20 border-white/15 text-white'
-                      : 'bg-slate-100 hover:bg-slate-200 border-slate-300 text-slate-800'
-                }`}
-              >
-                <HiInformationCircle className="w-4 h-4" />
-                <span className="hidden lg:inline">Info</span>
               </button>
 
-              {lbCanToggleDownload && (
-                <button
-                  type="button"
-                  onClick={(e) => handleTogglePostDownloadPermission(e, lbPost)}
-                  title={lbDownloadAllowed ? 'Disable media downloads' : 'Allow media downloads'}
-                  className={`h-8 sm:h-9 px-2.5 rounded-full border text-[11px] font-semibold flex items-center gap-1 transition cursor-pointer ${
-                    lbDownloadAllowed
-                      ? isDark
-                        ? 'bg-emerald-500/15 border-emerald-500/35 text-emerald-300 hover:bg-emerald-500/25'
-                        : 'bg-emerald-50 border-emerald-300 text-emerald-700 hover:bg-emerald-100'
-                      : isDark
-                        ? 'bg-amber-500/15 border-amber-500/35 text-amber-300 hover:bg-amber-500/25'
-                        : 'bg-amber-50 border-amber-300 text-amber-700 hover:bg-amber-100'
-                  }`}
+              <div className="flex flex-wrap items-center justify-end gap-1.5 sm:gap-2 shrink-0 ml-auto">
+                {/* Expanded Frame Size / Ratio Preset Switcher */}
+                <div
+                  className={`inline-flex items-center rounded-full border p-0.5 overflow-x-auto max-w-full ${isDark ? 'border-slate-700 bg-slate-900/90' : 'border-slate-300 bg-slate-100'
+                    }`}
+                  title="Switch frame size preset (Fit / 1:1 / 4:3 / 16:9 / 9:16 / 21:9)"
                 >
-                  <HiLockClosed className="w-3.5 h-3.5" />
-                  <span className="hidden md:inline">
-                    {lbDownloadAllowed ? 'Download On' : 'Allow Download'}
-                  </span>
-                </button>
-              )}
-
-              {lbPost && (
-                <>
-                  <button
-                    type="button"
-                    onClick={(e) => handleCopySpecificPostLink(e, lbPost)}
-                    className={`h-8 sm:h-9 px-2.5 rounded-full border text-xs font-semibold flex items-center gap-1 transition cursor-pointer ${isDark
-                      ? 'bg-white/10 hover:bg-white/20 border-white/15 text-white'
-                      : 'bg-slate-100 hover:bg-slate-200 border-slate-300 text-slate-800'
-                      }`}
-                    title="Copy direct bulletin link"
-                    aria-label="Copy link"
-                  >
-                    <HiLink className="w-4 h-4" />
-                    <span className="hidden lg:inline">Link</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const targetPost = lbPost;
-                      setLightboxMedia(null);
-                      handleShareClick(targetPost);
-                    }}
-                    className={`h-8 sm:h-9 px-2.5 sm:px-3 rounded-full border text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer ${isDark
-                      ? 'bg-white/10 hover:bg-white/20 border-white/15 text-white'
-                      : 'bg-slate-100 hover:bg-slate-200 border-slate-300 text-slate-800'
-                      }`}
-                    title="Share media"
-                    aria-label="Share media"
-                  >
-                    <HiShare className="w-4 h-4" />
-                    <span className="hidden sm:inline">Share</span>
-                  </button>
-                </>
-              )}
-
-              {(lbDownloadAllowed || !lbPost) && (
-                <button
-                  type="button"
-                  onClick={(e) =>
-                    handleDownloadMedia(
-                      e,
-                      lbPost || { title: lightboxMedia.title || lbSectorName || 'bati-media' },
-                      lightboxMedia.items[lightboxMedia.activeIndex],
-                      lightboxMedia.activeIndex
-                    )
-                  }
-                  disabled={lbPost && downloadingPostId === lbPost._id}
-                  className="h-8 sm:h-9 px-2.5 sm:px-3 rounded-full bg-indigo-600 hover:bg-indigo-500 border border-indigo-500 text-white text-xs font-bold flex items-center gap-1.5 shadow-lg transition cursor-pointer disabled:opacity-60"
-                  title="Download current media"
-                  aria-label="Download media"
-                >
-                  <HiArrowDownTray className="w-4 h-4" />
-                  <span className="hidden sm:inline">
-                    {lbPost && downloadingPostId === lbPost._id ? 'Saving...' : 'Download'}
-                  </span>
-                </button>
-              )}
-
-              <button
-                type="button"
-                onClick={() => setLightboxMedia(null)}
-                className={`h-8 sm:h-9 px-2.5 sm:px-3.5 rounded-full border text-xs font-bold flex items-center gap-1.5 shadow-sm transition cursor-pointer ${isDark
-                  ? 'bg-white/15 hover:bg-rose-600 border-white/20 text-white'
-                  : 'bg-slate-100 hover:bg-rose-600 hover:text-white hover:border-rose-600 border-slate-300 text-slate-800'
-                  }`}
-                title="Close viewer (Esc)"
-                aria-label="Close media preview"
-              >
-                <HiXMark className="w-4 h-4 stroke-[2.2]" />
-                <span className="hidden sm:inline">Close</span>
-              </button>
-            </div>
-          </div>
-
-          {/* Center Media Viewport Filling Full Available Free Space */}
-          <div
-            onClick={(e) => e.stopPropagation()}
-            onTouchStart={(e) => {
-              lightboxTouchStartXRef.current = e.touches?.[0]?.clientX ?? null;
-            }}
-            onTouchEnd={(e) => {
-              if (
-                lightboxTouchStartXRef.current === null ||
-                lightboxMedia.items.length <= 1
-              ) {
-                return;
-              }
-              const endX = e.changedTouches?.[0]?.clientX ?? lightboxTouchStartXRef.current;
-              const deltaX = endX - lightboxTouchStartXRef.current;
-              lightboxTouchStartXRef.current = null;
-              if (Math.abs(deltaX) < 42) return;
-              setLightboxMedia((prev) =>
-                prev
-                  ? {
-                    ...prev,
-                    activeIndex:
-                      deltaX > 0
-                        ? prev.activeIndex === 0
-                          ? prev.items.length - 1
-                          : prev.activeIndex - 1
-                        : (prev.activeIndex + 1) % prev.items.length
-                  }
-                  : null
-              );
-            }}
-            className={`relative flex-1 min-h-0 w-full flex items-center justify-center p-1 sm:p-3 overflow-hidden ${isDark ? 'bg-slate-950/60' : 'bg-slate-100/80'
-              }`}
-          >
-            {lightboxMedia.items.length > 1 && (
-              <button
-                type="button"
-                onClick={() =>
-                  setLightboxMedia((prev) => ({
-                    ...prev,
-                    activeIndex:
-                      prev.activeIndex === 0 ? prev.items.length - 1 : prev.activeIndex - 1
-                  }))
-                }
-                className={`hidden sm:flex absolute left-4 top-1/2 -translate-y-1/2 z-20 w-11 h-11 rounded-full backdrop-blur-md border items-center justify-center shadow-xl transition hover:scale-105 cursor-pointer ${isDark
-                  ? 'bg-black/60 hover:bg-white/25 border-white/25 text-white'
-                  : 'bg-white/90 hover:bg-white border-slate-300 text-slate-900'
-                  }`}
-                title="Previous photo"
-                aria-label="Previous media"
-              >
-                <HiChevronLeft className="w-6 h-6 stroke-[2]" />
-              </button>
-            )}
-
-            <div className={mediaBoxClass}>
-              {lightboxIsVideo ? (
-                <video
-                  key={lightboxCurrentUrl}
-                  src={lightboxCurrentUrl}
-                  controls
-                  autoPlay
-                  playsInline
-                  onPlay={() => {
-                    document.querySelectorAll('video[data-feed-video="true"]').forEach((vid) => {
-                      if (!vid.paused) vid.pause();
-                    });
-                  }}
-                  controlsList={!lbDownloadAllowed ? 'nodownload' : undefined}
-                  onContextMenu={!lbDownloadAllowed ? (e) => e.preventDefault() : undefined}
-                  className={`${mediaElementClass} bg-black`}
-                />
-              ) : (
-                <img
-                  src={lightboxCurrentUrl}
-                  alt={lightboxMedia.title || 'Post media'}
-                  style={activeMediaStyle}
-                  onDoubleClick={() => setLightboxZoom((z) => (z === 1 ? 1.75 : 1))}
-                  draggable={lbDownloadAllowed}
-                  onContextMenu={!lbDownloadAllowed ? (e) => e.preventDefault() : undefined}
-                  className={mediaElementClass}
-                />
-              )}
-            </div>
-
-            {lightboxMedia.items.length > 1 && (
-              <button
-                type="button"
-                onClick={() => {
-                  setLightboxZoom(1);
-                  setLightboxRotation(0);
-                  setLightboxMedia((prev) => ({
-                    ...prev,
-                    activeIndex: (prev.activeIndex + 1) % prev.items.length
-                  }));
-                }}
-                className={`hidden sm:flex absolute right-4 top-1/2 -translate-y-1/2 z-20 w-11 h-11 rounded-full backdrop-blur-md border items-center justify-center shadow-xl transition hover:scale-105 cursor-pointer ${isDark
-                  ? 'bg-black/60 hover:bg-white/25 border-white/25 text-white'
-                  : 'bg-white/90 hover:bg-white border-slate-300 text-slate-900'
-                  }`}
-                title="Next photo"
-                aria-label="Next media"
-              >
-                <HiChevronRight className="w-6 h-6 stroke-[2]" />
-              </button>
-            )}
-          </div>
-
-          {lightboxShowInfo && (
-            <div
-              onClick={(e) => e.stopPropagation()}
-              className={`w-full border-t px-4 sm:px-6 py-2.5 text-xs flex flex-wrap items-center justify-between gap-2 shrink-0 ${
-                isDark
-                  ? 'bg-slate-950/95 border-slate-800 text-slate-300'
-                  : 'bg-white/95 border-slate-200 text-slate-700'
-              }`}
-            >
-              <div className="min-w-0 space-y-0.5">
-                <p className={`font-bold truncate ${isDark ? 'text-white' : 'text-slate-900'}`}>
-                  {lightboxMedia.title || lbSectorName || 'Municipal Media'}
-                </p>
-                <p className="text-[11px] opacity-80">
-                  {lbSectorName ? `${lbSectorName} • ` : ''}
-                  {lbPost?.createdAt ? `${formatTimeAgo(lbPost.createdAt)} • ` : ''}
-                  Frame: {lightboxRatioMode.toUpperCase()}
-                  {!lightboxIsVideo ? ` • Zoom ${Math.round(lightboxZoom * 100)}% • Rotation ${lightboxRotation}°` : ''}
-                </p>
-              </div>
-              <span className="text-[10px] font-mono opacity-75">
-                Esc to close • Double-click image to zoom
-              </span>
-            </div>
-          )}
-
-          {/* Multi-Item Thumbnail Rail (Hidden for single media so viewer maximizes free space) */}
-          {lightboxMedia.items.length > 1 && (
-            <div
-              onClick={(e) => e.stopPropagation()}
-              className={`w-full border-t px-3 sm:px-6 py-2 flex flex-col items-center gap-1.5 shrink-0 backdrop-blur-md ${isDark
-                ? 'bg-slate-950/95 border-slate-800'
-                : 'bg-white/95 border-slate-200'
-                }`}
-            >
-              <div className="flex items-center justify-center gap-2 overflow-x-auto max-w-full py-0.5 px-1">
-                {lightboxMedia.items.map((itemUrl, idx) => {
-                  const isSelected = idx === lightboxMedia.activeIndex;
-                  return (
+                  {LIGHTBOX_RATIOS.map((opt) => (
                     <button
-                      key={`lb-thumb-${idx}`}
+                      key={opt.id}
                       type="button"
-                      onClick={() =>
-                        setLightboxMedia((prev) => ({ ...prev, activeIndex: idx }))
-                      }
-                      className={`relative w-11 h-11 sm:w-13 sm:h-13 rounded-lg overflow-hidden border-2 flex-shrink-0 transition cursor-pointer ${isSelected
-                        ? isDark
-                          ? 'border-white ring-2 ring-indigo-400/70 scale-105 opacity-100'
-                          : 'border-indigo-600 ring-2 ring-indigo-500/40 scale-105 opacity-100'
-                        : isDark
-                          ? 'border-white/15 opacity-50 hover:opacity-90 hover:border-white/40'
-                          : 'border-slate-300 opacity-60 hover:opacity-100 hover:border-indigo-400'
+                      onClick={() => setLightboxRatioMode(opt.id)}
+                      className={`px-2 py-1 rounded-full text-[10px] font-bold transition cursor-pointer whitespace-nowrap ${lightboxRatioMode === opt.id
+                          ? 'bg-indigo-600 text-white shadow'
+                          : isDark
+                            ? 'text-slate-300 hover:text-white'
+                            : 'text-slate-600 hover:text-slate-900'
                         }`}
                     >
-                      {isVideoUrl(itemUrl) ? (
-                        <video src={itemUrl} muted playsInline className="w-full h-full object-cover" />
-                      ) : (
-                        <img
-                          src={itemUrl}
-                          alt={`Thumbnail ${idx + 1}`}
-                          className="w-full h-full object-cover"
-                        />
-                      )}
+                      {opt.label}
                     </button>
-                  );
-                })}
-              </div>
-              <div className="flex items-center gap-1.5">
-                {lightboxMedia.items.map((_, dotIdx) => (
-                  <button
-                    key={`lb-dot-${dotIdx}`}
-                    type="button"
-                    onClick={() =>
-                      setLightboxMedia((prev) => ({ ...prev, activeIndex: dotIdx }))
-                    }
-                    aria-label={`Jump to media ${dotIdx + 1}`}
-                    className={`h-1.5 rounded-full transition-all cursor-pointer ${dotIdx === lightboxMedia.activeIndex
-                      ? isDark
-                        ? 'w-5 bg-white'
-                        : 'w-5 bg-indigo-600'
-                      : isDark
-                        ? 'w-1.5 bg-white/35 hover:bg-white/60'
-                        : 'w-1.5 bg-slate-300 hover:bg-slate-400'
+                  ))}
+                </div>
+
+                {/* Photo Zoom & Rotate Tools */}
+                {!lightboxIsVideo && (
+                  <div
+                    className={`inline-flex items-center rounded-full border p-0.5 ${isDark ? 'border-slate-700 bg-slate-900/90' : 'border-slate-300 bg-slate-100'
                       }`}
-                  />
-                ))}
-                <span
-                  className={`ml-2 text-[11px] font-bold tabular-nums ${isDark ? 'text-slate-300' : 'text-slate-700'
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setLightboxZoom((z) => Math.max(0.75, Number((z - 0.25).toFixed(2))))}
+                      title="Zoom Out"
+                      className={`px-2 py-1 rounded-full text-xs font-bold cursor-pointer ${isDark ? 'text-slate-300 hover:text-white' : 'text-slate-700 hover:text-slate-950'
+                        }`}
+                    >
+                      &minus;
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setLightboxZoom(1);
+                        setLightboxRotation(0);
+                      }}
+                      title="Reset Zoom & Rotation"
+                      className={`px-1.5 py-1 rounded-full text-[10px] font-mono font-bold tabular-nums cursor-pointer ${lightboxZoom !== 1 || lightboxRotation !== 0
+                          ? 'text-indigo-400'
+                          : isDark
+                            ? 'text-slate-300'
+                            : 'text-slate-700'
+                        }`}
+                    >
+                      {Math.round(lightboxZoom * 100)}%
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setLightboxZoom((z) => Math.min(2.5, Number((z + 0.25).toFixed(2))))}
+                      title="Zoom In"
+                      className={`px-2 py-1 rounded-full text-xs font-bold cursor-pointer ${isDark ? 'text-slate-300 hover:text-white' : 'text-slate-700 hover:text-slate-950'
+                        }`}
+                    >
+                      +
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setLightboxRotation((r) => (r + 90) % 360)}
+                      title="Rotate 90°"
+                      aria-label="Rotate image 90 degrees"
+                      className={`px-2 py-1 rounded-full text-xs flex items-center justify-center cursor-pointer ${isDark ? 'text-slate-300 hover:text-white' : 'text-slate-700 hover:text-slate-950'
+                        }`}
+                    >
+                      <HiArrowPath className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                )}
+
+                {/* Toggle Metadata Info Drawer */}
+                <button
+                  type="button"
+                  onClick={() => setLightboxShowInfo((prev) => !prev)}
+                  title="Media Details & Shortcut Guide"
+                  aria-label="Media Info"
+                  className={`h-8 sm:h-9 px-2.5 rounded-full border text-xs font-semibold flex items-center gap-1 transition cursor-pointer ${lightboxShowInfo
+                      ? 'bg-indigo-600 border-indigo-500 text-white'
+                      : isDark
+                        ? 'bg-white/10 hover:bg-white/20 border-white/15 text-white'
+                        : 'bg-slate-100 hover:bg-slate-200 border-slate-300 text-slate-800'
                     }`}
                 >
-                  {lightboxMedia.activeIndex + 1} / {lightboxMedia.items.length}
-                </span>
+                  <HiInformationCircle className="w-4 h-4" />
+                  <span className="hidden lg:inline">Info</span>
+                </button>
+
+                {lbCanToggleDownload && (
+                  <button
+                    type="button"
+                    onClick={(e) => handleTogglePostDownloadPermission(e, lbPost)}
+                    title={lbDownloadAllowed ? 'Disable media downloads' : 'Allow media downloads'}
+                    className={`h-8 sm:h-9 px-2.5 rounded-full border text-[11px] font-semibold flex items-center gap-1 transition cursor-pointer ${lbDownloadAllowed
+                        ? isDark
+                          ? 'bg-emerald-500/15 border-emerald-500/35 text-emerald-300 hover:bg-emerald-500/25'
+                          : 'bg-emerald-50 border-emerald-300 text-emerald-700 hover:bg-emerald-100'
+                        : isDark
+                          ? 'bg-amber-500/15 border-amber-500/35 text-amber-300 hover:bg-amber-500/25'
+                          : 'bg-amber-50 border-amber-300 text-amber-700 hover:bg-amber-100'
+                      }`}
+                  >
+                    <HiLockClosed className="w-3.5 h-3.5" />
+                    <span className="hidden md:inline">
+                      {lbDownloadAllowed ? 'Download On' : 'Allow Download'}
+                    </span>
+                  </button>
+                )}
+
+                {lbPost && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={(e) => handleCopySpecificPostLink(e, lbPost)}
+                      className={`h-8 sm:h-9 px-2.5 rounded-full border text-xs font-semibold flex items-center gap-1 transition cursor-pointer ${isDark
+                        ? 'bg-white/10 hover:bg-white/20 border-white/15 text-white'
+                        : 'bg-slate-100 hover:bg-slate-200 border-slate-300 text-slate-800'
+                        }`}
+                      title="Copy direct bulletin link"
+                      aria-label="Copy link"
+                    >
+                      <HiLink className="w-4 h-4" />
+                      <span className="hidden lg:inline">Link</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const targetPost = lbPost;
+                        setLightboxMedia(null);
+                        handleShareClick(targetPost);
+                      }}
+                      className={`h-8 sm:h-9 px-2.5 sm:px-3 rounded-full border text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer ${isDark
+                        ? 'bg-white/10 hover:bg-white/20 border-white/15 text-white'
+                        : 'bg-slate-100 hover:bg-slate-200 border-slate-300 text-slate-800'
+                        }`}
+                      title="Share media"
+                      aria-label="Share media"
+                    >
+                      <HiShare className="w-4 h-4" />
+                      <span className="hidden sm:inline">Share</span>
+                    </button>
+                  </>
+                )}
+
+                {(lbDownloadAllowed || !lbPost) && (
+                  <button
+                    type="button"
+                    onClick={(e) =>
+                      handleDownloadMedia(
+                        e,
+                        lbPost || { title: lightboxMedia.title || lbSectorName || 'bati-media' },
+                        lightboxMedia.items[lightboxMedia.activeIndex],
+                        lightboxMedia.activeIndex
+                      )
+                    }
+                    disabled={lbPost && downloadingPostId === lbPost._id}
+                    className="h-8 sm:h-9 px-2.5 sm:px-3 rounded-full bg-indigo-600 hover:bg-indigo-500 border border-indigo-500 text-white text-xs font-bold flex items-center gap-1.5 shadow-lg transition cursor-pointer disabled:opacity-60"
+                    title="Download current media"
+                    aria-label="Download media"
+                  >
+                    <HiArrowDownTray className="w-4 h-4" />
+                    <span className="hidden sm:inline">
+                      {lbPost && downloadingPostId === lbPost._id ? 'Saving...' : 'Download'}
+                    </span>
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => setLightboxMedia(null)}
+                  className={`h-8 sm:h-9 px-2.5 sm:px-3.5 rounded-full border text-xs font-bold flex items-center gap-1.5 shadow-sm transition cursor-pointer ${isDark
+                    ? 'bg-white/15 hover:bg-rose-600 border-white/20 text-white'
+                    : 'bg-slate-100 hover:bg-rose-600 hover:text-white hover:border-rose-600 border-slate-300 text-slate-800'
+                    }`}
+                  title="Close viewer (Esc)"
+                  aria-label="Close media preview"
+                >
+                  <HiXMark className="w-4 h-4 stroke-[2.2]" />
+                  <span className="hidden sm:inline">Close</span>
+                </button>
               </div>
             </div>
-          )}
-        </div>
+
+            {/* Center Media Viewport Filling Full Available Free Space */}
+            <div
+              onClick={(e) => e.stopPropagation()}
+              onTouchStart={(e) => {
+                lightboxTouchStartXRef.current = e.touches?.[0]?.clientX ?? null;
+              }}
+              onTouchEnd={(e) => {
+                if (
+                  lightboxTouchStartXRef.current === null ||
+                  lightboxMedia.items.length <= 1
+                ) {
+                  return;
+                }
+                const endX = e.changedTouches?.[0]?.clientX ?? lightboxTouchStartXRef.current;
+                const deltaX = endX - lightboxTouchStartXRef.current;
+                lightboxTouchStartXRef.current = null;
+                if (Math.abs(deltaX) < 42) return;
+                setLightboxMedia((prev) =>
+                  prev
+                    ? {
+                      ...prev,
+                      activeIndex:
+                        deltaX > 0
+                          ? prev.activeIndex === 0
+                            ? prev.items.length - 1
+                            : prev.activeIndex - 1
+                          : (prev.activeIndex + 1) % prev.items.length
+                    }
+                    : null
+                );
+              }}
+              className={`relative flex-1 min-h-0 w-full flex items-center justify-center p-1 sm:p-3 overflow-hidden ${isDark ? 'bg-slate-950/60' : 'bg-slate-100/80'
+                }`}
+            >
+              {lightboxMedia.items.length > 1 && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setLightboxMedia((prev) => ({
+                      ...prev,
+                      activeIndex:
+                        prev.activeIndex === 0 ? prev.items.length - 1 : prev.activeIndex - 1
+                    }))
+                  }
+                  className={`hidden sm:flex absolute left-4 top-1/2 -translate-y-1/2 z-20 w-11 h-11 rounded-full backdrop-blur-md border items-center justify-center shadow-xl transition hover:scale-105 cursor-pointer ${isDark
+                    ? 'bg-black/60 hover:bg-white/25 border-white/25 text-white'
+                    : 'bg-white/90 hover:bg-white border-slate-300 text-slate-900'
+                    }`}
+                  title="Previous photo"
+                  aria-label="Previous media"
+                >
+                  <HiChevronLeft className="w-6 h-6 stroke-[2]" />
+                </button>
+              )}
+
+              <div className={mediaBoxClass}>
+                {lightboxIsVideo ? (
+                  <video
+                    key={lightboxCurrentUrl}
+                    src={lightboxCurrentUrl}
+                    controls
+                    autoPlay
+                    playsInline
+                    onPlay={() => {
+                      document.querySelectorAll('video[data-feed-video="true"]').forEach((vid) => {
+                        if (!vid.paused) vid.pause();
+                      });
+                    }}
+                    controlsList={!lbDownloadAllowed ? 'nodownload' : undefined}
+                    onContextMenu={!lbDownloadAllowed ? (e) => e.preventDefault() : undefined}
+                    className={`${mediaElementClass} bg-black`}
+                  />
+                ) : (
+                  <img
+                    src={lightboxCurrentUrl}
+                    alt={lightboxMedia.title || 'Post media'}
+                    style={activeMediaStyle}
+                    onDoubleClick={() => setLightboxZoom((z) => (z === 1 ? 1.75 : 1))}
+                    draggable={lbDownloadAllowed}
+                    onContextMenu={!lbDownloadAllowed ? (e) => e.preventDefault() : undefined}
+                    className={mediaElementClass}
+                  />
+                )}
+              </div>
+
+              {lightboxMedia.items.length > 1 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLightboxZoom(1);
+                    setLightboxRotation(0);
+                    setLightboxMedia((prev) => ({
+                      ...prev,
+                      activeIndex: (prev.activeIndex + 1) % prev.items.length
+                    }));
+                  }}
+                  className={`hidden sm:flex absolute right-4 top-1/2 -translate-y-1/2 z-20 w-11 h-11 rounded-full backdrop-blur-md border items-center justify-center shadow-xl transition hover:scale-105 cursor-pointer ${isDark
+                    ? 'bg-black/60 hover:bg-white/25 border-white/25 text-white'
+                    : 'bg-white/90 hover:bg-white border-slate-300 text-slate-900'
+                    }`}
+                  title="Next photo"
+                  aria-label="Next media"
+                >
+                  <HiChevronRight className="w-6 h-6 stroke-[2]" />
+                </button>
+              )}
+            </div>
+
+            {lightboxShowInfo && (
+              <div
+                onClick={(e) => e.stopPropagation()}
+                className={`w-full border-t px-4 sm:px-6 py-2.5 text-xs flex flex-wrap items-center justify-between gap-2 shrink-0 ${isDark
+                    ? 'bg-slate-950/95 border-slate-800 text-slate-300'
+                    : 'bg-white/95 border-slate-200 text-slate-700'
+                  }`}
+              >
+                <div className="min-w-0 space-y-0.5">
+                  <p className={`font-bold truncate ${isDark ? 'text-white' : 'text-slate-900'}`}>
+                    {lightboxMedia.title || lbSectorName || 'Municipal Media'}
+                  </p>
+                  <p className="text-[11px] opacity-80">
+                    {lbSectorName ? `${lbSectorName} • ` : ''}
+                    {lbPost?.createdAt ? `${formatTimeAgo(lbPost.createdAt)} • ` : ''}
+                    Frame: {lightboxRatioMode.toUpperCase()}
+                    {!lightboxIsVideo ? ` • Zoom ${Math.round(lightboxZoom * 100)}% • Rotation ${lightboxRotation}°` : ''}
+                  </p>
+                </div>
+                <span className="text-[10px] font-mono opacity-75">
+                  Esc to close • Double-click image to zoom
+                </span>
+              </div>
+            )}
+
+            {/* Multi-Item Thumbnail Rail (Hidden for single media so viewer maximizes free space) */}
+            {lightboxMedia.items.length > 1 && (
+              <div
+                onClick={(e) => e.stopPropagation()}
+                className={`w-full border-t px-3 sm:px-6 py-2 flex flex-col items-center gap-1.5 shrink-0 backdrop-blur-md ${isDark
+                  ? 'bg-slate-950/95 border-slate-800'
+                  : 'bg-white/95 border-slate-200'
+                  }`}
+              >
+                <div className="flex items-center justify-center gap-2 overflow-x-auto max-w-full py-0.5 px-1">
+                  {lightboxMedia.items.map((itemUrl, idx) => {
+                    const isSelected = idx === lightboxMedia.activeIndex;
+                    return (
+                      <button
+                        key={`lb-thumb-${idx}`}
+                        type="button"
+                        onClick={() =>
+                          setLightboxMedia((prev) => ({ ...prev, activeIndex: idx }))
+                        }
+                        className={`relative w-11 h-11 sm:w-13 sm:h-13 rounded-lg overflow-hidden border-2 flex-shrink-0 transition cursor-pointer ${isSelected
+                          ? isDark
+                            ? 'border-white ring-2 ring-indigo-400/70 scale-105 opacity-100'
+                            : 'border-indigo-600 ring-2 ring-indigo-500/40 scale-105 opacity-100'
+                          : isDark
+                            ? 'border-white/15 opacity-50 hover:opacity-90 hover:border-white/40'
+                            : 'border-slate-300 opacity-60 hover:opacity-100 hover:border-indigo-400'
+                          }`}
+                      >
+                        {isVideoUrl(itemUrl) ? (
+                          <video src={itemUrl} muted playsInline className="w-full h-full object-cover" />
+                        ) : (
+                          <img
+                            src={itemUrl}
+                            alt={`Thumbnail ${idx + 1}`}
+                            className="w-full h-full object-cover"
+                          />
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+                <div className="flex items-center gap-1.5">
+                  {lightboxMedia.items.map((_, dotIdx) => (
+                    <button
+                      key={`lb-dot-${dotIdx}`}
+                      type="button"
+                      onClick={() =>
+                        setLightboxMedia((prev) => ({ ...prev, activeIndex: dotIdx }))
+                      }
+                      aria-label={`Jump to media ${dotIdx + 1}`}
+                      className={`h-1.5 rounded-full transition-all cursor-pointer ${dotIdx === lightboxMedia.activeIndex
+                        ? isDark
+                          ? 'w-5 bg-white'
+                          : 'w-5 bg-indigo-600'
+                        : isDark
+                          ? 'w-1.5 bg-white/35 hover:bg-white/60'
+                          : 'w-1.5 bg-slate-300 hover:bg-slate-400'
+                        }`}
+                    />
+                  ))}
+                  <span
+                    className={`ml-2 text-[11px] font-bold tabular-nums ${isDark ? 'text-slate-300' : 'text-slate-700'
+                      }`}
+                  >
+                    {lightboxMedia.activeIndex + 1} / {lightboxMedia.items.length}
+                  </span>
+                </div>
+              </div>
+            )}
+          </div>
         );
       })()}
 
@@ -5720,13 +6091,12 @@ const Home = () => {
               </div>
 
               <div
-                className={`border-l-[4px] pl-3.5 pb-2.5 border-b ${
-                  articleModalPost.priority === 'urgent'
+                className={`border-l-[4px] pl-3.5 pb-2.5 border-b ${articleModalPost.priority === 'urgent'
                     ? 'border-l-rose-500'
                     : articleModalPost.isPinned
                       ? 'border-l-amber-400'
                       : 'border-l-indigo-500'
-                } ${isDark ? 'border-b-slate-800' : 'border-b-slate-200'}`}
+                  } ${isDark ? 'border-b-slate-800' : 'border-b-slate-200'}`}
               >
                 <h2 className="text-xl sm:text-2xl font-black leading-snug tracking-tight">
                   {articleModalPost.title}
@@ -6018,20 +6388,20 @@ const Home = () => {
                   className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-rose-600/20 text-slate-200 hover:text-rose-300 border border-slate-700 hover:border-rose-500/40 text-xs font-bold transition cursor-pointer flex-shrink-0"
                 >
                   <HiArrowLeft className="w-4 h-4" />
-                  <span>Exit</span>
+                  <span>E</span>
                 </button>
               </div>
             </div>
 
-            <div className="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 space-y-4 shadow-2xl mt-14">
+            < div className="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 space-y-4 shadow-2xl mt-14">
               <div className="flex items-center justify-between border-b border-slate-800 pb-3">
                 <div className="flex items-center gap-2">
-                  <HiArchiveBox className="w-4 h-4 text-indigo-400" />
+                  <HiArchiveBox className="w-5 h-5 text-indigo-400" />
                   <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-200">
                     {activeSectorArchive.sectorName} Archive ({sectorArchivePosts.length})
                   </h3>
                 </div>
-                <span className="text-[11px] text-slate-400">
+                <span className="text-[11px] text-slate-400 px-2">
                   Showing all posts from this sector
                 </span>
               </div>
@@ -6198,11 +6568,10 @@ const Home = () => {
                             ? `View ${activeSectorArchive.sectorName} profile image`
                             : activeSectorArchive.sectorName
                         }
-                        className={`relative w-16 h-16 rounded-full bg-gradient-to-tr from-indigo-600 to-emerald-600 ring-2 ring-indigo-400/50 flex items-center justify-center text-lg font-black text-white shadow-lg overflow-hidden transition ${
-                          avatarPreviewUrl
+                        className={`relative w-16 h-16 rounded-full bg-gradient-to-tr from-indigo-600 to-emerald-600 ring-2 ring-indigo-400/50 flex items-center justify-center text-lg font-black text-white shadow-lg overflow-hidden transition ${avatarPreviewUrl
                             ? 'cursor-pointer hover:ring-indigo-300 hover:scale-[1.03]'
                             : 'cursor-default'
-                        }`}
+                          }`}
                       >
                         {avatarPreviewUrl ? (
                           <img
@@ -7146,58 +7515,58 @@ const Home = () => {
                       );
                     })
                     .map((contact) => {
-                    const uid = String(contact._id);
-                    const isSent = Boolean(sentShareUserIds[uid]);
-                    const isSelected = selectedShareUserIds.includes(uid);
-                    const firstName = (contact.userName || 'User').trim().split(/\s+/)[0];
-                    return (
-                      <button
-                        key={contact._id}
-                        type="button"
-                        onClick={() => toggleShareUserSelection(contact)}
-                        title={`Select ${contact.userName}${contact.sector ? ` (${contact.sector})` : ''}`}
-                        className="flex flex-col items-center gap-1.5 shrink-0 w-16 group cursor-pointer"
-                      >
-                        <div className="relative">
-                          <CircularUserAvatar
-                            src={contact.profilepic}
-                            name={contact.userName || 'U'}
-                            sizeClass="w-12 h-12"
-                            textClass="text-sm"
-                            ringClass={`border-2 transition ${isSent
-                              ? 'border-emerald-500 ring-2 ring-emerald-500/30'
-                              : isSelected
-                                ? 'border-indigo-500 ring-2 ring-indigo-500/40 scale-105'
-                                : 'border-slate-300 dark:border-slate-700 group-hover:border-indigo-400 group-hover:scale-105'
-                              }`}
-                          />
-                          {isSent ? (
-                            <span className="absolute -bottom-0.5 -right-0.5 w-5 h-5 rounded-full bg-emerald-500 border-2 border-white dark:border-slate-900 flex items-center justify-center text-white">
-                              <HiCheck className="w-3 h-3 stroke-[2.5]" />
-                            </span>
-                          ) : isSelected ? (
-                            <span className="absolute -bottom-0.5 -right-0.5 w-5 h-5 rounded-full bg-indigo-600 border-2 border-white dark:border-slate-900 flex items-center justify-center text-white">
-                              <HiCheck className="w-3 h-3 stroke-[2.5]" />
-                            </span>
-                          ) : (contact.isVerified || contact.role === 'admin' || contact.role === 'superadmin') ? (
-                            <span className="absolute -bottom-0.5 -right-0.5 w-4 h-4 rounded-full bg-sky-500 border-2 border-white dark:border-slate-900 flex items-center justify-center text-white">
-                              <HiCheckBadge className="w-3 h-3" />
-                            </span>
-                          ) : null}
-                        </div>
-                        <span
-                          className={`text-[11px] font-medium text-center line-clamp-1 w-full ${isSelected
-                            ? 'text-indigo-600 dark:text-indigo-400 font-bold'
-                            : isSent
-                              ? 'text-emerald-600 dark:text-emerald-400 font-bold'
-                              : 'text-slate-700 dark:text-slate-200'
-                            }`}
+                      const uid = String(contact._id);
+                      const isSent = Boolean(sentShareUserIds[uid]);
+                      const isSelected = selectedShareUserIds.includes(uid);
+                      const firstName = (contact.userName || 'User').trim().split(/\s+/)[0];
+                      return (
+                        <button
+                          key={contact._id}
+                          type="button"
+                          onClick={() => toggleShareUserSelection(contact)}
+                          title={`Select ${contact.userName}${contact.sector ? ` (${contact.sector})` : ''}`}
+                          className="flex flex-col items-center gap-1.5 shrink-0 w-16 group cursor-pointer"
                         >
-                          {isSent ? 'Sent!' : firstName}
-                        </span>
-                      </button>
-                    );
-                  })}
+                          <div className="relative">
+                            <CircularUserAvatar
+                              src={contact.profilepic}
+                              name={contact.userName || 'U'}
+                              sizeClass="w-12 h-12"
+                              textClass="text-sm"
+                              ringClass={`border-2 transition ${isSent
+                                ? 'border-emerald-500 ring-2 ring-emerald-500/30'
+                                : isSelected
+                                  ? 'border-indigo-500 ring-2 ring-indigo-500/40 scale-105'
+                                  : 'border-slate-300 dark:border-slate-700 group-hover:border-indigo-400 group-hover:scale-105'
+                                }`}
+                            />
+                            {isSent ? (
+                              <span className="absolute -bottom-0.5 -right-0.5 w-5 h-5 rounded-full bg-emerald-500 border-2 border-white dark:border-slate-900 flex items-center justify-center text-white">
+                                <HiCheck className="w-3 h-3 stroke-[2.5]" />
+                              </span>
+                            ) : isSelected ? (
+                              <span className="absolute -bottom-0.5 -right-0.5 w-5 h-5 rounded-full bg-indigo-600 border-2 border-white dark:border-slate-900 flex items-center justify-center text-white">
+                                <HiCheck className="w-3 h-3 stroke-[2.5]" />
+                              </span>
+                            ) : (contact.isVerified || contact.role === 'admin' || contact.role === 'superadmin') ? (
+                              <span className="absolute -bottom-0.5 -right-0.5 w-4 h-4 rounded-full bg-sky-500 border-2 border-white dark:border-slate-900 flex items-center justify-center text-white">
+                                <HiCheckBadge className="w-3 h-3" />
+                              </span>
+                            ) : null}
+                          </div>
+                          <span
+                            className={`text-[11px] font-medium text-center line-clamp-1 w-full ${isSelected
+                              ? 'text-indigo-600 dark:text-indigo-400 font-bold'
+                              : isSent
+                                ? 'text-emerald-600 dark:text-emerald-400 font-bold'
+                                : 'text-slate-700 dark:text-slate-200'
+                              }`}
+                          >
+                            {isSent ? 'Sent!' : firstName}
+                          </span>
+                        </button>
+                      );
+                    })}
                 </div>
 
                 {/* Explicit Send Action Bar when users are selected */}
@@ -7421,7 +7790,7 @@ const Home = () => {
         const toggleStoryPlayState = () => {
           if (isCurrentSlideVideo && storyVideoRef.current) {
             if (storyVideoRef.current.paused) {
-              storyVideoRef.current.play().catch(() => {});
+              storyVideoRef.current.play().catch(() => { });
               setIsStoryPaused(false);
             } else {
               storyVideoRef.current.pause();
@@ -7505,17 +7874,25 @@ const Home = () => {
                     />
                   )
                 ) : (
-                  <div className="w-full h-full bg-gradient-to-br from-indigo-950 via-slate-950 to-slate-900 flex flex-col items-center justify-center px-6 text-center space-y-4">
-                    <span className="px-3 py-1 rounded-full bg-indigo-500/20 border border-indigo-400/30 text-[10px] font-mono font-bold uppercase tracking-widest text-indigo-300">
-                      {activeStory.sector || 'Municipal Briefing'}
-                    </span>
-                    <h3 className="text-xl font-black text-white leading-snug">
-                      {activeStory.title}
-                    </h3>
-                    <p className="text-sm text-slate-200 leading-relaxed max-w-sm">
-                      {activeStory.content}
-                    </p>
-                  </div>
+                  (() => {
+                    const activeStoryTheme = getStoryTheme(activeStory);
+                    return (
+                      <div className={`w-full h-full bg-gradient-to-br ${activeStoryTheme.bg} flex flex-col items-center justify-center px-6 text-center space-y-4 overflow-y-auto`}>
+                        <span className={`px-3 py-1 rounded-full text-[10px] font-mono font-bold uppercase tracking-widest ${activeStoryTheme.pill}`}>
+                          {activeStory.badge || activeStory.sector || 'Municipal Briefing'}
+                        </span>
+                        <h3 className="text-xl font-black text-white leading-snug max-w-sm">
+                          {activeStory.title}
+                        </h3>
+                        <div className="text-slate-100 max-w-sm w-full">
+                          <FormattedBulletinText
+                            content={activeStory.content}
+                            formatting={activeStory.textFormatting}
+                          />
+                        </div>
+                      </div>
+                    );
+                  })()
                 )}
 
                 {isStoryPaused && (
@@ -7674,11 +8051,10 @@ const Home = () => {
                   className="flex flex-col items-center gap-1 cursor-pointer group"
                 >
                   <span
-                    className={`w-11 h-11 rounded-full backdrop-blur-md border flex items-center justify-center shadow-lg transition group-active:scale-90 ${
-                      hasUserLikedStory(activeStory)
+                    className={`w-11 h-11 rounded-full backdrop-blur-md border flex items-center justify-center shadow-lg transition group-active:scale-90 ${hasUserLikedStory(activeStory)
                         ? 'bg-rose-600 border-rose-400 text-white'
                         : 'bg-black/50 border-white/20 text-white hover:bg-black/75'
-                    }`}
+                      }`}
                   >
                     {hasUserLikedStory(activeStory) ? (
                       <HiHeart className="w-6 h-6" />
@@ -7744,9 +8120,9 @@ const Home = () => {
                 onClick={(e) => e.stopPropagation()}
                 className="relative z-20 bg-gradient-to-t from-black/95 via-black/70 to-transparent pt-14 pb-5 px-4 pr-16 space-y-1.5"
               >
-                <div className="flex items-center gap-2">
-                  <span className="px-2 py-0.5 rounded-full bg-indigo-600/80 text-white text-[10px] font-bold uppercase tracking-wider">
-                    Official Story
+                <div className="flex items-center flex-wrap gap-2">
+                  <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${getStoryTheme(activeStory).pill}`}>
+                    {activeStory.badge || 'Official Story'}
                   </span>
                   {activeStoryMediaItems.length > 1 && (
                     <span className="px-2 py-0.5 rounded-full bg-white/15 text-white text-[10px] font-mono tabular-nums">
@@ -7761,14 +8137,16 @@ const Home = () => {
 
                 {currentSlideUrl && activeStory.content && (
                   <div>
-                    <p
+                    <div
                       onClick={() => setIsStoryCaptionExpanded((p) => !p)}
-                      className={`text-xs text-white/90 leading-relaxed cursor-pointer ${
-                        isStoryCaptionExpanded ? '' : 'line-clamp-2'
-                      }`}
+                      className={`text-xs text-white/90 leading-relaxed cursor-pointer ${isStoryCaptionExpanded ? 'max-h-36 overflow-y-auto pr-1' : 'line-clamp-2'
+                        }`}
                     >
-                      {activeStory.content}
-                    </p>
+                      <FormattedBulletinText
+                        content={activeStory.content}
+                        formatting={activeStory.textFormatting}
+                      />
+                    </div>
                     {activeStory.content.length > 90 && (
                       <button
                         type="button"
@@ -7802,9 +8180,14 @@ const Home = () => {
             className="bg-slate-900 border border-slate-800 rounded-2xl sm:rounded-3xl max-w-lg w-full p-4 sm:p-6 space-y-4 shadow-2xl relative overflow-y-auto overscroll-contain max-h-[92dvh]"
           >
             <div className="flex items-center justify-between pb-3 border-b border-slate-800">
-              <div>
-                <h3 className="text-sm font-bold text-white tracking-wide">Create 24-Hour Flash Story</h3>
-                <p className="text-[10px] text-slate-400">Upload multiple photos or videos (up to 10)</p>
+              <div className="flex items-center gap-2.5">
+                <span className="w-8 h-8 rounded-xl bg-rose-500/15 border border-rose-500/35 text-rose-400 flex items-center justify-center shrink-0">
+                  <HiFire className="w-4 h-4" />
+                </span>
+                <div>
+                  <h3 className="text-sm font-bold text-white tracking-wide">Create 24-Hour Flash Story</h3>
+                  <p className="text-[10px] text-slate-400">Red Emergency, Badges, Text Studio & up to 10 slides</p>
+                </div>
               </div>
               <button
                 type="button"
@@ -7815,14 +8198,79 @@ const Home = () => {
               </button>
             </div>
 
+            {/* Badge Presets + Red/Urgent Theme Picker */}
+            <div className="space-y-2.5 bg-slate-950/70 border border-slate-800/90 rounded-2xl p-3">
+              <div className="flex items-center justify-between gap-2">
+                <label className="text-[11px] font-bold text-slate-300">Alert Badge &amp; Red Mode</label>
+                <span className={`px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider ${(STORY_THEME_STYLES[storyFormData.themeColor] || STORY_THEME_STYLES.crimson).pill}`}>
+                  {storyFormData.badge || 'RED EMERGENCY'}
+                </span>
+              </div>
+
+              <div className="flex flex-wrap gap-1.5">
+                {STORY_BADGE_PRESETS.map((preset) => {
+                  const isActive = storyFormData.badge === preset.value;
+                  return (
+                    <button
+                      key={preset.value}
+                      type="button"
+                      onClick={() =>
+                        setStoryFormData((prev) => ({
+                          ...prev,
+                          badge: preset.value,
+                          themeColor: preset.tone
+                        }))
+                      }
+                      className={`px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider border transition cursor-pointer ${isActive
+                          ? preset.tone === 'crimson'
+                            ? 'bg-rose-600 text-white border-rose-400 shadow-sm shadow-rose-600/30'
+                            : 'bg-indigo-600 text-white border-indigo-400'
+                          : 'bg-slate-900 text-slate-300 border-slate-700 hover:border-slate-500'
+                        }`}
+                    >
+                      {preset.label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+                <input
+                  type="text"
+                  maxLength={32}
+                  placeholder="Custom badge tag..."
+                  value={storyFormData.badge}
+                  onChange={(e) => setStoryFormData({ ...storyFormData, badge: e.target.value })}
+                  className="w-full bg-slate-900 border border-slate-800 rounded-xl px-3 py-1.5 text-[11px] text-white placeholder-slate-500 focus:outline-none focus:border-rose-500 transition"
+                />
+                <div className="flex items-center justify-between gap-1.5 bg-slate-900 border border-slate-800 rounded-xl px-2.5 py-1">
+                  <span className="text-[10px] font-semibold text-slate-400">Theme:</span>
+                  <div className="flex items-center gap-1.5">
+                    {Object.entries(STORY_THEME_STYLES).map(([key, cfg]) => (
+                      <button
+                        key={key}
+                        type="button"
+                        title={cfg.label}
+                        onClick={() => setStoryFormData((prev) => ({ ...prev, themeColor: key }))}
+                        className={`w-5 h-5 rounded-full ${cfg.swatch} transition cursor-pointer ${storyFormData.themeColor === key
+                            ? 'ring-2 ring-white scale-110'
+                            : 'opacity-70 hover:opacity-100'
+                          }`}
+                      />
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
+
             <div className="space-y-1">
               <label className="text-[11px] font-semibold text-slate-300">Story Headline</label>
               <input
                 type="text"
-                placeholder="e.g., Urgent Municipal Infrastructure Briefing..."
+                placeholder="e.g., Red Emergency Water & Road Closure Alert..."
                 value={storyFormData.title}
                 onChange={(e) => setStoryFormData({ ...storyFormData, title: e.target.value })}
-                className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 transition"
+                className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-rose-500 transition"
               />
             </div>
 
@@ -7855,14 +8303,103 @@ const Home = () => {
               </select>
             </div>
 
-            <div className="space-y-1">
-              <label className="text-[11px] font-semibold text-slate-300">Story Details</label>
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <label className="text-[11px] font-semibold text-slate-300">Story Text Studio</label>
+                <span className="text-[10px] text-slate-500 font-mono tabular-nums">
+                  {(storyFormData.content || '').length} chars
+                </span>
+              </div>
+
+              {/* Alignment, Size & Inline Rich Helpers */}
+              <div className="flex flex-wrap items-center justify-between gap-1.5 bg-slate-950 border border-slate-800 rounded-xl px-2 py-1.5">
+                <div className="flex items-center gap-1">
+                  {[
+                    { id: 'left', label: 'Left' },
+                    { id: 'center', label: 'Center' },
+                    { id: 'right', label: 'Right' },
+                    { id: 'justify', label: 'Justify' }
+                  ].map((al) => (
+                    <button
+                      key={al.id}
+                      type="button"
+                      onClick={() =>
+                        setStoryFormData((prev) => ({
+                          ...prev,
+                          textFormatting: { ...(prev.textFormatting || {}), align: al.id }
+                        }))
+                      }
+                      className={`px-2 py-0.5 rounded-md text-[10px] font-semibold cursor-pointer transition ${(storyFormData.textFormatting?.align || 'left') === al.id
+                          ? 'bg-indigo-600 text-white'
+                          : 'bg-slate-900 text-slate-400 hover:text-white'
+                        }`}
+                    >
+                      {al.label}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="flex items-center gap-1">
+                  {[
+                    { id: 'sm', label: 'S' },
+                    { id: 'base', label: 'M' },
+                    { id: 'lg', label: 'L' }
+                  ].map((sz) => (
+                    <button
+                      key={sz.id}
+                      type="button"
+                      onClick={() =>
+                        setStoryFormData((prev) => ({
+                          ...prev,
+                          textFormatting: { ...(prev.textFormatting || {}), fontSize: sz.id }
+                        }))
+                      }
+                      className={`w-6 h-5 rounded-md text-[10px] font-bold cursor-pointer transition ${(storyFormData.textFormatting?.fontSize || 'base') === sz.id
+                          ? 'bg-rose-600 text-white'
+                          : 'bg-slate-900 text-slate-400 hover:text-white'
+                        }`}
+                    >
+                      {sz.label}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => applyStoryTextToken('bold')}
+                    className="px-2 py-0.5 rounded-md bg-slate-900 hover:bg-slate-800 text-slate-200 text-[10px] font-black cursor-pointer"
+                    title="Bold selected text"
+                  >
+                    B
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => applyStoryTextToken('highlight')}
+                    className="px-2 py-0.5 rounded-md bg-amber-500/20 hover:bg-amber-500/35 text-amber-300 text-[10px] font-bold cursor-pointer"
+                    title="Highlight key phrase"
+                  >
+                    Hi
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => applyStoryTextToken('bullet')}
+                    className="px-2 py-0.5 rounded-md bg-slate-900 hover:bg-slate-800 text-slate-200 text-[10px] font-bold cursor-pointer"
+                    title="Add bullet item"
+                  >
+                    • List
+                  </button>
+                </div>
+              </div>
+
               <textarea
-                rows={3}
-                placeholder="Write the full briefing or announcement text..."
+                ref={storyContentRef}
+                rows={4}
+                placeholder="Write the emergency alert, briefing, or announcement text..."
                 value={storyFormData.content}
                 onChange={(e) => setStoryFormData({ ...storyFormData, content: e.target.value })}
-                className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 transition resize-none"
+                style={{ textAlign: storyFormData.textFormatting?.align || 'left' }}
+                className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-rose-500 transition resize-y"
               />
             </div>
 
@@ -7914,6 +8451,20 @@ const Home = () => {
                       ) : (
                         <img src={item.url} alt={`Preview ${idx + 1}`} className="h-full w-full object-cover" />
                       )}
+                      {idx === 0 ? (
+                        <span className="absolute top-1 left-1 px-1.5 py-0.5 rounded bg-indigo-600/90 text-[9px] font-bold text-white">
+                          Cover
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => handleMakeStoryCover(idx)}
+                          className="absolute top-1 left-1 px-1.5 py-0.5 rounded bg-black/75 hover:bg-indigo-600 text-[9px] font-bold text-white transition cursor-pointer"
+                          title="Set as first slide"
+                        >
+                          ← Cover
+                        </button>
+                      )}
                       <button
                         type="button"
                         onClick={() => handleRemoveStoryFile(idx)}
@@ -7932,15 +8483,15 @@ const Home = () => {
               type="submit"
               disabled={isSubmittingStory}
               data-saving={isSubmittingStory ? 'true' : undefined}
-              className="w-full py-3 bg-gradient-to-r from-indigo-600 to-indigo-500 hover:from-indigo-500 hover:to-indigo-400 text-white text-xs font-bold rounded-xl transition shadow-lg shadow-indigo-600/20 cursor-pointer inline-flex items-center justify-center gap-2 disabled:opacity-60 disabled:brightness-75 disabled:cursor-not-allowed"
+              className={`w-full py-3 bg-gradient-to-r ${(STORY_THEME_STYLES[storyFormData.themeColor] || STORY_THEME_STYLES.crimson).btnGradient} text-white text-xs font-bold rounded-xl transition shadow-lg cursor-pointer inline-flex items-center justify-center gap-2 disabled:opacity-60 disabled:brightness-75 disabled:cursor-not-allowed`}
             >
               {isSubmittingStory ? (
                 <>
                   <span className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin shrink-0" />
-                  <span>Saving...</span>
+                  <span>Publishing Story...</span>
                 </>
               ) : (
-                'Publish Flash Story'
+                'Publish 24-Hour Flash Story'
               )}
             </button>
           </form>
@@ -8037,13 +8588,14 @@ const Home = () => {
         </div>
       )}
 
-      {/* Delete Confirmation Modal */}
+      {/* Delete Confirmation Modal (always above Story Viewer z-[75] and Archive z-50) */}
       {showDeleteModal && (
         <div
-          className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/80 backdrop-blur-md p-3 sm:p-4 overscroll-contain animate-fadeIn"
+          className="fixed inset-0 z-[95] flex items-center justify-center bg-slate-950/80 backdrop-blur-md p-3 sm:p-4 overscroll-contain animate-fadeIn"
           onClick={() => {
             setShowDeleteModal(false);
             setStoryToDelete(null);
+            setIsStoryPaused(false);
           }}
         >
           <div
@@ -8069,6 +8621,7 @@ const Home = () => {
                 onClick={() => {
                   setShowDeleteModal(false);
                   setStoryToDelete(null);
+                  setIsStoryPaused(false);
                 }}
                 className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-400 hover:text-white hover:bg-slate-800 transition cursor-pointer"
               >

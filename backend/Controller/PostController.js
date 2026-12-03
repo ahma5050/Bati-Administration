@@ -946,9 +946,33 @@ export const getAllStories = async (req, res) => {
 // 12. Create or Replace Story (Supports Multiple Images/Videos)
 export const createStory = async (req, res) => {
     try {
-        const { userId, title, sector, badge, content } = req.body;
+        const { userId, title, sector, badge, themeColor, content } = req.body;
         if (!title || !content) {
             return res.status(400).json({ message: 'Title and content are required.' });
+        }
+
+        const safeTheme = ['crimson', 'indigo', 'emerald', 'amber', 'slate'].includes(themeColor)
+            ? themeColor
+            : 'indigo';
+
+        let safeFormatting = { align: 'left', fontSize: 'base' };
+        if (req.body.textFormatting) {
+            try {
+                const parsed =
+                    typeof req.body.textFormatting === 'string'
+                        ? JSON.parse(req.body.textFormatting)
+                        : req.body.textFormatting;
+                if (parsed && typeof parsed === 'object') {
+                    if (['left', 'center', 'right', 'justify'].includes(parsed.align)) {
+                        safeFormatting.align = parsed.align;
+                    }
+                    if (['sm', 'base', 'lg'].includes(parsed.fontSize)) {
+                        safeFormatting.fontSize = parsed.fontSize;
+                    }
+                }
+            } catch {
+                // ignore malformed formatting
+            }
         }
 
         const currentUserId = userId || req.user?.id || 'admin';
@@ -984,6 +1008,8 @@ export const createStory = async (req, res) => {
             title,
             sector: sector || req.user?.sector || 'Office of the Mayor (Kentiba Office)',
             badge: badge || 'URGENT BRIEFING',
+            themeColor: safeTheme,
+            textFormatting: safeFormatting,
             content,
             mediaUrl: primaryMediaUrl,
             mediaUrls,

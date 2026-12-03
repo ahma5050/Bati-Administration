@@ -6,6 +6,23 @@ const storySchema = new mongoose.Schema(
         title: { type: String, required: true, trim: true },
         sector: { type: String, required: true, default: 'Administration' },
         badge: { type: String, default: 'URGENT BRIEFING' },
+        themeColor: {
+            type: String,
+            enum: ['crimson', 'indigo', 'emerald', 'amber', 'slate'],
+            default: 'indigo',
+        },
+        textFormatting: {
+            align: {
+                type: String,
+                enum: ['left', 'center', 'right', 'justify'],
+                default: 'left',
+            },
+            fontSize: {
+                type: String,
+                enum: ['sm', 'base', 'lg'],
+                default: 'base',
+            },
+        },
         content: { type: String, required: true },
 
         // Keep mediaUrl for backwards compatibility, add mediaUrls for multiple uploads
