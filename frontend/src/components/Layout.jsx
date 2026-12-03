@@ -3,12 +3,12 @@ import Navbar from '@/components/Navbar'
 import Footer from '@/components/Footer'
 const Layout = () => {
   return (
-    <div className="min-h-screen flex flex-col bg-slate-950 text-slate-100 overflow-x-clip">
+    <div className="min-h-screen w-full flex flex-col bg-slate-950 text-slate-100">
       {/* Permanent Header */}
       <Navbar />
 
       {/* Dynamic Page Content */}
-      <main className="flex-1">
+      <main className="flex-1 min-w-0 w-full">
         <Outlet />
       </main>
 

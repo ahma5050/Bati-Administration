@@ -227,10 +227,10 @@
 //       </div>
 //     </div>
 //   )
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { FolderGit2, Lock, Mail, User } from 'lucide-react';
 import { useDispatch, useSelector } from 'react-redux';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 // Added signupStart to imports
 import { clearErrors, signupStart, signupFail, signupSuccess } from '@/redux/user/userSlice';
 import GoogleAuth from '@/components/GoogleAuth';
@@ -238,6 +238,10 @@ import BackButton from '@/components/BackButton';
 
 const Signup = () => {
   const navigate = useNavigate();
+  const location = useLocation();
+  const rawRedirect = new URLSearchParams(location.search).get('redirect') || '/';
+  const redirectTarget =
+    rawRedirect.startsWith('/') && !rawRedirect.startsWith('//') ? rawRedirect : '/';
   const dispatch = useDispatch();
   const { signUpError, loading } = useSelector((state) => state.user);
 
@@ -285,6 +289,7 @@ const Signup = () => {
       const res = await fetch('/baseApi/UserRouter/signup', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
         body: JSON.stringify({
           userName: formData.userName,
           email: formData.email,
@@ -301,7 +306,12 @@ const Signup = () => {
       }
 
       dispatch(signupSuccess(data));
-      navigate('/Login');
+      navigate(
+        redirectTarget !== '/'
+          ? `/Login?redirect=${encodeURIComponent(redirectTarget)}`
+          : '/Login',
+        { replace: true }
+      );
     } catch (error) {
       setErrorMessage(error.message);
       dispatch(signupFail(error.message));
@@ -309,10 +319,10 @@ const Signup = () => {
   };
 
   return (
-    <div className='bg-slate-950 w-full min-h-screen flex justify-center items-center text-slate-100 px-4'>
-      <div className='flex flex-col items-center gap-6 p-8 max-w-md w-full bg-slate-900/80 backdrop-blur-md rounded-2xl shadow-2xl border border-slate-800'>
+    <div className='bg-slate-950 w-full min-h-screen flex justify-center items-center text-slate-100 px-3 sm:px-4 py-6'>
+      <div className='flex flex-col items-center gap-6 p-5 sm:p-8 max-w-md w-full bg-slate-900/80 backdrop-blur-md rounded-2xl shadow-2xl border border-slate-800'>
         <div className='w-full flex justify-start'>
-          <BackButton fallbackTo='/' />
+          <BackButton fallbackTo={redirectTarget} />
         </div>
 
         {/* Logo & Header */}
@@ -321,8 +331,14 @@ const Signup = () => {
             <FolderGit2 className='w-6 h-6' />
           </div>
           <h1 className='text-xl font-bold text-white tracking-wide'>Create an Account</h1>
-          <p className='text-xs text-slate-400 mt-1'>Sign up to access your document management dashboard</p>
+          <p className='text-xs text-slate-400 mt-1'>Create a citizen account for Bati City Administration Portal</p>
         </div>
+
+        {redirectTarget !== '/' && (
+          <div className='w-full px-3.5 py-2.5 rounded-xl bg-indigo-500/10 border border-indigo-500/30 text-[11px] text-indigo-200 text-center'>
+            Create your account to react, comment, save, and return directly to the shared bulletin.
+          </div>
+        )}
 
         <form onSubmit={submitHandller} className='flex flex-col gap-6 w-full'>
 
@@ -340,7 +356,7 @@ const Signup = () => {
                   name='userName'
                   value={formData.userName}
                   onChange={ChangeHandller}
-                  placeholder='Ahmisha...'
+                  placeholder='Enter your full name'
                   className='w-full bg-slate-900 border border-slate-700 rounded-lg pl-10 pr-3 py-2 text-sm text-white focus:outline-none focus:border-indigo-500'
                 />
               </div>
@@ -357,7 +373,7 @@ const Signup = () => {
                   name='email'
                   value={formData.email}
                   onChange={ChangeHandller}
-                  placeholder='ahmisha5050@gmail.com'
+                  placeholder='name@example.com'
                   className='w-full bg-slate-900 border border-slate-700 rounded-lg pl-10 pr-3 py-2 text-sm text-white focus:outline-none focus:border-indigo-500'
                 />
               </div>
@@ -427,7 +443,7 @@ const Signup = () => {
             >
               {loading ? 'Loading...' : 'Create Account'}
             </button>
-            <GoogleAuth />
+            <GoogleAuth redirectTo={redirectTarget} />
 
             {(errorMessage || signUpError) && (
               <div className='text-xs text-red-400 bg-red-950/50 border border-red-800/50 p-2.5 rounded-lg text-center'>
@@ -437,7 +453,15 @@ const Signup = () => {
 
             <div className='text-center text-xs text-slate-400 mt-2'>
               Already have an account?{' '}
-              <Link to='/Login' onClick={() => dispatch(clearErrors())} className='text-indigo-400 font-medium hover:underline'>
+              <Link
+                to={
+                  redirectTarget !== '/'
+                    ? `/Login?redirect=${encodeURIComponent(redirectTarget)}`
+                    : '/Login'
+                }
+                onClick={() => dispatch(clearErrors())}
+                className='text-indigo-400 font-medium hover:underline'
+              >
                 Sign In
               </Link>
             </div>

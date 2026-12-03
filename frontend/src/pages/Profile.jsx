@@ -3,6 +3,7 @@ import { useSelector, useDispatch } from 'react-redux';
 import { User, Mail, Shield, Calendar, Edit3, Lock, X, Upload, CheckCircle2, AlertCircle } from 'lucide-react';
 import { clearErrors, updateFail, updateSuccess } from '@/redux/user/userSlice';
 import BackButton from '@/components/BackButton';
+import { resolveMediaUrl } from '@/utils/media';
 
 const Profile = ({ embedded = false } = {}) => {
     const { currentUser, updateError } = useSelector((state) => state.user);
@@ -14,9 +15,11 @@ const Profile = ({ embedded = false } = {}) => {
     // Feedback message states
     const [profileSuccess, setProfileSuccess] = useState('');
     const [profileErrorMsg, setProfileErrorMsg] = useState('');
+    const [savingProfile, setSavingProfile] = useState(false);
 
     const [passwordSuccess, setPasswordSuccess] = useState('');
     const [passwordErrorMsg, setPasswordErrorMsg] = useState('');
+    const [savingPassword, setSavingPassword] = useState(false);
 
     const [passwordUpdet, setpasswordUpdet] = useState({
         password: '',
@@ -75,6 +78,7 @@ const Profile = ({ embedded = false } = {}) => {
         setProfileSuccess('');
         setProfileErrorMsg('');
         dispatch(clearErrors());
+        setSavingProfile(true);
 
         try {
             const dataToSend = new FormData();
@@ -86,6 +90,7 @@ const Profile = ({ embedded = false } = {}) => {
 
             const res = await fetch(`/baseApi/UserRouter/updetProfile/${currentUser._id}`, {
                 method: 'PUT',
+                credentials: 'include',
                 body: dataToSend
             });
 
@@ -101,6 +106,8 @@ const Profile = ({ embedded = false } = {}) => {
         } catch (error) {
             dispatch(updateFail(error.message));
             setProfileErrorMsg(error.message);
+        } finally {
+            setSavingProfile(false);
         }
     };
 
@@ -109,10 +116,12 @@ const Profile = ({ embedded = false } = {}) => {
         setPasswordSuccess('');
         setPasswordErrorMsg('');
         dispatch(clearErrors());
+        setSavingPassword(true);
 
         try {
             const res = await fetch(`/baseApi/UserRouter/updatePassword/${currentUser._id}`, {
                 method: 'PUT',
+                credentials: 'include',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                     password: passwordUpdet.password,
@@ -132,6 +141,8 @@ const Profile = ({ embedded = false } = {}) => {
             setpasswordUpdet({ password: '', newPassword: '' });
         } catch (error) {
             setPasswordErrorMsg(error.message);
+        } finally {
+            setSavingPassword(false);
         }
     };
 
@@ -150,11 +161,7 @@ const Profile = ({ embedded = false } = {}) => {
                     <div className="flex justify-center md:justify-start">
                         {imagePreview ? (
                             <img
-                                src={
-                                    imagePreview.startsWith('blob:') || imagePreview.startsWith('http')
-                                        ? imagePreview
-                                        : `http://localhost:5000${imagePreview}`
-                                }
+                                src={resolveMediaUrl(imagePreview)}
                                 alt={currentUser.userName}
                                 className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl object-cover border-2 border-indigo-500/50 shadow-lg bg-slate-950"
                             />
@@ -308,8 +315,20 @@ const Profile = ({ embedded = false } = {}) => {
                             </div>
                         </div>
 
-                        <button type="submit" className="w-full bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-medium py-2 rounded-lg transition">
-                            Save Changes
+                        <button
+                            type="submit"
+                            disabled={savingProfile}
+                            data-saving={savingProfile ? 'true' : undefined}
+                            className="w-full bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-medium py-2 rounded-lg transition inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60 disabled:brightness-75 disabled:cursor-not-allowed"
+                        >
+                            {savingProfile ? (
+                                <>
+                                    <span className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin shrink-0" />
+                                    <span>Saving...</span>
+                                </>
+                            ) : (
+                                'Save Changes'
+                            )}
                         </button>
 
                         {/* Success / Error Banners */}
@@ -361,8 +380,20 @@ const Profile = ({ embedded = false } = {}) => {
                                 required
                             />
                         </div>
-                        <button type="submit" className="w-full bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-medium py-2 rounded-lg transition">
-                            Update Password
+                        <button
+                            type="submit"
+                            disabled={savingPassword}
+                            data-saving={savingPassword ? 'true' : undefined}
+                            className="w-full bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-medium py-2 rounded-lg transition inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60 disabled:brightness-75 disabled:cursor-not-allowed"
+                        >
+                            {savingPassword ? (
+                                <>
+                                    <span className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin shrink-0" />
+                                    <span>Saving...</span>
+                                </>
+                            ) : (
+                                'Update Password'
+                            )}
                         </button>
 
                         {/* Success / Error Banners */}

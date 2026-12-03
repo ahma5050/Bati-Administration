@@ -1,7 +1,9 @@
 import { Link } from 'react-router-dom';
+import { useSelector } from 'react-redux';
 import { HiBuildingLibrary, HiShieldCheck } from 'react-icons/hi2';
 
 const Footer = () => {
+  const { currentUser } = useSelector((state) => state.user);
   return (
     <footer className="w-full bg-white dark:bg-slate-950 border-t border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 text-sm transition-colors">
       <div className="max-w-7xl mx-auto px-6 py-12">
@@ -42,16 +44,33 @@ const Footer = () => {
                   City Services &amp; Permits
                 </Link>
               </li>
-              <li>
-                <Link to="/tickets" className="hover:text-indigo-600 dark:hover:text-amber-400 transition">
-                  Civic Tickets (&ldquo;Fixes&rdquo;)
-                </Link>
-              </li>
-              <li>
-                <Link to="/Dashboard" className="hover:text-indigo-600 dark:hover:text-amber-400 transition">
-                  Administration Console
-                </Link>
-              </li>
+              {currentUser ? (
+                <>
+                  <li>
+                    <Link to="/tickets" className="hover:text-indigo-600 dark:hover:text-amber-400 transition">
+                      Civic Tickets (&ldquo;Fixes&rdquo;)
+                    </Link>
+                  </li>
+                  <li>
+                    <Link to="/Dashboard" className="hover:text-indigo-600 dark:hover:text-amber-400 transition">
+                      Administration Console
+                    </Link>
+                  </li>
+                </>
+              ) : (
+                <>
+                  <li>
+                    <Link to="/Login" className="hover:text-indigo-600 dark:hover:text-amber-400 transition">
+                      Sign In for Civic Tickets
+                    </Link>
+                  </li>
+                  <li>
+                    <Link to="/Signup" className="hover:text-indigo-600 dark:hover:text-amber-400 transition">
+                      Create Citizen Account
+                    </Link>
+                  </li>
+                </>
+              )}
             </ul>
           </div>
 

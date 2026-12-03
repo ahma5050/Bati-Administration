@@ -1,7 +1,9 @@
-import React, { useEffect, useState, useMemo, useCallback, useRef } from 'react';
+import { useEffect, useState, useMemo, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { useTheme } from '@/context/ThemeContext';
+import { getSectorOperatingStatus } from '@/lib/sectors';
+import { resolveMediaUrl } from '@/utils/media';
 import Box from '@mui/material/Box';
 import { BarChart } from '@mui/x-charts/BarChart';
 import { LineChart } from '@mui/x-charts/LineChart';
@@ -19,7 +21,13 @@ import {
   HiChartBar,
   HiCheckCircle,
   HiArrowPath,
-  HiPlus
+  HiPlus,
+  HiClock,
+  HiMapPin,
+  HiPhone,
+  HiEnvelope,
+  HiUser,
+  HiTrophy
 } from 'react-icons/hi2';
 
 const GRAPH_TABS = [
@@ -44,7 +52,6 @@ const Dash = () => {
 
   const [activeGraphTab, setActiveGraphTab] = useState('engagement');
   const [msriViewMode, setMsriViewMode] = useState('all'); // 'all' | 'top10' | 'bottom10'
-  const [usingChatStatsFallback, setUsingChatStatsFallback] = useState(false);
   const inFlightRef = useRef(false);
 
   const [metrics, setMetrics] = useState({
@@ -68,6 +75,12 @@ const Dash = () => {
     openTickets: 0,
     inProgressTickets: 0,
     resolvedTickets: 0,
+    sectorStaffCount: 0,
+    sectorStaffActiveCount: 0,
+    mySectorMeta: null,
+    mySectorMsri: null,
+    mySectorRank: null,
+    totalReposts: 0,
     msriLeaderboard: [],
     storiesListStats: [],
     sectorsList: [],
@@ -83,12 +96,14 @@ const Dash = () => {
     setTimeout(() => setToastMessage(null), 3000);
   }, []);
 
-  const fetchAllMetrics = useCallback(async () => {
+  const fetchAllMetrics = useCallback(async ({ silent = false } = {}) => {
     if (inFlightRef.current) return;
     inFlightRef.current = true;
 
     try {
-      setMetrics((prev) => ({ ...prev, loading: true }));
+      if (!silent) {
+        setMetrics((prev) => ({ ...prev, loading: true }));
+      }
 
       const usersPromise = fetch('/baseApi/UserRouter/getusers', { credentials: 'include' })
         .then((res) => (res.ok ? res.json() : null))
@@ -131,6 +146,12 @@ const Dash = () => {
         .then((res) => (res.ok ? res.json() : null))
         .catch(() => null);
 
+      const sectorStaffPromise = isAdmin
+        ? fetch('/api/sector-staff', { credentials: 'include' })
+            .then((res) => (res.ok ? res.json() : null))
+            .catch(() => null)
+        : Promise.resolve(null);
+
       const [
         usersData,
         postsData,
@@ -139,7 +160,8 @@ const Dash = () => {
         chatStatsData,
         chatConvsData,
         ticketsData,
-        msriData
+        msriData,
+        sectorStaffData
       ] = await Promise.all([
         usersPromise,
         postsPromise,
@@ -148,12 +170,23 @@ const Dash = () => {
         chatStatsPromise,
         chatConvsPromise,
         ticketsPromise,
-        msriPromise
+        msriPromise,
+        sectorStaffPromise
       ]);
 
       const msriLeaderboard = Array.isArray(msriData?.leaderboard) ? msriData.leaderboard : [];
+      const normalizedUserSector = String(currentUser?.sector || '').trim().toLowerCase();
+      const isSectorScoped = !isSuperAdmin && Boolean(normalizedUserSector);
 
-      const ticketsList = ticketsData?.tickets || [];
+      const rawTicketsList = ticketsData?.tickets || [];
+      const ticketsList = isSectorScoped
+        ? rawTicketsList.filter(
+            (t) =>
+              (currentUser?.sectorID && String(t.targetSectorID) === String(currentUser.sectorID)) ||
+              String(t.sectorName || '').trim().toLowerCase() === normalizedUserSector
+          )
+        : rawTicketsList;
+
       const openTicketsCount = ticketsList.filter((t) => t.status === 'Open' || t.status === 'Escalated').length;
       const inProgressTicketsCount = ticketsList.filter((t) => t.status === 'In Progress').length;
       const resolvedTicketsCount = ticketsList.filter((t) => t.status === 'Resolved').length;
@@ -165,18 +198,38 @@ const Dash = () => {
         ? chatConvsData.conversations
         : [];
 
-      const activeStoriesCount = storyStatsData?.totalActiveStories || 0;
-      const totalStoryViews = storyStatsData?.totalStoryViews || 0;
-      const totalStoryLikes = storyStatsData?.totalStoryLikes || 0;
-      const storiesListStats = storyStatsData?.stories || [];
+      const mySectorPosts = isSectorScoped
+        ? postsList.filter(
+            (p) => String(p.sector || '').trim().toLowerCase() === normalizedUserSector
+          )
+        : postsList;
+      const scopedPosts = isSectorScoped ? mySectorPosts : postsList;
+
+      const rawStoriesStats = storyStatsData?.stories || [];
+      const storiesListStats = isSectorScoped
+        ? rawStoriesStats.filter(
+            (s) => String(s.sector || '').trim().toLowerCase() === normalizedUserSector
+          )
+        : rawStoriesStats;
+
+      const activeStoriesCount = isSectorScoped
+        ? storiesListStats.length
+        : storyStatsData?.totalActiveStories || storiesListStats.length;
+      const totalStoryViews = isSectorScoped
+        ? storiesListStats.reduce((sum, s) => sum + (s.views?.length || 0), 0)
+        : storyStatsData?.totalStoryViews || 0;
+      const totalStoryLikes = isSectorScoped
+        ? storiesListStats.reduce((sum, s) => sum + (s.likes?.length || 0), 0)
+        : storyStatsData?.totalStoryLikes || 0;
 
       let calculatedLikes = 0;
       let calculatedDislikes = 0;
       let calculatedComments = 0;
       let calculatedCommentLikes = 0;
       let calculatedShares = 0;
+      let calculatedReposts = 0;
 
-      postsList.forEach((post) => {
+      scopedPosts.forEach((post) => {
         if (Array.isArray(post.likes)) calculatedLikes += post.likes.length;
         if (Array.isArray(post.dislikes)) calculatedDislikes += post.dislikes.length;
         if (Array.isArray(post.comments)) {
@@ -190,7 +243,31 @@ const Dash = () => {
           });
         }
         if (post.sharesCount) calculatedShares += post.sharesCount;
+        if (post.repostCount) calculatedReposts += post.repostCount;
       });
+
+      const sectorWorkers = Array.isArray(sectorStaffData?.workers) ? sectorStaffData.workers : [];
+      const sectorStaffActiveCount = sectorWorkers.filter(
+        (w) => w.isActive !== false && w.status !== 'rejected'
+      ).length;
+
+      const mySectorMeta = isSectorScoped
+        ? rawSectors.find(
+            (s) =>
+              (currentUser?.sectorID && String(s.sectorID) === String(currentUser.sectorID)) ||
+              String(s.name || '').trim().toLowerCase() === normalizedUserSector
+          ) || null
+        : null;
+
+      const mySectorRankIdx = isSectorScoped
+        ? msriLeaderboard.findIndex(
+            (r) =>
+              (currentUser?.sectorID && String(r.sectorID) === String(currentUser.sectorID)) ||
+              String(r.sectorName || '').trim().toLowerCase() === normalizedUserSector
+          )
+        : -1;
+      const mySectorMsri = mySectorRankIdx >= 0 ? msriLeaderboard[mySectorRankIdx] : null;
+      const mySectorRank = mySectorRankIdx >= 0 ? mySectorRankIdx + 1 : null;
 
       const derivedUnread = convsList.reduce((sum, c) => {
         if (typeof c.unreadCount === 'number') return sum + Math.max(0, c.unreadCount);
@@ -204,9 +281,6 @@ const Dash = () => {
         const mType = c.lastMessage?.messageType;
         return mType && mType !== 'text' ? sum + 1 : sum;
       }, 0);
-
-      const hasLiveStats = Boolean(chatStatsData && chatStatsData.success !== false);
-      setUsingChatStatsFallback(!hasLiveStats);
 
       const totalConversations =
         typeof chatStatsData?.totalConversations === 'number'
@@ -237,11 +311,6 @@ const Dash = () => {
           ? chatStatsData.mediaMessages
           : derivedMediaChats;
 
-      const mySectorPosts =
-        isAdmin && currentUser?.sector
-          ? postsList.filter((p) => p.sector === currentUser.sector)
-          : postsList;
-
       setMetrics({
         totalUsers: usersList.length > 0 ? usersList.length : 1,
         totalPosts: postsList.length,
@@ -253,6 +322,7 @@ const Dash = () => {
         totalComments: calculatedComments,
         totalCommentLikes: calculatedCommentLikes,
         totalShares: calculatedShares,
+        totalReposts: calculatedReposts,
         totalActiveStories: activeStoriesCount,
         totalStoryViews,
         totalStoryLikes,
@@ -263,6 +333,11 @@ const Dash = () => {
         openTickets: openTicketsCount,
         inProgressTickets: inProgressTicketsCount,
         resolvedTickets: resolvedTicketsCount,
+        sectorStaffCount: sectorWorkers.length,
+        sectorStaffActiveCount,
+        mySectorMeta,
+        mySectorMsri,
+        mySectorRank,
         msriLeaderboard,
         storiesListStats,
         sectorsList: rawSectors,
@@ -271,40 +346,55 @@ const Dash = () => {
       });
     } catch (err) {
       console.error('Failed to load database metrics:', err);
-      setUsingChatStatsFallback(true);
       setMetrics((prev) => ({ ...prev, loading: false }));
     } finally {
       inFlightRef.current = false;
     }
-  }, [currentUserId, isAdmin, currentUser?.sector]);
+  }, [currentUser, currentUserId, isAdmin, isSuperAdmin]);
 
   useEffect(() => {
-    fetchAllMetrics();
+    const timerId = setTimeout(() => {
+      fetchAllMetrics({ silent: true });
+    }, 0);
+    return () => clearTimeout(timerId);
   }, [fetchAllMetrics]);
 
   const confirmDeleteStory = async () => {
     if (!storyToDelete) return;
+    const deletedStory = storyToDelete;
+    const previousStoriesStats = metrics.storiesListStats;
+    const previousTotalActiveStories = metrics.totalActiveStories;
+
+    setMetrics((prev) => ({
+      ...prev,
+      storiesListStats: prev.storiesListStats.filter((s) => s._id !== deletedStory._id),
+      totalActiveStories: Math.max(0, prev.totalActiveStories - 1)
+    }));
+    setStoryToDelete(null);
 
     try {
-      const res = await fetch(`/baseApi/PostRouter/stories/delete/${storyToDelete._id}`, {
+      const res = await fetch(`/baseApi/PostRouter/stories/delete/${deletedStory._id}`, {
         method: 'DELETE',
         credentials: 'include'
       });
 
       if (res.ok) {
-        setMetrics((prev) => ({
-          ...prev,
-          storiesListStats: prev.storiesListStats.filter((s) => s._id !== storyToDelete._id),
-          totalActiveStories: Math.max(0, prev.totalActiveStories - 1)
-        }));
         showToast('Story removed successfully.');
       } else {
+        setMetrics((prev) => ({
+          ...prev,
+          storiesListStats: previousStoriesStats,
+          totalActiveStories: previousTotalActiveStories
+        }));
         showToast('Failed to delete story.');
       }
     } catch (err) {
+      setMetrics((prev) => ({
+        ...prev,
+        storiesListStats: previousStoriesStats,
+        totalActiveStories: previousTotalActiveStories
+      }));
       console.error('Delete story error:', err);
-    } finally {
-      setStoryToDelete(null);
     }
   };
 
@@ -532,7 +622,7 @@ const Dash = () => {
           ]
         };
     }
-  }, [activeGraphTab, metrics, isSuperAdmin, measurements]);
+  }, [activeGraphTab, metrics, isSuperAdmin, measurements, msriViewMode]);
 
   const targetCapacity = 50;
   const systemYieldPercentage = Math.min(
@@ -555,11 +645,11 @@ const Dash = () => {
       {storyToDelete && (
         <div
           onClick={() => setStoryToDelete(null)}
-          className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-black/80 flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto overscroll-contain"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="bg-slate-900 border border-slate-800 rounded-3xl max-w-sm w-full p-6 space-y-4 shadow-2xl text-center"
+            className="bg-slate-900 border border-slate-800 rounded-2xl sm:rounded-3xl max-w-sm w-full p-5 sm:p-6 space-y-4 shadow-2xl text-center my-auto max-h-[92dvh] overflow-y-auto"
           >
             <div className="w-12 h-12 rounded-full bg-rose-500/15 border border-rose-500/30 text-rose-400 flex items-center justify-center mx-auto text-xl">
               <HiExclamationTriangle className="w-6 h-6" />
@@ -707,17 +797,17 @@ const Dash = () => {
 
       <button
         type="button"
-        onClick={() => navigate('/chat')}
-        className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-slate-900/80 backdrop-blur-md border border-slate-600/60 text-slate-200 hover:bg-slate-800 transition text-[11px] font-semibold shadow-lg"
+        onClick={() => navigate('/dashboard?tab=tickets')}
+        className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-slate-900/80 backdrop-blur-md border border-slate-600/60 text-slate-200 hover:bg-slate-800 transition text-[11px] font-semibold shadow-lg cursor-pointer"
       >
         <HiChatBubbleLeftRight className="w-4 h-4 text-sky-400" />
-        Chat
+        Tickets
       </button>
 
       <button
         type="button"
         onClick={() => navigate('/dashboard?tab=create-post')}
-        className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-indigo-600/95 hover:bg-indigo-500 text-white transition text-[11px] font-bold shadow-lg shadow-indigo-950/40"
+        className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-indigo-600/95 hover:bg-indigo-500 text-white transition text-[11px] font-bold shadow-lg shadow-indigo-950/40 cursor-pointer"
       >
         <HiPlus className="w-4 h-4" />
         Publish
@@ -736,17 +826,23 @@ const Dash = () => {
       {/* 2. Top Metric Cards */}
       <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-7 gap-3">
         <div
-          onClick={() => isSuperAdmin && navigate('/dashboard?tab=users')}
+          onClick={() =>
+            navigate(isSuperAdmin ? '/dashboard?tab=users' : '/dashboard?tab=sector-team')
+          }
           className="bg-slate-900 border border-slate-800 rounded-2xl p-4 cursor-pointer hover:border-indigo-500/60 transition-all shadow-xl min-w-0"
         >
           <div className="flex items-center justify-between text-slate-400 text-xs font-semibold mb-2">
-            <span className="truncate">{isSuperAdmin ? 'Citizens' : 'Accounts'}</span>
+            <span className="truncate">{isSuperAdmin ? 'Citizens' : 'Sector Team'}</span>
             <HiUsers className="w-5 h-5 text-indigo-400 shrink-0" />
           </div>
           <h2 className="text-2xl font-black text-white font-mono">
-            {metrics.loading ? '...' : metrics.totalUsers}
+            {metrics.loading ? '...' : isSuperAdmin ? metrics.totalUsers : metrics.sectorStaffCount}
           </h2>
-          <p className="text-[11px] text-slate-400 mt-1 truncate">Verified civic accounts</p>
+          <p className="text-[11px] text-slate-400 mt-1 truncate">
+            {isSuperAdmin
+              ? 'Verified civic accounts'
+              : `${metrics.sectorStaffActiveCount} active workers`}
+          </p>
         </div>
 
         <div
@@ -813,18 +909,32 @@ const Dash = () => {
         </div>
 
         <div
-          onClick={() => isSuperAdmin && navigate('/dashboard?tab=CreatSectore')}
+          onClick={() =>
+            navigate(isSuperAdmin ? '/dashboard?tab=CreatSectore' : '/dashboard?tab=msri')
+          }
           className="bg-slate-900 border border-slate-800 rounded-2xl p-4 cursor-pointer hover:border-emerald-500/60 transition-all shadow-xl min-w-0"
         >
           <div className="flex items-center justify-between text-slate-400 text-xs font-semibold mb-2">
-            <span className="truncate">{isSuperAdmin ? 'Sectors' : 'Jurisdiction'}</span>
-            <HiBuildingOffice2 className="w-5 h-5 text-emerald-400 shrink-0" />
+            <span className="truncate">{isSuperAdmin ? 'Sectors' : 'MSRI Rank'}</span>
+            {isSuperAdmin ? (
+              <HiBuildingOffice2 className="w-5 h-5 text-emerald-400 shrink-0" />
+            ) : (
+              <HiTrophy className="w-5 h-5 text-amber-400 shrink-0" />
+            )}
           </div>
           <h2 className="text-2xl font-black text-white font-mono truncate">
-            {isSuperAdmin ? `${metrics.totalSectors} Active` : '1 Sector'}
+            {isSuperAdmin
+              ? `${metrics.totalSectors} Active`
+              : metrics.mySectorRank
+                ? `#${metrics.mySectorRank} / ${metrics.msriLeaderboard?.length || 20}`
+                : 'N/A'}
           </h2>
           <p className="text-[11px] text-emerald-400/80 mt-1 truncate">
-            {isSuperAdmin ? '20 Bureau Divisions' : userSector}
+            {isSuperAdmin
+              ? '20 Bureau Divisions'
+              : metrics.mySectorMsri
+                ? `Score: ${metrics.mySectorMsri.msriScore}/100 (${metrics.mySectorMsri.avgStars}★)`
+                : userSector}
           </p>
         </div>
 
@@ -869,15 +979,16 @@ const Dash = () => {
 
               <button
                 type="button"
-                onClick={fetchAllMetrics}
+                onClick={() => fetchAllMetrics({ silent: false })}
+                disabled={metrics.loading}
                 title="Refresh metrics"
-                className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-950 hover:bg-slate-800 text-slate-300 border border-slate-800 text-xs font-semibold transition cursor-pointer shrink-0"
+                className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-950 hover:bg-slate-800 text-slate-300 border border-slate-800 text-xs font-semibold transition cursor-pointer shrink-0 disabled:opacity-60 disabled:brightness-75"
               >
                 <HiArrowPath
                   className={`w-3.5 h-3.5 text-indigo-400 ${metrics.loading ? 'animate-spin' : ''
                     }`}
                 />
-                <span className="hidden sm:inline">Refresh</span>
+                <span className="hidden sm:inline">{metrics.loading ? 'Refreshing...' : 'Refresh'}</span>
               </button>
             </div>
 
@@ -1070,51 +1181,184 @@ const Dash = () => {
           </div>
         </div>
 
-        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-xl flex flex-col justify-between space-y-4 min-w-0">
-          <div className="border-b border-slate-800 pb-3">
-            <h3 className="text-sm font-bold text-white flex items-center gap-2">
-              <HiChartBar className="w-4 h-4 text-emerald-400" />
-              Bati Portal Utilization
-            </h3>
-            <p className="text-xs text-slate-400 font-mono">Civic infrastructure target</p>
-          </div>
+        {isSuperAdmin ? (
+          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-xl flex flex-col justify-between space-y-4 min-w-0">
+            <div className="border-b border-slate-800 pb-3">
+              <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                <HiChartBar className="w-4 h-4 text-emerald-400" />
+                Bati Portal Utilization
+              </h3>
+              <p className="text-xs text-slate-400 font-mono">Civic infrastructure target</p>
+            </div>
 
-          <div className="flex flex-col items-center justify-center py-3">
-            <div
-              className="relative w-36 h-36 rounded-full flex items-center justify-center p-3"
-              style={dynamicCircleStyle}
-            >
-              <div className="w-28 h-28 bg-slate-950 rounded-full flex flex-col items-center justify-center shadow-lg">
-                <span className="text-2xl font-black text-white font-mono">
-                  {systemYieldPercentage}%
+            <div className="flex flex-col items-center justify-center py-3">
+              <div
+                className="relative w-36 h-36 rounded-full flex items-center justify-center p-3"
+                style={dynamicCircleStyle}
+              >
+                <div className="w-28 h-28 bg-slate-950 rounded-full flex flex-col items-center justify-center shadow-lg">
+                  <span className="text-2xl font-black text-white font-mono">
+                    {systemYieldPercentage}%
+                  </span>
+                  <span className="text-[10px] text-emerald-400 font-mono">Yield</span>
+                </div>
+              </div>
+            </div>
+
+            <div className="p-3.5 bg-slate-950 rounded-xl border border-slate-800 space-y-2 text-xs">
+              <div className="flex justify-between text-slate-400">
+                <span>Target Benchmark:</span>
+                <span className="text-white font-mono font-bold">50 Active Citizens</span>
+              </div>
+              <div className="flex justify-between text-slate-400">
+                <span>Current Status:</span>
+                <span className="text-emerald-400 font-mono font-bold">
+                  {metrics.totalUsers} Registered
                 </span>
-                <span className="text-[10px] text-emerald-400 font-mono">Yield</span>
+              </div>
+              <div className="flex justify-between text-slate-400 pt-1.5 border-t border-slate-900">
+                <span className="flex items-center gap-1">
+                  <HiCheckCircle className="w-3.5 h-3.5 text-sky-400" />
+                  Civic Tickets:
+                </span>
+                <span className="text-sky-300 font-mono font-bold">
+                  {metrics.openTickets + metrics.inProgressTickets + metrics.resolvedTickets}
+                </span>
               </div>
             </div>
           </div>
+        ) : (() => {
+          const opStatus = getSectorOperatingStatus(metrics.mySectorMeta);
+          const sectorImg =
+            metrics.mySectorMeta?.profileImage || metrics.mySectorMeta?.profilePic || '';
+          const sectorTicketTotal =
+            metrics.openTickets + metrics.inProgressTickets + metrics.resolvedTickets;
+          const resolvedPct =
+            sectorTicketTotal > 0
+              ? Math.round((metrics.resolvedTickets / sectorTicketTotal) * 100)
+              : 100;
 
-          <div className="p-3.5 bg-slate-950 rounded-xl border border-slate-800 space-y-2 text-xs">
-            <div className="flex justify-between text-slate-400">
-              <span>Target Benchmark:</span>
-              <span className="text-white font-mono font-bold">50 Active Citizens</span>
+          return (
+            <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-xl flex flex-col justify-between space-y-4 min-w-0">
+              <div className="border-b border-slate-800 pb-3 flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  {sectorImg ? (
+                    <img
+                      src={resolveMediaUrl(sectorImg)}
+                      alt={userSector}
+                      className="w-10 h-10 rounded-full object-cover border border-indigo-500/40 shrink-0"
+                    />
+                  ) : (
+                    <div className="w-10 h-10 rounded-full bg-indigo-500/15 border border-indigo-500/30 text-indigo-300 font-black text-xs flex items-center justify-center shrink-0">
+                      {userSector.slice(0, 2).toUpperCase()}
+                    </div>
+                  )}
+                  <div className="min-w-0">
+                    <h3 className="text-sm font-bold text-white truncate">{userSector}</h3>
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      {metrics.mySectorMeta?.code && (
+                        <span className="text-[10px] font-mono text-indigo-300 font-bold">
+                          {metrics.mySectorMeta.code}
+                        </span>
+                      )}
+                      <span
+                        className={`text-[10px] font-bold ${
+                          metrics.mySectorMeta?.status === 'inactive'
+                            ? 'text-rose-400'
+                            : opStatus.isOpen
+                              ? 'text-emerald-400'
+                              : 'text-slate-400'
+                        }`}
+                      >
+                        •{' '}
+                        {metrics.mySectorMeta?.status === 'inactive'
+                          ? 'Suspended'
+                          : opStatus.isOpen
+                            ? 'Active Now'
+                            : 'After Hours'}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div className="space-y-2 text-xs bg-slate-950/70 border border-slate-800 rounded-xl p-3.5">
+                <div className="flex items-center justify-between gap-2 text-slate-400">
+                  <span className="inline-flex items-center gap-1 shrink-0">
+                    <HiUser className="w-3.5 h-3.5 text-indigo-400" />
+                    Head:
+                  </span>
+                  <span className="text-white font-semibold truncate">
+                    {metrics.mySectorMeta?.headName || currentUser?.userName || 'Sector Director'}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-2 text-slate-400">
+                  <span className="inline-flex items-center gap-1 shrink-0">
+                    <HiClock className="w-3.5 h-3.5 text-emerald-400" />
+                    Hours:
+                  </span>
+                  <span className="text-slate-200 font-mono text-[11px] truncate">
+                    {opStatus.hoursLabel}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-2 text-slate-400">
+                  <span className="inline-flex items-center gap-1 shrink-0">
+                    <HiMapPin className="w-3.5 h-3.5 text-amber-400" />
+                    Location:
+                  </span>
+                  <span className="text-slate-200 truncate">
+                    {metrics.mySectorMeta?.location || 'Bati City Hall'}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-2 text-slate-400">
+                  <span className="inline-flex items-center gap-1 shrink-0">
+                    <HiPhone className="w-3.5 h-3.5 text-sky-400" />
+                    Phone:
+                  </span>
+                  <span className="text-slate-200 font-mono text-[11px] truncate">
+                    {metrics.mySectorMeta?.phone || '+251 33 666 0100'}
+                  </span>
+                </div>
+                {metrics.mySectorMeta?.email && (
+                  <div className="flex items-center justify-between gap-2 text-slate-400">
+                    <span className="inline-flex items-center gap-1 shrink-0">
+                      <HiEnvelope className="w-3.5 h-3.5 text-indigo-400" />
+                      Email:
+                    </span>
+                    <span className="text-indigo-300 font-mono text-[11px] truncate">
+                      {metrics.mySectorMeta.email}
+                    </span>
+                  </div>
+                )}
+              </div>
+
+              <div className="grid grid-cols-2 gap-2 text-xs">
+                <div className="p-2.5 rounded-xl bg-slate-950 border border-slate-800">
+                  <span className="text-[10px] text-slate-400 block">Resolution Rate</span>
+                  <span className="text-sm font-black text-emerald-400 font-mono">
+                    {resolvedPct}%
+                  </span>
+                </div>
+                <div className="p-2.5 rounded-xl bg-slate-950 border border-slate-800">
+                  <span className="text-[10px] text-slate-400 block">Total Reposts</span>
+                  <span className="text-sm font-black text-indigo-300 font-mono">
+                    {metrics.totalReposts}
+                  </span>
+                </div>
+              </div>
+
+              {isAdmin && (
+                <button
+                  type="button"
+                  onClick={() => navigate('/dashboard?tab=sector-team')}
+                  className="w-full py-2.5 rounded-xl bg-indigo-600/20 hover:bg-indigo-600/30 border border-indigo-500/40 text-indigo-300 text-xs font-bold transition cursor-pointer"
+                >
+                  Manage Sector Team ({metrics.sectorStaffCount} workers) &rarr;
+                </button>
+              )}
             </div>
-            <div className="flex justify-between text-slate-400">
-              <span>Current Status:</span>
-              <span className="text-emerald-400 font-mono font-bold">
-                {metrics.totalUsers} Registered
-              </span>
-            </div>
-            <div className="flex justify-between text-slate-400 pt-1.5 border-t border-slate-900">
-              <span className="flex items-center gap-1">
-                <HiCheckCircle className="w-3.5 h-3.5 text-sky-400" />
-                Civic Tickets:
-              </span>
-              <span className="text-sky-300 font-mono font-bold">
-                {metrics.openTickets + metrics.inProgressTickets + metrics.resolvedTickets}
-              </span>
-            </div>
-          </div>
-        </div>
+          );
+        })()}
       </div>
 
       {/* 4. Quick Administrative Actions Footer */}
@@ -1137,6 +1381,28 @@ const Dash = () => {
             <span>Civic Tickets Console</span>
             <HiArrowRight className="w-3.5 h-3.5 text-sky-400" />
           </button>
+
+          {!isSuperAdmin && (
+            <>
+              <button
+                type="button"
+                onClick={() => navigate('/dashboard?tab=sector-team')}
+                className="p-2.5 bg-slate-950 hover:bg-slate-800 border border-slate-800 rounded-xl text-xs font-medium text-slate-200 transition flex items-center justify-between cursor-pointer"
+              >
+                <span>Manage Sector Team</span>
+                <HiArrowRight className="w-3.5 h-3.5 text-emerald-400" />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => navigate('/dashboard?tab=posts')}
+                className="p-2.5 bg-slate-950 hover:bg-slate-800 border border-slate-800 rounded-xl text-xs font-medium text-slate-200 transition flex items-center justify-between cursor-pointer"
+              >
+                <span>Manage Bulletins</span>
+                <HiArrowRight className="w-3.5 h-3.5 text-amber-400" />
+              </button>
+            </>
+          )}
 
           {isSuperAdmin && (
             <>

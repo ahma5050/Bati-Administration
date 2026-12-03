@@ -1,5 +1,5 @@
 import express from 'express'
-import { signup, login, logout, updetProfile, updatePassword, forgetPassword, resetPassword, googleSignin, getUsers, updateUserRole, updateUserProfile, deleteUser, verifyUserAccount, getVerificationPublicKey, provisionPersonnel, suspendUserAccount } from '../Controller/UserController.js'
+import { signup, login, logout, updetProfile, updatePassword, forgetPassword, resetPassword, googleSignin, getUsers, getShareContacts, updateUserRole, updateUserProfile, deleteUser, verifyUserAccount, getVerificationPublicKey, provisionPersonnel, suspendUserAccount, getCurrentUserSession } from '../Controller/UserController.js'
 import { upload } from '../Middleware/upload.js';
 import { verifyToken } from '../Utils/veriyUser.js';
 import { requireRole } from '../Middleware/rbacMiddleware.js';
@@ -8,9 +8,11 @@ const UserRouter = express.Router()
 UserRouter.post('/signup', signup);
 UserRouter.post('/login', login);
 UserRouter.post('/logout', logout);
+UserRouter.get('/me', verifyToken, getCurrentUserSession);
+UserRouter.get('/share-contacts', getShareContacts);
 UserRouter.get('/verification-public-key', getVerificationPublicKey);
-UserRouter.put('/updatePassword/:userId', updatePassword);
-UserRouter.put('/updetProfile/:userId', upload.single('profilepic'), updetProfile);
+UserRouter.put('/updatePassword/:userId', verifyToken, updatePassword);
+UserRouter.put('/updetProfile/:userId', verifyToken, upload.single('profilepic'), updetProfile);
 UserRouter.put('/forgetpassword', forgetPassword);
 UserRouter.put('/reset-password/:token', resetPassword);
 UserRouter.post('/googleSignin', googleSignin);

@@ -175,9 +175,9 @@
 
 // export default Login
 
-import React, { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { FolderGit2, Mail, Lock, GoalIcon } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { FolderGit2, Mail, Lock } from 'lucide-react';
 import { useDispatch, useSelector } from 'react-redux';
 import { clearErrors, signinFail, signinStart, signinSuccess } from '@/redux/user/userSlice';
 import ForgotPassword from '@/components/ForgotPassword';
@@ -186,10 +186,13 @@ import BackButton from '@/components/BackButton';
 
 
 const Login = () => {
-  const { loading, signInError, currentUser } = useSelector((state) => state.user);
-  console.log("currentUsercurrentUsercurrentUser", currentUser)
+  const { loading, signInError } = useSelector((state) => state.user);
   const dispatch = useDispatch();
-  const navigate = useNavigate(); // Fixed spelling: Navigatore -> navigate
+  const navigate = useNavigate();
+  const location = useLocation();
+  const rawRedirect = new URLSearchParams(location.search).get('redirect') || '/';
+  const redirectTarget =
+    rawRedirect.startsWith('/') && !rawRedirect.startsWith('//') ? rawRedirect : '/';
 
   const [formData, setFormData] = useState({
     email: '',
@@ -225,22 +228,22 @@ const Login = () => {
       const res = await fetch("/baseApi/UserRouter/login", {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ // Wrapped in JSON.stringify
+        credentials: 'include',
+        body: JSON.stringify({
           email: formData.email,
-          password: formData.password // Fixed typo from passwod -> password
+          password: formData.password
         })
       });
 
       const data = await res.json();
-      console.log('data....signin', data);
 
       if (!res.ok) {
-        return dispatch(signinFail(data.message)); // Fixed useDispatch -> dispatch
+        return dispatch(signinFail(data.message));
 
       }
 
-      dispatch(signinSuccess(data)); // Fixed useDispatch -> dispatch
-      navigate('/');
+      dispatch(signinSuccess(data));
+      navigate(redirectTarget, { replace: true });
 
     } catch (error) {
       setErrorMessage(error.message);
@@ -249,10 +252,10 @@ const Login = () => {
   };
 
   return (
-    <div className='bg-slate-950 w-full min-h-screen flex justify-center items-center text-slate-100 px-4'>
-      <div className='flex flex-col items-center gap-6 p-8 max-w-md w-full bg-slate-900/80 backdrop-blur-md rounded-2xl shadow-2xl border border-slate-800'>
+    <div className='bg-slate-950 w-full min-h-screen flex justify-center items-center text-slate-100 px-3 sm:px-4 py-6'>
+      <div className='flex flex-col items-center gap-6 p-5 sm:p-8 max-w-md w-full bg-slate-900/80 backdrop-blur-md rounded-2xl shadow-2xl border border-slate-800'>
         <div className='w-full flex justify-start'>
-          <BackButton fallbackTo='/' />
+          <BackButton fallbackTo={redirectTarget} />
         </div>
 
         {/* Logo & Header */}
@@ -262,8 +265,14 @@ const Login = () => {
           </div>
           <h1 className='text-xl font-bold text-white tracking-wide'>Welcome Back</h1>
 
-          <p className='text-xs text-slate-400 mt-1'>{!showPasswordForget ? "Sign in to continue to your document management dashboard" : 'Verify Your self For unForget Password'}</p>
+          <p className='text-xs text-slate-400 mt-1'>{!showPasswordForget ? "Sign in to continue to Bati City Administration Portal" : 'Verify Your self For unForget Password'}</p>
         </div>
+
+        {!showPasswordForget && redirectTarget !== '/' && (
+          <div className='w-full px-3.5 py-2.5 rounded-xl bg-indigo-500/10 border border-indigo-500/30 text-[11px] text-indigo-200 text-center'>
+            Sign in to like, comment, save, or return directly to the shared bulletin.
+          </div>
+        )}
 
         {/* Form wrapping inputs and submit button together */}
         {!showPasswordForget ? (<form className='flex flex-col gap-6 w-full' onSubmit={SubmitHanddler}>
@@ -280,7 +289,7 @@ const Login = () => {
                   type='email'
                   id='email'
                   value={formData.email}
-                  placeholder='ahmisha5050@gmail.com'
+                  placeholder='name@example.com'
                   className='w-full bg-slate-950 border border-slate-800 rounded-lg pl-10 pr-3 py-2.5 text-sm text-white placeholder-slate-600 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition'
                 />
               </div>
@@ -324,7 +333,7 @@ const Login = () => {
               {loading ? 'Loading...' : 'Sign In'}
             </button>
 
-            <GoogleAuth />
+            <GoogleAuth redirectTo={redirectTarget} />
 
             {/* Error Message Display */}
             {(signInError || errorMessage) && (
@@ -334,8 +343,16 @@ const Login = () => {
             )}
 
             <div className='text-center text-xs text-slate-400 mt-1'>
-              Don't have an account?{' '}
-              <Link to='/signup' className='text-indigo-400 font-medium hover:underline' onClick={() => dispatch(clearErrors())}>
+              Don&apos;t have an account?{' '}
+              <Link
+                to={
+                  redirectTarget !== '/'
+                    ? `/Signup?redirect=${encodeURIComponent(redirectTarget)}`
+                    : '/Signup'
+                }
+                className='text-indigo-400 font-medium hover:underline'
+                onClick={() => dispatch(clearErrors())}
+              >
                 Create an account
               </Link>
             </div>

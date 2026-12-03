@@ -31,16 +31,27 @@ const seedSuperAdmin = async () => {
 };
 
 export const DBconnection = async () => {
+    const mongoUri =
+        process.env.MOGO_URL || process.env.MONGO_URI || process.env.MONGODB_URI;
+    if (!mongoUri) {
+        const msg =
+            'Database connection string missing: set MOGO_URL, MONGO_URI, or MONGODB_URI.';
+        console.error(msg);
+        throw new Error(msg);
+    }
+
     try {
-        const conn = await mongoose.connect(process.env.MOGO_URL);
-        console.log(`the Connection is created is succesfully on this host ${conn.connection.host}`);
+        const conn = await mongoose.connect(mongoUri);
+        console.log(`MongoDB connected cleanly on host ${conn.connection.host}`);
 
         // 1. Auto-check and seed master Superadmin upon connection
         await seedSuperAdmin();
 
         // 2. Auto-seed 20 official sectors for Bati City Administration
         await seedSectorsIfEmpty();
+        return conn;
     } catch (error) {
-        console.log('mongo connection is failed:', error.message);
+        console.error('MongoDB connection failed:', error.message);
+        throw error;
     }
 };

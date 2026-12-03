@@ -3,6 +3,7 @@ import TicketModel from '../Model/TicketModel.js';
 import SectorModel from '../Model/SectorModel.js';
 import { emitSecurityAudit } from '../Utils/auditQueue.js';
 import { normalizeRole } from '../Middleware/rbacMiddleware.js';
+import { createNotification } from '../Utils/notify.js';
 
 const VALID_STATUSES = ['Open', 'In Progress', 'Resolved', 'Escalated'];
 const VALID_PRIORITIES = ['Low', 'Medium', 'High', 'Urgent'];
@@ -117,6 +118,19 @@ export const getTickets = async (req, res, next) => {
 
         if (role === 'CITIZEN') {
             query.citizenID = req.user.id || req.user._id;
+        } else if (role === 'SECTOR_STAFF') {
+            if (req.user?.permissions?.canManageTickets === true) {
+                const orFilters = [];
+                if (req.user?.sectorID) orFilters.push({ targetSectorID: String(req.user.sectorID) });
+                if (req.user?.sector) orFilters.push({ sectorName: req.user.sector });
+                if (orFilters.length === 0) {
+                    query.citizenID = req.user.id || req.user._id;
+                } else {
+                    query.$or = orFilters;
+                }
+            } else {
+                query.citizenID = req.user.id || req.user._id;
+            }
         } else if (role === 'SECTOR_ADMIN') {
             const orFilters = [];
             if (req.user?.sectorID) orFilters.push({ targetSectorID: String(req.user.sectorID) });
@@ -137,7 +151,7 @@ export const getTickets = async (req, res, next) => {
             query.priority = normalizePriority(req.query.priority);
         }
 
-        const tickets = await TicketModel.find(query).sort({ createdAt: -1 });
+        const tickets = await TicketModel.find(query).sort({ createdAt: -1 }).lean();
         return res.status(200).json({
             success: true,
             count: tickets.length,
@@ -169,6 +183,16 @@ export const getTicketById = async (req, res, next) => {
         const role = normalizeRole(req.user?.role);
         if (role === 'CITIZEN' && String(ticket.citizenID) !== String(req.user?.id)) {
             return res.status(403).json({ success: false, message: 'Access denied.' });
+        }
+        if (role === 'SECTOR_STAFF') {
+            const canManage = req.user?.permissions?.canManageTickets === true;
+            const isOwner = String(ticket.citizenID) === String(req.user?.id);
+            const sameSector =
+                String(ticket.targetSectorID) === String(req.user?.sectorID) ||
+                ticket.sectorName === req.user?.sector;
+            if (!isOwner && (!canManage || !sameSector)) {
+                return res.status(403).json({ success: false, message: 'Operation restricted to assigned sector.' });
+            }
         }
         if (
             role === 'SECTOR_ADMIN' &&
@@ -209,12 +233,19 @@ export const updateTicketStatus = async (req, res, next) => {
         if (role === 'CITIZEN') {
             return res.status(403).json({
                 success: false,
-                message: 'Access denied: Only Sector Admins or Super Admin can transition ticket state.',
+                message: 'Access denied: Only authorized Sector Personnel or Super Admin can transition ticket state.',
+            });
+        }
+
+        if (role === 'SECTOR_STAFF' && req.user?.permissions?.canManageTickets !== true) {
+            return res.status(403).json({
+                success: false,
+                message: 'Access denied: Ticket management delegation permission is required.',
             });
         }
 
         if (
-            role === 'SECTOR_ADMIN' &&
+            (role === 'SECTOR_ADMIN' || role === 'SECTOR_STAFF') &&
             String(ticket.targetSectorID) !== String(req.user?.sectorID) &&
             ticket.sectorName !== req.user?.sector
         ) {
@@ -275,8 +306,34 @@ export const updateTicketStatus = async (req, res, next) => {
             targetResource: `/api/tickets/${ticket.ticketID}`,
             targetId: ticket.ticketID,
             ipAddress: req.ip,
-            message: `Ticket ${ticket.trackingCode} transitioned from ${previousStatus} to ${nextStatus}.`,
+            message: `Ticket ${ticket.trackingCode} transitioned from ${previousStatus} to ${nextStatus}${role === 'SECTOR_STAFF' ? ` by Staff (${req.user?.userName})` : ''}.`,
+            metadata:
+                role === 'SECTOR_STAFF'
+                    ? {
+                          workerId: req.user?.id,
+                          workerName: req.user?.userName || '',
+                          parentSectorId: req.user?.sectorId || req.user?.sectorID || '',
+                          parentSectorName: ticket.sectorName,
+                      }
+                    : {},
         });
+
+        // Notify citizen when ticket status changes (especially In Progress / Resolved)
+        if (ticket.citizenID && previousStatus !== nextStatus) {
+            await createNotification({
+                recipientId: ticket.citizenID,
+                sectorId: req.user?.sectorId || null,
+                type: 'TICKET_STATUS',
+                title: `Ticket ${ticket.trackingCode}: ${nextStatus}`,
+                message:
+                    nextStatus === 'Resolved'
+                        ? `${ticket.sectorName} resolved your civic ticket: "${ticket.title}".`
+                        : `${ticket.sectorName} updated your ticket status to "${nextStatus}".`,
+                referenceId: ticket.ticketID,
+                referenceUrl: `/tickets?ticketId=${encodeURIComponent(ticket.ticketID)}`,
+                actorName: req.user?.userName || ticket.sectorName,
+            });
+        }
 
         return res.status(200).json({
             success: true,

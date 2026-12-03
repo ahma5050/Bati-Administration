@@ -80,5 +80,8 @@ const civicRequestSchema = new mongoose.Schema(
     { timestamps: true }
 );
 
+civicRequestSchema.index({ sector: 1, status: 1, createdAt: -1 });
+civicRequestSchema.index({ userId: 1, createdAt: -1 });
+
 const CivicRequest = mongoose.model('CivicRequest', civicRequestSchema);
 export default CivicRequest;

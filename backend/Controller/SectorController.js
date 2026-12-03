@@ -1,4 +1,7 @@
 import SectorModel from '../Model/SectorModel.js';
+import { UserModel } from '../Model/UserModel.js';
+import { emitSecurityAudit } from '../Utils/auditQueue.js';
+import { seedSectorsIfEmpty } from '../Utils/seedSectors.js';
 
 const MAX_ADMIN_SECTORS = 20;
 
@@ -101,7 +104,7 @@ export const createSector = async (req, res, next) => {
 // Get All Sector Offices
 export const getSectors = async (req, res, next) => {
     try {
-        const sectors = await SectorModel.find().sort({ createdAt: -1 });
+        const sectors = await SectorModel.find().sort({ createdAt: -1 }).lean();
         res.status(200).json({
             success: true,
             sectors,
@@ -111,24 +114,102 @@ export const getSectors = async (req, res, next) => {
     }
 };
 
+// Restore / Seed Missing Official 20 Sectors (Super Admin Only)
+export const seedDefaultSectors = async (req, res, next) => {
+    if (req.user.role !== 'superadmin') {
+        return res.status(403).json({ success: false, message: 'Unauthorized: Super Admin only.' });
+    }
+    try {
+        await seedSectorsIfEmpty();
+        const sectors = await SectorModel.find().sort({ createdAt: -1 }).lean();
+        return res.status(200).json({
+            success: true,
+            message: `Sector registry synced (${sectors.length} official sectors available).`,
+            sectors,
+        });
+    } catch (error) {
+        return next(error);
+    }
+};
+
+// Helper: Invalidate active sessions for sector personnel when sector is suspended
+async function cascadeSectorSuspension(sectorDoc, actor) {
+    if (!sectorDoc) return;
+    const scopeFilters = [{ sectorId: sectorDoc._id }];
+    if (sectorDoc.sectorID) scopeFilters.push({ sectorID: sectorDoc.sectorID });
+    if (sectorDoc.name) scopeFilters.push({ sector: sectorDoc.name });
+
+    await UserModel.updateMany(
+        {
+            role: { $in: ['admin', 'sector_staff'] },
+            $or: scopeFilters,
+        },
+        {
+            $inc: { tokenVersion: 1 },
+        }
+    );
+
+    emitSecurityAudit({
+        eventType: 'SECTOR_SUSPENDED',
+        severity: 'CRITICAL',
+        actorId: actor?.id,
+        actorRole: actor?.role || 'SUPER_ADMIN',
+        actorSector: sectorDoc.name,
+        targetResource: `/baseApi/SectorRouter/status/${sectorDoc._id}`,
+        targetId: sectorDoc.sectorID || String(sectorDoc._id),
+        message: `Sector "${sectorDoc.name}" suspended; all admin & staff sessions invalidated immediately.`,
+    });
+}
+
 // Update Sector Office
 export const updateSector = async (req, res, next) => {
     if (req.user.role !== 'superadmin' && req.user.role !== 'admin') {
-        return res.status(403).json({ success: false, message: 'Access denied: Admins only.' });
+        return res.status(403).json({ success: false, message: 'Access denied: Sector Administrators or Super Admin only.' });
     }
 
     try {
         const sectorId = req.params.id;
-        const { name, code, headName, email, phone, location, description } = req.body;
-        const updatePayload = {
-            name,
-            code,
-            headName,
-            email,
-            phone,
-            location,
-            description,
-        };
+        const existingSector = await SectorModel.findById(sectorId);
+        if (!existingSector) {
+            return res.status(404).json({ success: false, message: 'Sector office not found.' });
+        }
+
+        const isSuperAdmin = req.user.role === 'superadmin';
+        if (!isSuperAdmin) {
+            const matchesId =
+                req.user?.sectorId && String(req.user.sectorId) === String(existingSector._id);
+            const matchesUuid =
+                req.user?.sectorID && String(req.user.sectorID) === String(existingSector.sectorID);
+            const matchesName =
+                req.user?.sector &&
+                String(req.user.sector).trim().toLowerCase() ===
+                    String(existingSector.name).trim().toLowerCase();
+
+            if (!matchesId && !matchesUuid && !matchesName) {
+                return res.status(403).json({
+                    success: false,
+                    message: 'Operation restricted to your assigned municipal sector.',
+                });
+            }
+        }
+
+        const { name, code, headName, email, phone, location, description, status } = req.body;
+        const updatePayload = {};
+
+        // Core bureau name, code, and status can only be mutated by Super Admin
+        if (isSuperAdmin) {
+            if (name !== undefined && String(name).trim()) updatePayload.name = String(name).trim();
+            if (code !== undefined && String(code).trim()) updatePayload.code = String(code).trim().toUpperCase();
+            if (status && ['active', 'inactive'].includes(status)) {
+                updatePayload.status = status;
+            }
+        }
+
+        if (headName !== undefined) updatePayload.headName = String(headName).trim();
+        if (email !== undefined) updatePayload.email = String(email).trim().toLowerCase();
+        if (phone !== undefined) updatePayload.phone = String(phone).trim();
+        if (location !== undefined) updatePayload.location = String(location).trim();
+        if (description !== undefined) updatePayload.description = String(description).trim();
 
         const uploadedPath = extractUploadedImagePath(req);
         if (uploadedPath) {
@@ -152,8 +233,12 @@ export const updateSector = async (req, res, next) => {
             { returnDocument: 'after' }
         );
 
-        if (!updatedSector) {
-            return res.status(404).json({ success: false, message: 'Sector office not found.' });
+        if (
+            isSuperAdmin &&
+            updatePayload.status === 'inactive' &&
+            existingSector.status !== 'inactive'
+        ) {
+            await cascadeSectorSuspension(updatedSector, req.user);
         }
 
         res.status(200).json({
@@ -163,6 +248,56 @@ export const updateSector = async (req, res, next) => {
         });
     } catch (error) {
         next(error);
+    }
+};
+
+// Toggle Sector Active / Suspended Status (Super Admin Safety Switch + Session Cascade)
+export const toggleSectorStatus = async (req, res, next) => {
+    if (req.user.role !== 'superadmin') {
+        return res.status(403).json({ success: false, message: 'Unauthorized: Super Admin only.' });
+    }
+
+    try {
+        const sectorDoc = await SectorModel.findById(req.params.id);
+        if (!sectorDoc) {
+            return res.status(404).json({ success: false, message: 'Sector office not found.' });
+        }
+
+        const requestedStatus =
+            req.body?.status && ['active', 'inactive'].includes(req.body.status)
+                ? req.body.status
+                : sectorDoc.status === 'inactive'
+                  ? 'active'
+                  : 'inactive';
+
+        sectorDoc.status = requestedStatus;
+        await sectorDoc.save();
+
+        if (requestedStatus === 'inactive') {
+            await cascadeSectorSuspension(sectorDoc, req.user);
+        } else {
+            emitSecurityAudit({
+                eventType: 'SECTOR_UPDATED',
+                severity: 'INFO',
+                actorId: req.user?.id,
+                actorRole: 'SUPER_ADMIN',
+                actorSector: sectorDoc.name,
+                targetResource: `/baseApi/SectorRouter/status/${sectorDoc._id}`,
+                targetId: sectorDoc.sectorID || String(sectorDoc._id),
+                message: `Sector "${sectorDoc.name}" reactivated by Super Admin.`,
+            });
+        }
+
+        return res.status(200).json({
+            success: true,
+            message:
+                requestedStatus === 'inactive'
+                    ? `Sector "${sectorDoc.name}" suspended and staff/admin sessions revoked.`
+                    : `Sector "${sectorDoc.name}" reactivated.`,
+            sector: sectorDoc,
+        });
+    } catch (error) {
+        return next(error);
     }
 };
 

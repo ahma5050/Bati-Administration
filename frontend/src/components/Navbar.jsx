@@ -2,6 +2,7 @@ import { useState, useRef, useEffect } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { signOutSuccess } from '@/redux/user/userSlice';
+import { resolveMediaUrl } from '../utils/media';
 import {
   HiUser,
   HiChartPie,
@@ -11,6 +12,7 @@ import {
 } from 'react-icons/hi';
 import { HiBuildingLibrary, HiSun, HiMoon } from 'react-icons/hi2';
 import { useTheme } from '@/context/ThemeContext';
+import NotificationBell from './NotificationBell';
 
 const Navbar = () => {
   const dispatch = useDispatch();
@@ -96,13 +98,12 @@ const Navbar = () => {
               <Link
                 key={item.to}
                 to={item.to}
-                className={`py-1.5 px-2 rounded-lg transition ${
-                  isActive
-                    ? 'text-indigo-700 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-500/10 font-bold'
-                    : item.highlight
-                      ? 'text-indigo-700 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-500/10'
-                      : 'text-slate-700 dark:text-slate-300 hover:text-indigo-600 dark:hover:text-indigo-400'
-                }`}
+                className={`py-1.5 px-2 rounded-lg transition ${isActive
+                  ? 'text-indigo-700 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-500/10 font-bold'
+                  : item.highlight
+                    ? 'text-indigo-700 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-500/10'
+                    : 'text-slate-700 dark:text-slate-300 hover:text-indigo-600 dark:hover:text-indigo-400'
+                  }`}
               >
                 {item.label}
               </Link>
@@ -126,6 +127,8 @@ const Navbar = () => {
             )}
           </button>
 
+          {currentUser && <NotificationBell />}
+
           {currentUser ? (
             <div className="relative" ref={dropdownRef}>
               <button
@@ -135,11 +138,7 @@ const Navbar = () => {
               >
                 {currentUser.profilepic ? (
                   <img
-                    src={
-                      currentUser.profilepic?.startsWith('/uploads')
-                        ? `http://localhost:5000${currentUser.profilepic}`
-                        : currentUser.profilepic
-                    }
+                    src={resolveMediaUrl(currentUser.profilepic)}
                     alt={currentUser.userName || 'Profile'}
                     className="w-10 h-10 rounded-full object-cover border-2 border-indigo-500/50 shadow-md hover:border-indigo-400 transition"
                   />
@@ -151,16 +150,12 @@ const Navbar = () => {
               </button>
 
               {isProfileOpen && (
-                <div className="absolute right-0 mt-3 w-64 bg-white dark:bg-slate-900/95 backdrop-blur-md border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl py-2 z-50 text-sm overflow-hidden">
+                <div className="absolute right-0 mt-3 w-64 max-w-[calc(100vw-24px)] bg-white dark:bg-slate-900/95 backdrop-blur-md border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl py-2 z-50 text-sm overflow-hidden">
                   {/* SECTION 1: User Identity & Authority Badge */}
                   <div className="px-4 py-3 bg-slate-50 dark:bg-slate-950/60 border-b border-slate-200 dark:border-slate-800/80 flex items-center gap-3">
                     {currentUser.profilepic ? (
                       <img
-                        src={
-                          currentUser.profilepic.startsWith('/uploads')
-                            ? `http://localhost:5000${currentUser.profilepic}`
-                            : currentUser.profilepic
-                        }
+                        src={resolveMediaUrl(currentUser.profilepic)}
                         alt="User Avatar"
                         className="w-11 h-11 rounded-full object-cover border-2 border-indigo-500/40 shadow-md flex-shrink-0"
                       />
@@ -184,7 +179,13 @@ const Navbar = () => {
                       <div className="mt-1.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-600/20 border border-indigo-200 dark:border-indigo-500/30 w-fit">
                         <HiShieldCheck className="w-3 h-3 text-indigo-600 dark:text-indigo-400" />
                         <span className="text-[9px] font-bold text-indigo-700 dark:text-indigo-300 capitalize tracking-wider">
-                          {userRole === 'superadmin' ? 'Kentiba (Super)' : userRole === 'admin' ? 'Sector Admin' : 'Citizen'}
+                          {userRole === 'superadmin'
+                            ? 'Kentiba (Super)'
+                            : userRole === 'admin'
+                              ? 'Sector Admin'
+                              : userRole === 'sector_staff'
+                                ? `Staff • ${currentUser?.sector || 'Sector'}`
+                                : 'Citizen'}
                         </span>
                       </div>
                     </div>
@@ -192,16 +193,18 @@ const Navbar = () => {
 
                   {/* SECTION 2: Standard Account Items */}
                   <ul className="py-1.5 px-1.5 flex flex-col gap-0.5">
-                    {(userRole === 'superadmin' || userRole === 'admin') && (
+                    {(userRole === 'superadmin' || userRole === 'admin' || userRole === 'sector_staff') && (
                       <li>
                         <Link
-                          to="/Dashboard?tab=dash"
+                          to={userRole === 'sector_staff' ? '/Dashboard?tab=profile' : '/Dashboard?tab=dash'}
                           onClick={() => setIsProfileOpen(false)}
                           className="flex items-center justify-between px-3 py-2 rounded-xl text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-600/10 hover:bg-indigo-600 hover:text-white transition group border border-indigo-200 dark:border-indigo-500/20"
                         >
                           <div className="flex items-center gap-2.5">
                             <HiChartPie className="w-4 h-4 text-indigo-600 dark:text-indigo-400 group-hover:text-white" />
-                            <span className="text-xs font-semibold">Admin Console</span>
+                            <span className="text-xs font-semibold">
+                              {userRole === 'sector_staff' ? 'Staff Workspace' : 'Admin Console'}
+                            </span>
                           </div>
                           <HiChevronRight className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 group-hover:text-white transition" />
                         </Link>
@@ -278,7 +281,7 @@ const Navbar = () => {
 
       {/* MOBILE & IPAD NAVIGATION MENU */}
       {isMenuOpen && (
-        <div className="lg:hidden bg-white dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800/80 px-4 pt-2 pb-4 space-y-1 flex flex-col text-xs font-semibold">
+        <div className="lg:hidden bg-white dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800/80 px-4 pt-2 pb-4 space-y-1 flex flex-col text-xs font-semibold max-h-[calc(100dvh-4rem)] overflow-y-auto overscroll-contain">
           {navLinks.map((item) => {
             const isActive = item.match.includes(currentPath);
             return (
@@ -286,11 +289,10 @@ const Navbar = () => {
                 key={item.to}
                 to={item.to}
                 onClick={() => setIsMenuOpen(false)}
-                className={`py-2.5 px-3 rounded-xl transition ${
-                  isActive
-                    ? 'bg-indigo-50 dark:bg-indigo-500/10 text-indigo-700 dark:text-indigo-400 font-bold'
-                    : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-900'
-                }`}
+                className={`py-2.5 px-3 rounded-xl transition ${isActive
+                  ? 'bg-indigo-50 dark:bg-indigo-500/10 text-indigo-700 dark:text-indigo-400 font-bold'
+                  : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-900'
+                  }`}
               >
                 {item.label}
               </Link>

@@ -120,12 +120,47 @@
   * {
     @apply border-border outline-ring/50;
     }
+  html,
+  body {
+    width: 100%;
+    min-height: 100%;
+    }
+  #root {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: clip;
+    }
   body {
     @apply bg-background text-foreground;
+    overflow-x: clip;
     }
   html {
     @apply font-sans;
+    scrollbar-gutter: stable;
     }
+}
+
+html.modal-scroll-locked {
+  overflow: hidden !important;
+}
+
+.fixed.inset-0 {
+  overscroll-behavior: contain;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+button[data-saving="true"],
+button[type="submit"]:disabled {
+  filter: brightness(0.75);
+  cursor: not-allowed;
 }
 
 /* Global Light Mode Support for Bati City Portal */
@@ -401,6 +436,22 @@ html.light .bg-amber-500 * {
 }
 
 /* Inputs, Selects, Textareas & Placeholders */
+html.dark,
+html.dark select {
+  color-scheme: dark;
+}
+
+html.light,
+html.light select {
+  color-scheme: light;
+}
+
+html.dark select option,
+html:not(.light) select option {
+  background-color: #0f172a !important;
+  color: #f1f5f9 !important;
+}
+
 html.light input,
 html.light select,
 html.light textarea {

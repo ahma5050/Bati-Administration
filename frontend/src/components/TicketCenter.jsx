@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { useSelector } from 'react-redux';
 import {
   HiWrenchScrewdriver,
@@ -23,6 +23,7 @@ import {
 import { useSubmitRating } from '@/hooks/useMSRI';
 import { normalizeFrontendRole } from './withRBAC';
 import BackButton from './BackButton';
+import PaginatedListContainer from './PaginatedListContainer';
 
 const STATUS_BADGE = {
   Open: 'bg-sky-500/15 text-sky-300 border-sky-500/30',
@@ -41,7 +42,10 @@ const PRIORITY_BADGE = {
 export default function TicketCenter() {
   const { currentUser } = useSelector((state) => state.user);
   const role = normalizeFrontendRole(currentUser?.role);
-  const isStaff = role === 'SECTOR_ADMIN' || role === 'SUPER_ADMIN';
+  const isStaff =
+    role === 'SECTOR_ADMIN' ||
+    role === 'SUPER_ADMIN' ||
+    (role === 'SECTOR_STAFF' && currentUser?.permissions?.canManageTickets === true);
 
   const [sectors, setSectors] = useState(DEFAULT_20_SECTORS);
   const [statusFilter, setStatusFilter] = useState('ALL');
@@ -69,12 +73,23 @@ export default function TicketCenter() {
   const [ratingStars, setRatingStars] = useState(5);
   const [ratingComment, setRatingComment] = useState('');
   const [ratingSuccess, setRatingSuccess] = useState('');
+  const [highlightedTicketId, setHighlightedTicketId] = useState('');
   const submitRating = useSubmitRating();
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const sectorParam = params.get('sector');
     const postParam = params.get('postId');
+    const ticketIdParam = params.get('ticketId');
+
+    let resetTimer = null;
+    if (ticketIdParam) {
+      resetTimer = setTimeout(() => {
+        setStatusFilter('ALL');
+        setPriorityFilter('ALL');
+        setHighlightedTicketId(ticketIdParam);
+      }, 0);
+    }
 
     fetch('/baseApi/SectorRouter/getsectors')
       .then((res) => (res.ok ? res.json() : null))
@@ -97,9 +112,12 @@ export default function TicketCenter() {
     if (sectorParam || postParam) {
       setShowCreateForm(true);
     }
+    return () => {
+      if (resetTimer) clearTimeout(resetTimer);
+    };
   }, []);
 
-  const { data: tickets = [], isLoading, error, refetch } = useTicketsQuery({
+  const { data: tickets = [], isLoading, isFetching, error, refetch } = useTicketsQuery({
     status: statusFilter,
     priority: priorityFilter,
   });
@@ -107,6 +125,28 @@ export default function TicketCenter() {
   const createTicket = useCreateTicket();
   const updateStatus = useUpdateTicketStatus();
   const resolveTicket = useResolveTicket();
+
+  useEffect(() => {
+    if (!highlightedTicketId || !Array.isArray(tickets) || tickets.length === 0) return undefined;
+    const match = tickets.find(
+      (t) => String(t.ticketID || t._id) === String(highlightedTicketId)
+    );
+    if (!match) return undefined;
+    let accordionTimer = null;
+    if (match.status === 'Resolved') {
+      accordionTimer = setTimeout(() => setShowResolvedAccordion(true), 0);
+    }
+    const scrollTimer = setTimeout(() => {
+      const el = document.getElementById(`ticket-${match.ticketID || match._id}`);
+      el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 150);
+    const clearTimer = setTimeout(() => setHighlightedTicketId(''), 4500);
+    return () => {
+      if (accordionTimer) clearTimeout(accordionTimer);
+      clearTimeout(scrollTimer);
+      clearTimeout(clearTimer);
+    };
+  }, [highlightedTicketId, tickets]);
 
   const handleSectorSelect = (sectorName) => {
     const found = sectors.find((s) => s.name === sectorName);
@@ -199,10 +239,11 @@ export default function TicketCenter() {
           <button
             type="button"
             onClick={() => refetch()}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold transition cursor-pointer"
+            disabled={isFetching}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold transition cursor-pointer disabled:opacity-60 disabled:brightness-75"
           >
-            <HiArrowPath className="w-4 h-4" />
-            <span>Refresh</span>
+            <HiArrowPath className={`w-4 h-4 ${isFetching ? 'animate-spin' : ''}`} />
+            <span>{isFetching ? 'Refreshing...' : 'Refresh'}</span>
           </button>
           <button
             type="button"
@@ -328,9 +369,17 @@ export default function TicketCenter() {
             <button
               type="submit"
               disabled={createTicket.isPending}
-              className="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition disabled:opacity-50 cursor-pointer"
+              data-saving={createTicket.isPending ? 'true' : undefined}
+              className="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition inline-flex items-center justify-center gap-2 disabled:opacity-60 disabled:brightness-75 disabled:cursor-not-allowed cursor-pointer"
             >
-              {createTicket.isPending ? 'Submitting...' : 'Submit Ticket'}
+              {createTicket.isPending ? (
+                <>
+                  <span className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin shrink-0" />
+                  <span>Saving...</span>
+                </>
+              ) : (
+                'Submit Ticket'
+              )}
             </button>
           </div>
         </form>
@@ -387,69 +436,75 @@ export default function TicketCenter() {
 
             return (
               <div className="space-y-6">
-                {activeTickets.length === 0 ? (
-                  <div className="p-10 text-center bg-slate-900/50 border border-slate-800 rounded-2xl text-slate-400 text-sm">
-                    No active (Open / In Progress / Escalated) tickets match the current filter.
-                  </div>
-                ) : (
-                  <div className="grid grid-cols-1 gap-4">
-                    {activeTickets.map((ticket) => (
-                      <div
-                        key={ticket.ticketID || ticket._id}
-                        className="bg-slate-900/70 border border-slate-800 rounded-2xl p-4 sm:p-5 flex flex-col gap-3 hover:border-slate-700 transition"
-                      >
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <span className="px-2.5 py-0.5 rounded-lg bg-slate-950 border border-slate-800 font-mono text-[11px] text-indigo-300">
-                              {ticket.trackingCode || ticket.ticketID?.slice(0, 8)}
-                            </span>
-                            <span
-                              className={`px-2.5 py-0.5 rounded-lg border text-[11px] font-bold ${
-                                STATUS_BADGE[ticket.status] || STATUS_BADGE.Open
-                              }`}
-                            >
-                              {ticket.status}
-                            </span>
-                            <span
-                              className={`px-2.5 py-0.5 rounded-lg border text-[11px] font-semibold ${
-                                PRIORITY_BADGE[ticket.priority] || PRIORITY_BADGE.Medium
-                              }`}
-                            >
-                              {ticket.priority}
+                <PaginatedListContainer
+                  items={activeTickets}
+                  pageSize={8}
+                  filterKey={`${statusFilter}|${priorityFilter}`}
+                  emptyTitle="No active tickets found."
+                  emptyDescription="No active (Open / In Progress / Escalated) tickets match the current filter."
+                  containerClassName="bg-slate-900/75 border border-slate-800 rounded-2xl overflow-hidden shadow-xl"
+                  renderMobile={(pageTickets) =>
+                    pageTickets.map((ticket) => {
+                      const tKey = ticket.ticketID || ticket._id;
+                      const isHighlighted = String(tKey) === String(highlightedTicketId);
+                      return (
+                        <div
+                          key={`mob-${tKey}`}
+                          id={`ticket-mob-${tKey}`}
+                          className={`p-4 flex flex-col gap-3 transition ${
+                            isHighlighted ? 'bg-indigo-500/10 ring-1 ring-inset ring-indigo-500/40' : ''
+                          }`}
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <span className="px-2 py-0.5 rounded-lg bg-slate-950 border border-slate-800 font-mono text-[10px] text-indigo-300">
+                                {ticket.trackingCode || ticket.ticketID?.slice(0, 8)}
+                              </span>
+                              <span
+                                className={`px-2 py-0.5 rounded-lg border text-[10px] font-bold ${
+                                  STATUS_BADGE[ticket.status] || STATUS_BADGE.Open
+                                }`}
+                              >
+                                {ticket.status}
+                              </span>
+                              <span
+                                className={`px-2 py-0.5 rounded-lg border text-[10px] font-semibold ${
+                                  PRIORITY_BADGE[ticket.priority] || PRIORITY_BADGE.Medium
+                                }`}
+                              >
+                                {ticket.priority}
+                              </span>
+                            </div>
+                            <span className="text-[10px] text-slate-400 flex items-center gap-1">
+                              <HiClock className="w-3 h-3" />
+                              {new Date(ticket.createdAt).toLocaleDateString()}
                             </span>
                           </div>
 
-                          <span className="text-[11px] text-slate-400 flex items-center gap-1">
-                            <HiClock className="w-3.5 h-3.5" />
-                            {new Date(ticket.createdAt).toLocaleString()}
-                          </span>
-                        </div>
+                          <div>
+                            <h3 className="text-sm font-bold text-white break-words">{ticket.title}</h3>
+                            <p className="text-xs text-slate-300 mt-1 leading-relaxed break-words">
+                              {ticket.description}
+                            </p>
+                          </div>
 
-                        <div>
-                          <h3 className="text-sm font-bold text-white">{ticket.title}</h3>
-                          <p className="text-xs text-slate-300 mt-1 leading-relaxed">{ticket.description}</p>
-                        </div>
-
-                        <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-800/80 text-[11px] text-slate-400">
-                          <div className="flex flex-wrap items-center gap-3">
-                            <span>
+                          <div className="text-[11px] text-slate-400 space-y-0.5">
+                            <div>
                               Sector: <strong className="text-slate-200">{ticket.sectorName}</strong>
-                            </span>
-                            <span>
-                              Location: <strong className="text-slate-200">{ticket.location}</strong>
-                            </span>
-                            <span>
-                              Citizen: <strong className="text-slate-200">{ticket.citizenName}</strong>
-                            </span>
+                            </div>
+                            <div>
+                              Citizen: <strong className="text-slate-200">{ticket.citizenName}</strong> &bull;{' '}
+                              {ticket.location}
+                            </div>
                           </div>
 
                           {isStaff && (
-                            <div className="flex flex-wrap items-center gap-2">
+                            <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-800/70">
                               {ticket.status !== 'In Progress' && (
                                 <button
                                   type="button"
                                   onClick={() => handleTransition(ticket, 'In Progress')}
-                                  className="px-3 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-300 font-semibold cursor-pointer"
+                                  className="px-2.5 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-300 text-[11px] font-semibold cursor-pointer"
                                 >
                                   Start Progress
                                 </button>
@@ -458,7 +513,7 @@ export default function TicketCenter() {
                                 <button
                                   type="button"
                                   onClick={() => handleTransition(ticket, 'Escalated')}
-                                  className="px-3 py-1.5 rounded-lg bg-red-500/15 hover:bg-red-500/25 border border-red-500/30 text-red-300 font-semibold cursor-pointer"
+                                  className="px-2.5 py-1.5 rounded-lg bg-red-500/15 hover:bg-red-500/25 border border-red-500/30 text-red-300 text-[11px] font-semibold cursor-pointer"
                                 >
                                   Escalate
                                 </button>
@@ -466,17 +521,126 @@ export default function TicketCenter() {
                               <button
                                 type="button"
                                 onClick={() => handleTransition(ticket, 'Resolved')}
-                                className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold cursor-pointer"
+                                className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold cursor-pointer"
                               >
                                 Resolve Ticket
                               </button>
                             </div>
                           )}
                         </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
+                      );
+                    })
+                  }
+                  renderDesktop={(pageTickets) => (
+                    <table className="w-full table-fixed text-left text-xs border-collapse">
+                      <thead className="bg-slate-950/90 text-[10px] uppercase tracking-wider text-slate-400 border-b border-slate-800">
+                        <tr>
+                          <th className="w-[14%] px-3 py-3">Code &amp; Date</th>
+                          <th className="w-[30%] px-3 py-3">Ticket Issue</th>
+                          <th className="w-[19%] px-3 py-3">Sector &amp; Citizen</th>
+                          <th className="w-[15%] px-3 py-3">Status &amp; Priority</th>
+                          {isStaff && <th className="w-[22%] px-3 py-3 text-right">Actions</th>}
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-800/70">
+                        {pageTickets.map((ticket) => {
+                          const tKey = ticket.ticketID || ticket._id;
+                          const isHighlighted = String(tKey) === String(highlightedTicketId);
+                          return (
+                            <tr
+                              key={tKey}
+                              id={`ticket-${tKey}`}
+                              className={`transition-colors align-top ${
+                                isHighlighted
+                                  ? 'bg-indigo-500/10 ring-1 ring-inset ring-indigo-500/40'
+                                  : 'hover:bg-slate-950/40'
+                              }`}
+                            >
+                              <td className="px-3 py-3.5 space-y-1">
+                                <span className="inline-block px-2 py-0.5 rounded-lg bg-slate-950 border border-slate-800 font-mono text-[10px] text-indigo-300">
+                                  {ticket.trackingCode || ticket.ticketID?.slice(0, 8)}
+                                </span>
+                                <div className="text-[10px] text-slate-400 font-mono break-words">
+                                  {new Date(ticket.createdAt).toLocaleDateString()}
+                                </div>
+                              </td>
+
+                              <td className="px-3 py-3.5 space-y-1 min-w-0">
+                                <div className="font-bold text-white break-words leading-snug">
+                                  {ticket.title}
+                                </div>
+                                <p className="text-[11px] text-slate-300 line-clamp-2 break-words leading-relaxed">
+                                  {ticket.description}
+                                </p>
+                              </td>
+
+                              <td className="px-3 py-3.5 space-y-1 text-[11px] min-w-0">
+                                <div className="font-semibold text-indigo-300 break-words">
+                                  {ticket.sectorName}
+                                </div>
+                                <div className="text-slate-300 break-words">{ticket.citizenName}</div>
+                                <div className="text-[10px] text-slate-500 break-words">
+                                  {ticket.location}
+                                </div>
+                              </td>
+
+                              <td className="px-3 py-3.5">
+                                <div className="flex flex-col items-start gap-1">
+                                  <span
+                                    className={`px-2 py-0.5 rounded-lg border text-[10px] font-bold ${
+                                      STATUS_BADGE[ticket.status] || STATUS_BADGE.Open
+                                    }`}
+                                  >
+                                    {ticket.status}
+                                  </span>
+                                  <span
+                                    className={`px-2 py-0.5 rounded-lg border text-[10px] font-semibold ${
+                                      PRIORITY_BADGE[ticket.priority] || PRIORITY_BADGE.Medium
+                                    }`}
+                                  >
+                                    {ticket.priority}
+                                  </span>
+                                </div>
+                              </td>
+
+                              {isStaff && (
+                                <td className="px-3 py-3.5 text-right">
+                                  <div className="flex flex-wrap items-center justify-end gap-1.5">
+                                    {ticket.status !== 'In Progress' && (
+                                      <button
+                                        type="button"
+                                        onClick={() => handleTransition(ticket, 'In Progress')}
+                                        className="px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-300 text-[10px] font-semibold cursor-pointer"
+                                      >
+                                        Start
+                                      </button>
+                                    )}
+                                    {ticket.status !== 'Escalated' && (
+                                      <button
+                                        type="button"
+                                        onClick={() => handleTransition(ticket, 'Escalated')}
+                                        className="px-2.5 py-1 rounded-lg bg-red-500/15 hover:bg-red-500/25 border border-red-500/30 text-red-300 text-[10px] font-semibold cursor-pointer"
+                                      >
+                                        Escalate
+                                      </button>
+                                    )}
+                                    <button
+                                      type="button"
+                                      onClick={() => handleTransition(ticket, 'Resolved')}
+                                      className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] font-bold cursor-pointer"
+                                    >
+                                      Resolve
+                                    </button>
+                                  </div>
+                                </td>
+                              )}
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  )}
+                />
 
                 {/* Collapsible Accordion for Completed (Resolved) Tickets — Single-Line Condensed Metadata */}
                 {resolvedTickets.length > 0 && (
@@ -499,10 +663,18 @@ export default function TicketCenter() {
 
                     {(showResolvedAccordion || statusFilter === 'Resolved') && (
                       <div className="divide-y divide-slate-800/70 border-t border-slate-800">
-                        {resolvedTickets.map((ticket) => (
+                        {resolvedTickets.map((ticket) => {
+                          const tKey = ticket.ticketID || ticket._id;
+                          const isHighlighted = String(tKey) === String(highlightedTicketId);
+                          return (
                           <div
-                            key={ticket.ticketID || ticket._id}
-                            className="px-4 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs hover:bg-slate-800/25"
+                            key={tKey}
+                            id={`ticket-${tKey}`}
+                            className={`px-4 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs transition ${
+                              isHighlighted
+                                ? 'bg-indigo-500/15 ring-1 ring-inset ring-indigo-500/40'
+                                : 'hover:bg-slate-800/25'
+                            }`}
                           >
                             <div className="flex flex-wrap items-center gap-3 min-w-0 flex-1">
                               <span className="font-mono text-[11px] text-emerald-300 font-bold shrink-0">
@@ -531,7 +703,8 @@ export default function TicketCenter() {
                               </button>
                             )}
                           </div>
-                        ))}
+                          );
+                        })}
                       </div>
                     )}
                   </div>
@@ -544,7 +717,7 @@ export default function TicketCenter() {
 
       {/* MSRI 1-5 Star Rating Modal */}
       {rateTarget && (
-        <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-start sm:items-center justify-center p-2.5 sm:p-4 overflow-y-auto overscroll-contain">
           <form
             onSubmit={async (e) => {
               e.preventDefault();
@@ -561,7 +734,7 @@ export default function TicketCenter() {
                 setFeedbackError(err.message);
               }
             }}
-            className="max-w-md w-full bg-slate-900 border border-slate-700 rounded-2xl p-6 space-y-4 shadow-2xl"
+            className="max-w-md w-full bg-slate-900 border border-slate-700 rounded-2xl p-4 sm:p-6 space-y-4 shadow-2xl my-auto max-h-[92dvh] overflow-y-auto"
           >
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-bold text-white">
@@ -612,9 +785,17 @@ export default function TicketCenter() {
               <button
                 type="submit"
                 disabled={submitRating.isPending}
-                className="px-5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold cursor-pointer"
+                data-saving={submitRating.isPending ? 'true' : undefined}
+                className="px-5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold cursor-pointer inline-flex items-center justify-center gap-2 disabled:opacity-60 disabled:brightness-75 disabled:cursor-not-allowed transition"
               >
-                {submitRating.isPending ? 'Submitting...' : 'Submit MSRI Rating'}
+                {submitRating.isPending ? (
+                  <>
+                    <span className="w-3.5 h-3.5 border-2 border-slate-950 border-t-transparent rounded-full animate-spin shrink-0" />
+                    <span>Saving...</span>
+                  </>
+                ) : (
+                  'Submit MSRI Rating'
+                )}
               </button>
             </div>
           </form>
@@ -623,10 +804,10 @@ export default function TicketCenter() {
 
       {/* Mandatory Resolution Summary Modal */}
       {resolveTarget && (
-        <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-start sm:items-center justify-center p-2.5 sm:p-4 overflow-y-auto overscroll-contain">
           <form
             onSubmit={handleConfirmResolve}
-            className="max-w-lg w-full bg-slate-900 border border-slate-700 rounded-2xl p-6 space-y-4 shadow-2xl"
+            className="max-w-lg w-full bg-slate-900 border border-slate-700 rounded-2xl p-4 sm:p-6 space-y-4 shadow-2xl my-auto max-h-[92dvh] overflow-y-auto"
           >
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2 text-emerald-400">
@@ -668,9 +849,17 @@ export default function TicketCenter() {
               <button
                 type="submit"
                 disabled={resolveTicket.isPending}
-                className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold cursor-pointer"
+                data-saving={resolveTicket.isPending ? 'true' : undefined}
+                className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold cursor-pointer inline-flex items-center justify-center gap-2 disabled:opacity-60 disabled:brightness-75 disabled:cursor-not-allowed transition"
               >
-                {resolveTicket.isPending ? 'Resolving...' : 'Confirm Resolution'}
+                {resolveTicket.isPending ? (
+                  <>
+                    <span className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin shrink-0" />
+                    <span>Saving...</span>
+                  </>
+                ) : (
+                  'Confirm Resolution'
+                )}
               </button>
             </div>
           </form>

@@ -82,6 +82,7 @@ const ticketSchema = new mongoose.Schema(
 );
 
 ticketSchema.index({ targetSectorID: 1, status: 1, createdAt: -1 });
+ticketSchema.index({ citizenID: 1, createdAt: -1 });
 
 export const TicketModel =
     mongoose.models.Ticket || mongoose.model('Ticket', ticketSchema);

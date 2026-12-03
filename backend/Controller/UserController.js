@@ -14,11 +14,6 @@ import nodemailer from 'nodemailer';
 
 export const signup = async (req, res, next) => {
     const { userName, email, password, role, termsAccepted } = req.body;
-    console.log('all data', userName)
-    console.log('all data', email)
-    console.log('all data', password)
-    console.log('all data', termsAccepted)
-    console.log('userName', userName)
 
     try {
         // Ensure termsAccepted is explicitly true
@@ -64,6 +59,20 @@ export const signup = async (req, res, next) => {
     }
 };
 
+const buildAuthCookieOptions = (req) => {
+    const isProd = process.env.NODE_ENV === 'production';
+    const isHttps =
+        Boolean(req?.secure) ||
+        String(req?.headers?.['x-forwarded-proto'] || '').toLowerCase() === 'https';
+    const crossSite = isProd && process.env.CROSS_SITE_COOKIES === 'true';
+    return {
+        httpOnly: true,
+        secure: isProd && isHttps,
+        sameSite: crossSite ? 'none' : 'lax',
+        maxAge: 7 * 24 * 60 * 60 * 1000,
+    };
+};
+
 export const login = async (req, res, next) => { // FIXED: Added 'next' here
     try {
         const { email, password } = req.body;
@@ -100,6 +109,44 @@ export const login = async (req, res, next) => { // FIXED: Added 'next' here
             return next(ErrorHandller(401, 'Invalid password...'));
         }
 
+        if (user.isActive === false || user.status === 'rejected') {
+            emitSecurityAudit({
+                eventType: 'AUTH_FAILURE',
+                severity: 'HIGH',
+                actorId: user._id,
+                actorRole: user.role,
+                actorSector: user.sector,
+                targetResource: '/baseApi/UserRouter/login',
+                ipAddress: req.ip,
+                message: `Suspended or deactivated user ${email} blocked at login.`,
+            });
+            return next(ErrorHandller(403, 'Account suspended or deactivated by administration.'));
+        }
+
+        if (user.role !== 'superadmin' && (user.sectorId || user.sectorID || user.sector)) {
+            const sectorMatch = [];
+            if (user.sectorId) sectorMatch.push({ _id: user.sectorId });
+            if (user.sectorID) sectorMatch.push({ sectorID: user.sectorID });
+            if (user.sector) sectorMatch.push({ name: user.sector });
+
+            if (sectorMatch.length > 0) {
+                const assignedSector = await SectorModel.findOne({ $or: sectorMatch });
+                if (assignedSector?.status === 'inactive') {
+                    return next(
+                        ErrorHandller(
+                            403,
+                            `Department "${assignedSector.name}" is currently suspended.`
+                        )
+                    );
+                }
+                if (assignedSector && (!user.sectorId || !user.sectorID)) {
+                    user.sectorId = assignedSector._id;
+                    user.sectorID = user.sectorID || assignedSector.sectorID;
+                    await user.save();
+                }
+            }
+        }
+
         const token = generetToken(user);
         const { password: AHMED, ...rest } = user._doc; //=const rest={username ,email, role role} from user document
 
@@ -116,7 +163,7 @@ export const login = async (req, res, next) => { // FIXED: Added 'next' here
 
 
         return res.status(200)
-            .cookie('FMStoken', token, { httpOnly: true })
+            .cookie('FMStoken', token, buildAuthCookieOptions(req))
             .json({
                 success: true,
                 message: "User loged in successfully!",
@@ -136,7 +183,8 @@ export const logout = async (req, res, next) => {
         if (!myCookie) {
             return next(ErrorHandller(400, 'you are not logged in'));
         }
-        res.clearCookie('FMStoken');
+        const { maxAge: _maxAge, ...clearOpts } = buildAuthCookieOptions(req);
+        res.clearCookie('FMStoken', { ...clearOpts, path: '/' });
         return res.status(200).json({
             success: true,
             message: 'logout successfully'
@@ -153,9 +201,12 @@ export const updetProfile = async (req, res, next) => {
     try {
         const { userId } = req.params;
         const { userName, email } = req.body;
-        console.log("userName", userName)
-        console.log("email", email)
-        console.log("userId", userId)
+        const actorId = req.user?.id;
+        const actorRole = String(req.user?.role || '').toLowerCase();
+
+        if (!actorId || (String(actorId) !== String(userId) && actorRole !== 'superadmin')) {
+            return next(ErrorHandller(403, 'You can only update your own profile'));
+        }
 
         // Prepare the updates object
         const updateFields = {
@@ -197,10 +248,12 @@ export const updatePassword = async (req, res, next) => {
     try {
         const { password, newPassword } = req.body;
         const { userId } = req.params;
+        const actorId = req.user?.id;
+        const actorRole = String(req.user?.role || '').toLowerCase();
 
-        console.log("password", password);
-        console.log("newPassword", newPassword);
-        console.log("userId", userId);
+        if (!actorId || (String(actorId) !== String(userId) && actorRole !== 'superadmin')) {
+            return next(ErrorHandller(403, 'You can only change your own password'));
+        }
 
         // 1. Validate fields
         if (!password || !newPassword) {
@@ -247,7 +300,6 @@ export const updatePassword = async (req, res, next) => {
 export const forgetPassword = async (req, res, next) => {
     try {
         const { email } = req.body;
-        console.log('email for reset password...', email);
 
         if (!email) {
             return res.status(400).json({ message: "Email is required" });
@@ -278,8 +330,15 @@ export const forgetPassword = async (req, res, next) => {
             }
         });
 
-        // 4. Create the frontend link
-        const resetUrl = `http://localhost:5173/reset-password/${resetToken}`;
+        // 4. Create the frontend link dynamically from configured FRONTEND_URL or request origin
+        const clientBaseUrl = (
+            process.env.FRONTEND_URL ||
+            req.headers.origin ||
+            'http://localhost:5173'
+        )
+            .trim()
+            .replace(/\/$/, '');
+        const resetUrl = `${clientBaseUrl}/reset-password/${resetToken}`;
 
         const message = `
             <div style="font-family: Arial, sans-serif; padding: 20px; color: #333;">
@@ -292,13 +351,13 @@ export const forgetPassword = async (req, res, next) => {
 
         // 5. Send the email using your verified sender address
         await transporter.sendMail({
-            from: `Valea Software Development <${process.env.EMAIL_FROM}>`, // Verified Brevo Sender (tekisha5050@gmail.com)
+            from: `Bati City Administration <${process.env.EMAIL_FROM}>`,
             to: user.email,
             subject: 'Password Reset Link',
             html: message
         });
 
-        res.status(200).json({ message: "Password reset lin\k sent to your email successfully!" });
+        res.status(200).json({ message: "Password reset link sent to your email successfully!" });
 
     } catch (error) {
         console.error("Forgot password error:", error);
@@ -352,9 +411,6 @@ export const resetPassword = async (req, res, next) => {
 export const googleSignin = async (req, res, next) => {
     try {
         const { userName, email, profilepic } = req.body;
-        console.log('google', userName)
-        console.log('google', email)
-        console.log('google', profilepic)
 
         if (!userName || !email || !profilepic) {
             return next(ErrorHandller(400, 'all filled is requaired'))
@@ -364,11 +420,7 @@ export const googleSignin = async (req, res, next) => {
         if (user) {
             const token = generetToken(user)
             const { password: _, ...rest } = user._doc
-            return res.status(200).cookie('FMStoken', token, {
-                httpOnly: true,
-                secure: process.env.NODE_ENV === 'production',
-                sameSite: 'lax'
-            }).json({
+            return res.status(200).cookie('FMStoken', token, buildAuthCookieOptions(req)).json({
                 success: true,
                 message: 'Google sign-in was successful',
                 user: rest
@@ -388,11 +440,7 @@ export const googleSignin = async (req, res, next) => {
             const savedUser = await newUser.save()
             const { password: _, ...rest } = savedUser._doc
             const token = generetToken(savedUser)
-            return res.status(200).cookie('FMStoken', token, {
-                httpOnly: true,
-                secure: process.env.NODE_ENV === 'production',
-                sameSite: 'lax'
-            }).json({
+            return res.status(200).cookie('FMStoken', token, buildAuthCookieOptions(req)).json({
                 success: true,
                 message: 'the signUp with Google is successfully',
                 user: rest
@@ -403,6 +451,27 @@ export const googleSignin = async (req, res, next) => {
     }
 }
 
+
+// 1b. Lightweight Safe Contacts for Facebook-Style Quick Share Strip
+export const getShareContacts = async (req, res, next) => {
+    try {
+        const excludeId = req.query?.excludeId || req.user?.id || '';
+        const filter = { isActive: { $ne: false } };
+        if (excludeId && mongoose.isValidObjectId(String(excludeId))) {
+            filter._id = { $ne: excludeId };
+        }
+
+        const contacts = await UserModel.find(filter)
+            .select('_id userName profilepic role sector isVerified')
+            .sort({ isVerified: -1, updatedAt: -1 })
+            .limit(24)
+            .lean();
+
+        res.status(200).json({ success: true, contacts });
+    } catch (error) {
+        next(error);
+    }
+};
 
 // 1. Fetch all users (Restricted to 'admin' and 'superadmin')
 export const getUsers = async (req, res, next) => {
@@ -534,6 +603,8 @@ export const updateUserRole = async (req, res, next) => {
         targetUser.accountClass = role === 'user' ? 'CITIZEN' : 'MUNICIPAL_PERSONNEL';
         targetUser.sector = resolvedSectorName;
         targetUser.sectorID = resolvedSectorID;
+        targetUser.sectorId =
+            role === 'admin' && sectorDoc?._id ? sectorDoc._id : null;
 
         if (targetUser.isVerified) {
             targetUser.verificationHash = signUserVerification({
@@ -797,7 +868,13 @@ export const suspendUserAccount = async (req, res, next) => {
         const { suspended = true } = req.body;
         const user = await UserModel.findByIdAndUpdate(
             userId,
-            { $set: { status: suspended ? 'rejected' : 'approved' } },
+            {
+                $set: {
+                    status: suspended ? 'rejected' : 'approved',
+                    isActive: !suspended,
+                },
+                $inc: { tokenVersion: 1 },
+            },
             { new: true }
         ).select('-password');
 
@@ -821,6 +898,19 @@ export const suspendUserAccount = async (req, res, next) => {
             message: suspended ? 'Account suspended.' : 'Account reactivated.',
             user,
         });
+    } catch (err) {
+        return next(err);
+    }
+};
+
+// 7. Refresh authenticated session state (syncs permissions, status & sector assignment)
+export const getCurrentUserSession = async (req, res, next) => {
+    try {
+        const user = await UserModel.findById(req.user?.id).select('-password');
+        if (!user) {
+            return res.status(404).json({ success: false, message: 'User not found.' });
+        }
+        return res.status(200).json({ success: true, user });
     } catch (err) {
         return next(err);
     }

@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { HiShieldCheck, HiArrowPath, HiQueueList } from 'react-icons/hi2';
+import PaginatedListContainer from './PaginatedListContainer';
 
 const SEVERITY_STYLE = {
   INFO: 'bg-slate-800 text-slate-300 border-slate-700',
@@ -12,7 +13,7 @@ const SEVERITY_STYLE = {
 export default function SecurityAuditPanel() {
   const [severity, setSeverity] = useState('ALL');
 
-  const { data, isLoading, refetch } = useQuery({
+  const { data, isLoading, isFetching, refetch } = useQuery({
     queryKey: ['security-audit-logs', severity],
     queryFn: async () => {
       const params = new URLSearchParams();
@@ -58,10 +59,11 @@ export default function SecurityAuditPanel() {
           <button
             type="button"
             onClick={() => refetch()}
-            className="flex-1 sm:flex-none justify-center inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs text-white font-semibold cursor-pointer transition"
+            disabled={isFetching}
+            className="flex-1 sm:flex-none justify-center inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs text-white font-semibold cursor-pointer transition disabled:opacity-60 disabled:brightness-75"
           >
-            <HiArrowPath className={`w-4 h-4 ${isLoading ? 'animate-spin' : ''}`} />
-            <span>Refresh</span>
+            <HiArrowPath className={`w-4 h-4 ${isFetching ? 'animate-spin' : ''}`} />
+            <span>{isFetching ? 'Refreshing...' : 'Refresh'}</span>
           </button>
         </div>
       </div>
@@ -86,91 +88,89 @@ export default function SecurityAuditPanel() {
         </div>
       </div>
 
-      {/* Logs Table & Mobile Cards */}
-      <div className="bg-slate-900/70 border border-slate-800 rounded-2xl overflow-hidden">
-        {isLoading ? (
-          <div className="p-8 text-center text-slate-400 text-xs">Loading audit stream...</div>
-        ) : logs.length === 0 ? (
+      {/* Paginated Audit Stream */}
+      <PaginatedListContainer
+        items={logs}
+        pageSize={8}
+        filterKey={severity}
+        loading={isLoading}
+        loadingText="Loading audit stream..."
+        emptyContent={
           <div className="p-8 text-center text-slate-400 text-xs flex flex-col items-center gap-2">
             <HiQueueList className="w-6 h-6 text-slate-600" />
             <span>No security audit events recorded yet.</span>
           </div>
-        ) : (
-          <>
-            {/* Mobile Cards View (< md) */}
-            <div className="md:hidden divide-y divide-slate-800/70">
-              {logs.map((log) => (
-                <div key={`mob-${log.eventId || log._id}`} className="p-4 space-y-2.5 hover:bg-slate-800/30 transition-colors">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
+        }
+        containerClassName="bg-slate-900/70 border border-slate-800 rounded-2xl overflow-hidden shadow-xl"
+        renderMobile={(pageLogs) =>
+          pageLogs.map((log) => (
+            <div key={`mob-${log.eventId || log._id}`} className="p-4 space-y-2.5 hover:bg-slate-800/30 transition-colors">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span
+                  className={`px-2 py-0.5 rounded-md border text-[10px] font-bold ${
+                    SEVERITY_STYLE[log.severity] || SEVERITY_STYLE.INFO
+                  }`}
+                >
+                  {log.severity}
+                </span>
+                <span className="text-[10px] font-mono text-slate-400">
+                  {new Date(log.createdAt).toLocaleString()}
+                </span>
+              </div>
+
+              <p className="font-mono text-[11px] font-bold text-indigo-300 break-all">
+                {log.eventType}
+              </p>
+
+              <p className="text-xs text-slate-200 leading-relaxed break-words">
+                {log.message}
+              </p>
+
+              <div className="text-[11px] text-slate-400 pt-1">
+                Actor: <span className="text-slate-200 font-medium">{log.actorRole} {log.actorSector ? `(${log.actorSector})` : ''}</span>
+              </div>
+            </div>
+          ))
+        }
+        renderDesktop={(pageLogs) => (
+          <table className="w-full table-fixed text-left text-xs border-collapse">
+            <thead className="bg-slate-950/80 text-slate-400 uppercase text-[10px]">
+              <tr>
+                <th className="w-[11%] px-3 py-3">Severity</th>
+                <th className="w-[19%] px-3 py-3">Event Type</th>
+                <th className="w-[19%] px-3 py-3">Actor</th>
+                <th className="w-[36%] px-3 py-3">Message</th>
+                <th className="w-[15%] px-3 py-3 text-right">Timestamp</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-800/70">
+              {pageLogs.map((log) => (
+                <tr key={log.eventId || log._id} className="hover:bg-slate-800/30 align-top">
+                  <td className="px-3 py-3">
                     <span
-                      className={`px-2 py-0.5 rounded-md border text-[10px] font-bold ${
+                      className={`inline-block px-2 py-0.5 rounded-md border text-[10px] font-bold ${
                         SEVERITY_STYLE[log.severity] || SEVERITY_STYLE.INFO
                       }`}
                     >
                       {log.severity}
                     </span>
-                    <span className="text-[10px] font-mono text-slate-400">
-                      {new Date(log.createdAt).toLocaleString()}
-                    </span>
-                  </div>
-
-                  <p className="font-mono text-[11px] font-bold text-indigo-300 break-all">
+                  </td>
+                  <td className="px-3 py-3 font-mono text-[11px] text-indigo-300 break-words">
                     {log.eventType}
-                  </p>
-
-                  <p className="text-xs text-slate-200 leading-relaxed break-words">
-                    {log.message}
-                  </p>
-
-                  <div className="text-[11px] text-slate-400 pt-1">
-                    Actor: <span className="text-slate-200 font-medium">{log.actorRole} {log.actorSector ? `(${log.actorSector})` : ''}</span>
-                  </div>
-                </div>
+                  </td>
+                  <td className="px-3 py-3 text-slate-300 break-words">
+                    {log.actorRole} {log.actorSector ? `(${log.actorSector})` : ''}
+                  </td>
+                  <td className="px-3 py-3 text-slate-200 break-words leading-relaxed">{log.message}</td>
+                  <td className="px-3 py-3 text-slate-400 text-right font-mono text-[11px] break-words">
+                    {new Date(log.createdAt).toLocaleString()}
+                  </td>
+                </tr>
               ))}
-            </div>
-
-            {/* Desktop Table View (>= md) */}
-            <div className="hidden md:block overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead className="bg-slate-950/80 text-slate-400 uppercase text-[10px]">
-                  <tr>
-                    <th className="px-4 py-3">Severity</th>
-                    <th className="px-4 py-3">Event Type</th>
-                    <th className="px-4 py-3">Actor</th>
-                    <th className="px-4 py-3">Message</th>
-                    <th className="px-4 py-3">Timestamp</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-800/70">
-                  {logs.map((log) => (
-                    <tr key={log.eventId || log._id} className="hover:bg-slate-800/30">
-                      <td className="px-4 py-3">
-                        <span
-                          className={`px-2 py-0.5 rounded-md border text-[10px] font-bold ${
-                            SEVERITY_STYLE[log.severity] || SEVERITY_STYLE.INFO
-                          }`}
-                        >
-                          {log.severity}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3 font-mono text-[11px] text-indigo-300">
-                        {log.eventType}
-                      </td>
-                      <td className="px-4 py-3 text-slate-300">
-                        {log.actorRole} {log.actorSector ? `(${log.actorSector})` : ''}
-                      </td>
-                      <td className="px-4 py-3 text-slate-200 max-w-md">{log.message}</td>
-                      <td className="px-4 py-3 text-slate-400 whitespace-nowrap">
-                        {new Date(log.createdAt).toLocaleString()}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </>
+            </tbody>
+          </table>
         )}
-      </div>
+      />
     </div>
   );
 }

@@ -1,12 +1,32 @@
 import mongoose from 'mongoose';
 
+const commentReplySchema = new mongoose.Schema(
+    {
+        userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+        userName: { type: String, required: true },
+        userRole: { type: String, default: 'user' },
+        userSector: { type: String, default: '' },
+        userAvatar: { type: String, default: '' },
+        text: { type: String, required: true },
+        likes: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
+        dislikes: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
+    },
+    {
+        timestamps: true,
+    }
+);
+
 const commentSchema = new mongoose.Schema(
     {
         userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
         userName: { type: String, required: true },
         userRole: { type: String, default: 'user' },
+        userSector: { type: String, default: '' },
+        userAvatar: { type: String, default: '' },
         text: { type: String, required: true },
         likes: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
+        dislikes: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
+        replies: [commentReplySchema],
     },
     {
         timestamps: true,
@@ -51,6 +71,45 @@ const postSchema = new mongoose.Schema(
         isPinned: {
             type: Boolean,
             default: false,
+            index: true,
+        },
+        pinnedAt: {
+            type: Date,
+            default: null,
+        },
+        isRepost: {
+            type: Boolean,
+            default: false,
+            index: true,
+        },
+        originalPostId: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: 'Post',
+            default: null,
+            index: true,
+        },
+        repostNote: {
+            type: String,
+            default: '',
+            trim: true,
+        },
+        repostCount: {
+            type: Number,
+            default: 0,
+        },
+        repostedBy: [
+            {
+                type: mongoose.Schema.Types.ObjectId,
+                ref: 'UserModel',
+            },
+        ],
+        reposter: {
+            userId: { type: String, default: '' },
+            name: { type: String, default: '' },
+            role: { type: String, default: '' },
+            avatar: { type: String, default: '' },
+            sector: { type: String, default: '' },
+            sectorId: { type: mongoose.Schema.Types.ObjectId, ref: 'Sector', default: null },
         },
         tags: {
             type: [String],
@@ -116,6 +175,11 @@ const postSchema = new mongoose.Schema(
         timestamps: true,
     }
 );
+
+postSchema.index({ createdAt: -1 });
+postSchema.index({ isPinned: -1, createdAt: -1 });
+postSchema.index({ sector: 1, createdAt: -1 });
+postSchema.index({ sectorId: 1, createdAt: -1 });
 
 const Post = mongoose.model('Post', postSchema);
 export default Post;

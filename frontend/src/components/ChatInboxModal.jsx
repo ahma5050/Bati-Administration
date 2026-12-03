@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useCallback } from 'react';
+import { resolveMediaUrl } from '@/utils/media';
 import {
     HiXMark,
     HiChatBubbleLeftRight,
@@ -7,20 +8,7 @@ import {
     HiMicrophone,
 } from 'react-icons/hi2';
 
-const BACKEND_URL = 'http://localhost:5000';
-
-const resolveAvatarUrl = (url = '') => {
-    if (!url) return '';
-    if (
-        url.startsWith('http://') ||
-        url.startsWith('https://') ||
-        url.startsWith('blob:') ||
-        url.startsWith('data:')
-    ) {
-        return url;
-    }
-    return `${BACKEND_URL}${url.startsWith('/') ? '' : '/'}${url}`;
-};
+const resolveAvatarUrl = resolveMediaUrl;
 
 const getOtherParticipant = (conv, currentUserId) => {
     const participants = Array.isArray(conv?.participants) ? conv.participants : [];

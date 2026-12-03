@@ -25,5 +25,8 @@ const storySchema = new mongoose.Schema(
     { timestamps: true }
 );
 
+storySchema.index({ userId: 1, createdAt: -1 });
+storySchema.index({ sector: 1, createdAt: -1 });
+
 const Story = mongoose.model('Story', storySchema);
 export default Story;

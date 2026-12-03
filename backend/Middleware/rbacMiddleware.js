@@ -1,13 +1,14 @@
 import { emitSecurityAudit } from '../Utils/auditQueue.js';
 
 /**
- * Normalize role names across legacy ('user', 'admin', 'superadmin')
- * and enterprise spec ('CITIZEN', 'SECTOR_ADMIN', 'SUPER_ADMIN') conventions.
+ * Normalize role names across legacy ('user', 'sector_staff', 'admin', 'superadmin')
+ * and enterprise spec ('CITIZEN', 'SECTOR_STAFF', 'SECTOR_ADMIN', 'SUPER_ADMIN') conventions.
  */
 export function normalizeRole(role) {
     const raw = String(role || '').trim().toUpperCase();
     if (raw === 'SUPER_ADMIN' || raw === 'SUPERADMIN') return 'SUPER_ADMIN';
     if (raw === 'SECTOR_ADMIN' || raw === 'ADMIN') return 'SECTOR_ADMIN';
+    if (raw === 'SECTOR_STAFF') return 'SECTOR_STAFF';
     if (raw === 'CITIZEN' || raw === 'USER') return 'CITIZEN';
     return '';
 }
@@ -15,17 +16,22 @@ export function normalizeRole(role) {
 /**
  * Role-Based Access Control (RBAC) & Departmental Isolation Middleware.
  *
- * Restricts CUD operations based on user authorization tiers and validates
- * that User.sectorID / User.sector matches the target resource's sectorID / sector
- * for Sector Admins, while Super Admins retain global override.
+ * Restricts operations based on user authorization tiers, optional granular
+ * sector_staff permissions (canPublishPosts, canManageTickets, canRepost), and validates
+ * that User.sectorId / User.sectorID / User.sector matches the target resource's sector.
  *
  * @param {string[]} allowedRoles - Permitted roles (e.g. ['SECTOR_ADMIN', 'SUPER_ADMIN'])
  * @param {Object} [options]
- * @param {boolean} [options.enforceSectorMatch=true] - Enforce sector boundary for SECTOR_ADMIN
- * @param {Function} [options.resolveResourceSector] - Optional async/sync resolver (req) => { sectorID, sector }
+ * @param {boolean} [options.enforceSectorMatch=true] - Enforce sector boundary for SECTOR_ADMIN & SECTOR_STAFF
+ * @param {string|null} [options.requiredPermission=null] - Required toggle key when role === 'SECTOR_STAFF'
+ * @param {Function} [options.resolveResourceSector] - Optional async/sync resolver (req) => { sectorId, sectorID, sector }
  */
 export const requireRole = (allowedRoles = [], options = {}) => {
-    const { enforceSectorMatch = true, resolveResourceSector = null } = options;
+    const {
+        enforceSectorMatch = true,
+        requiredPermission = null,
+        resolveResourceSector = null,
+    } = options;
     const normalizedAllowed = allowedRoles.map(normalizeRole).filter(Boolean);
 
     return async (req, res, next) => {
@@ -33,6 +39,7 @@ export const requireRole = (allowedRoles = [], options = {}) => {
             const rawRole = req.user?.role || req.headers?.['x-user-role'];
             const userRole = normalizeRole(rawRole);
             const userId = req.user?.id || req.user?._id || req.headers?.['x-user-id'] || null;
+            const userSectorId = req.user?.sectorId || null;
             const userSectorID = req.user?.sectorID || req.headers?.['x-user-sector-id'] || null;
             const userSectorName = req.user?.sector || req.headers?.['x-user-sector'] || '';
 
@@ -42,7 +49,7 @@ export const requireRole = (allowedRoles = [], options = {}) => {
                     severity: 'HIGH',
                     actorId: userId,
                     actorRole: userRole || 'anonymous',
-                    actorSector: userSectorName || userSectorID,
+                    actorSector: userSectorName || userSectorID || userSectorId,
                     targetResource: req.originalUrl || req.url,
                     ipAddress: req.ip,
                     message: `Access denied: role "${rawRole || 'none'}" is not in [${normalizedAllowed.join(', ')}].`,
@@ -60,18 +67,61 @@ export const requireRole = (allowedRoles = [], options = {}) => {
                 return next();
             }
 
-            // Secondary check for Sector Admins preventing cross-department CUD operations
-            if (enforceSectorMatch && userRole === 'SECTOR_ADMIN') {
+            // Enforce active account & explicit permission toggles for internal Sector Staff
+            if (userRole === 'SECTOR_STAFF') {
+                if (req.user?.isActive === false || req.user?.status === 'rejected') {
+                    return res.status(403).json({
+                        success: false,
+                        error: 'Worker account suspended or inactive.',
+                        message: 'Worker account suspended or inactive.',
+                    });
+                }
+
+                if (requiredPermission && req.user?.permissions?.[requiredPermission] !== true) {
+                    emitSecurityAudit({
+                        eventType: 'RBAC_DENIED',
+                        severity: 'WARN',
+                        actorId: userId,
+                        actorRole: userRole,
+                        actorSector: userSectorName || userSectorID || userSectorId,
+                        targetResource: req.originalUrl || req.url,
+                        ipAddress: req.ip,
+                        message: `Sector staff denied: missing "${requiredPermission}" permission.`,
+                        metadata: {
+                            workerId: userId,
+                            workerName: req.user?.userName || '',
+                            parentSectorId: userSectorId || userSectorID,
+                            requiredPermission,
+                        },
+                    });
+
+                    return res.status(403).json({
+                        success: false,
+                        error: `Access denied: ${requiredPermission} delegation permission is disabled for your account.`,
+                        message: `Access denied: ${requiredPermission} delegation permission is disabled for your account.`,
+                    });
+                }
+            }
+
+            // Departmental isolation check for Sector Admins & Sector Staff
+            if (enforceSectorMatch && (userRole === 'SECTOR_ADMIN' || userRole === 'SECTOR_STAFF')) {
+                let targetSectorId = req.body?.sectorId || null;
                 let targetSectorID = req.body?.sectorID || req.body?.targetSectorID || null;
                 let targetSectorName = req.body?.sector || req.body?.sectorName || '';
 
                 if (typeof resolveResourceSector === 'function') {
                     const resolved = await resolveResourceSector(req);
                     if (resolved) {
+                        targetSectorId = resolved.sectorId || targetSectorId;
                         targetSectorID = resolved.sectorID || targetSectorID;
                         targetSectorName = resolved.sector || resolved.sectorName || targetSectorName;
                     }
                 }
+
+                const sectorObjIdMismatch =
+                    targetSectorId &&
+                    userSectorId &&
+                    String(targetSectorId) !== String(userSectorId);
 
                 const sectorIdMismatch =
                     targetSectorID &&
@@ -84,19 +134,21 @@ export const requireRole = (allowedRoles = [], options = {}) => {
                     String(targetSectorName).trim().toLowerCase() !==
                         String(userSectorName).trim().toLowerCase();
 
-                if (sectorIdMismatch || sectorNameMismatch) {
+                if (sectorObjIdMismatch || sectorIdMismatch || sectorNameMismatch) {
                     emitSecurityAudit({
                         eventType: 'PERMISSION_ESCALATION',
                         severity: 'CRITICAL',
                         actorId: userId,
                         actorRole: userRole,
-                        actorSector: userSectorName || userSectorID,
+                        actorSector: userSectorName || userSectorID || userSectorId,
                         targetResource: req.originalUrl || req.url,
                         ipAddress: req.ip,
-                        message: `Cross-department operation blocked: admin sector (${userSectorName || userSectorID}) attempted to modify (${targetSectorName || targetSectorID}).`,
+                        message: `Cross-department operation blocked: ${userRole} (${userSectorName || userSectorID || userSectorId}) attempted to modify (${targetSectorName || targetSectorID || targetSectorId}).`,
                         metadata: {
+                            userSectorId,
                             userSectorID,
                             userSectorName,
+                            targetSectorId,
                             targetSectorID,
                             targetSectorName,
                         },

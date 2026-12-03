@@ -1,5 +1,5 @@
 import { updateFail, updateStart, updateSuccess } from '@/redux/user/userSlice'
-import React, { useState } from 'react'
+import { useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 
 const ForgotPassword = () => {
@@ -35,11 +35,10 @@ const ForgotPassword = () => {
 
       // Fix: Send { email: emailInput.email } and remove currentUser._id since user is logged out
       const res = await fetch(`/baseApi/UserRouter/forgetpassword`, {
-        method: 'PUT', // Usually POST for forgot password requests
+        method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email: emailInput.email })
       })
-      console.log('res................forpassword', res)
       const data = await res.json()
 
       if (!res.ok) {

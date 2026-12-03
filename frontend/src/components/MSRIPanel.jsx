@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import {
   HiTrophy,
   HiStar,
@@ -15,12 +15,13 @@ import {
   useModerateRating,
 } from '@/hooks/useMSRI';
 import { useRBAC } from './withRBAC';
+import PaginatedListContainer from './PaginatedListContainer';
 
 export default function MSRIPanel() {
   const { isSuperAdmin } = useRBAC();
-  const { data: boardData, isLoading, refetch } = useLeaderboardQuery();
-  const { data: ratings = [] } = useRatingsQuery();
-  const { data: configData } = useMSRIConfigQuery(isSuperAdmin);
+  const { data: boardData, isLoading, isFetching, refetch } = useLeaderboardQuery();
+  const { data: ratings = [], isFetching: ratingsFetching, refetch: refetchRatings } = useRatingsQuery();
+  const { data: configData, refetch: refetchConfig } = useMSRIConfigQuery(isSuperAdmin);
   const updateConfig = useUpdateMSRIConfig();
   const moderateRating = useModerateRating();
 
@@ -71,11 +72,16 @@ export default function MSRIPanel() {
 
         <button
           type="button"
-          onClick={() => refetch()}
-          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-white cursor-pointer self-start sm:self-auto"
+          onClick={() => {
+            refetch();
+            refetchRatings();
+            if (isSuperAdmin) refetchConfig();
+          }}
+          disabled={isFetching || ratingsFetching}
+          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-white cursor-pointer self-start sm:self-auto disabled:opacity-60 disabled:brightness-75 transition"
         >
-          <HiArrowPath className="w-4 h-4" />
-          <span>Refresh Index</span>
+          <HiArrowPath className={`w-4 h-4 ${isFetching || ratingsFetching ? 'animate-spin' : ''}`} />
+          <span>{isFetching || ratingsFetching ? 'Refreshing...' : 'Refresh Index'}</span>
         </button>
       </div>
 
@@ -85,91 +91,88 @@ export default function MSRIPanel() {
         </div>
       )}
 
-      {/* Leaderboard Table (Responsive across Mobile/Tablet/Desktop) */}
-      <div className="bg-slate-900/70 border border-slate-800 rounded-2xl overflow-hidden">
-        {isLoading ? (
-          <div className="p-10 text-center text-slate-400 text-xs">Computing MSRI sector rankings...</div>
-        ) : (
-          <>
-            {/* Mobile Cards View (< md) */}
-            <div className="md:hidden divide-y divide-slate-800/70">
-              {leaderboard.map((row, idx) => (
-                <div key={`mob-${row.sectorID || row.sectorName}`} className="p-4 space-y-2.5 hover:bg-slate-800/30 transition-colors">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <span className="text-[11px] font-mono font-bold text-amber-400">Rank #{idx + 1}</span>
-                      <div className="font-semibold text-white text-sm leading-snug break-words">{row.sectorName}</div>
-                      <div className="text-[10px] text-slate-500 font-mono">{row.departmentCode}</div>
-                    </div>
-                    <span className="px-2.5 py-1 rounded-lg bg-indigo-500/15 border border-indigo-500/30 font-mono font-bold text-indigo-300 text-xs shrink-0">
+      {/* Paginated Leaderboard Table (Responsive across Mobile/Tablet/Desktop) */}
+      <PaginatedListContainer
+        items={leaderboard}
+        pageSize={10}
+        loading={isLoading}
+        loadingText="Computing MSRI sector rankings..."
+        emptyTitle="No MSRI sector metrics recorded yet."
+        containerClassName="bg-slate-900/70 border border-slate-800 rounded-2xl overflow-hidden shadow-xl"
+        renderMobile={(pageRows, { startIndex }) =>
+          pageRows.map((row, idx) => (
+            <div key={`mob-${row.sectorID || row.sectorName}`} className="p-4 space-y-2.5 hover:bg-slate-800/30 transition-colors">
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <span className="text-[11px] font-mono font-bold text-amber-400">Rank #{startIndex + idx + 1}</span>
+                  <div className="font-semibold text-white text-sm leading-snug break-words">{row.sectorName}</div>
+                  <div className="text-[10px] text-slate-500 font-mono">{row.departmentCode}</div>
+                </div>
+                <span className="px-2.5 py-1 rounded-lg bg-indigo-500/15 border border-indigo-500/30 font-mono font-bold text-indigo-300 text-xs shrink-0">
+                  {row.msriScore} / 100
+                </span>
+              </div>
+              <div className="grid grid-cols-3 gap-2 text-[11px] bg-slate-950/60 p-2.5 rounded-xl border border-slate-800/70">
+                <div>
+                  <span className="text-[10px] text-slate-500 block">Stars</span>
+                  <span className="inline-flex items-center gap-1 text-amber-300 font-semibold">
+                    <HiStar className="w-3 h-3" />
+                    {row.avgStars} ({row.ratingsCount})
+                  </span>
+                </div>
+                <div>
+                  <span className="text-[10px] text-slate-500 block">Velocity</span>
+                  <span className="text-slate-200 font-semibold">{row.velocityScore}%</span>
+                </div>
+                <div>
+                  <span className="text-[10px] text-slate-500 block">Sentiment</span>
+                  <span className="font-mono text-emerald-300 font-semibold">{row.avgSentiment}</span>
+                </div>
+              </div>
+            </div>
+          ))
+        }
+        renderDesktop={(pageRows, { startIndex }) => (
+          <table className="w-full table-fixed text-left text-xs border-collapse">
+            <thead className="bg-slate-950/80 text-slate-400 uppercase text-[10px]">
+              <tr>
+                <th className="w-[8%] px-3 py-3">Rank</th>
+                <th className="w-[30%] px-3 py-3">Sector</th>
+                <th className="w-[14%] px-3 py-3">MSRI Score</th>
+                <th className="w-[15%] px-3 py-3">Citizen Stars</th>
+                <th className="w-[21%] px-3 py-3">Resolution Velocity</th>
+                <th className="w-[12%] px-3 py-3 text-right">AI Sentiment</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-800/70">
+              {pageRows.map((row, idx) => (
+                <tr key={row.sectorID || row.sectorName} className="hover:bg-slate-800/30">
+                  <td className="px-3 py-3 font-mono font-bold text-amber-400">#{startIndex + idx + 1}</td>
+                  <td className="px-3 py-3 min-w-0">
+                    <div className="font-semibold text-white break-words leading-snug">{row.sectorName}</div>
+                    <div className="text-[10px] text-slate-500 font-mono truncate">{row.departmentCode}</div>
+                  </td>
+                  <td className="px-3 py-3">
+                    <span className="inline-block px-2 py-1 rounded-lg bg-indigo-500/15 border border-indigo-500/30 font-mono font-bold text-indigo-300">
                       {row.msriScore} / 100
                     </span>
-                  </div>
-                  <div className="grid grid-cols-3 gap-2 text-[11px] bg-slate-950/60 p-2.5 rounded-xl border border-slate-800/70">
-                    <div>
-                      <span className="text-[10px] text-slate-500 block">Stars</span>
-                      <span className="inline-flex items-center gap-1 text-amber-300 font-semibold">
-                        <HiStar className="w-3 h-3" />
-                        {row.avgStars} ({row.ratingsCount})
-                      </span>
-                    </div>
-                    <div>
-                      <span className="text-[10px] text-slate-500 block">Velocity</span>
-                      <span className="text-slate-200 font-semibold">{row.velocityScore}%</span>
-                    </div>
-                    <div>
-                      <span className="text-[10px] text-slate-500 block">Sentiment</span>
-                      <span className="font-mono text-emerald-300 font-semibold">{row.avgSentiment}</span>
-                    </div>
-                  </div>
-                </div>
+                  </td>
+                  <td className="px-3 py-3">
+                    <span className="inline-flex items-center gap-1 text-amber-300 font-semibold">
+                      <HiStar className="w-3.5 h-3.5 shrink-0" />
+                      <span>{row.avgStars} ({row.ratingsCount})</span>
+                    </span>
+                  </td>
+                  <td className="px-3 py-3 text-slate-300 break-words">
+                    {row.velocityScore}% ({row.resolvedTickets}/{row.totalTickets} resolved)
+                  </td>
+                  <td className="px-3 py-3 text-right font-mono text-emerald-300">{row.avgSentiment}</td>
+                </tr>
               ))}
-            </div>
-
-            {/* Desktop Table View (>= md) */}
-            <div className="hidden md:block overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead className="bg-slate-950/80 text-slate-400 uppercase text-[10px]">
-                  <tr>
-                    <th className="px-4 py-3">Rank</th>
-                    <th className="px-4 py-3">Sector</th>
-                    <th className="px-4 py-3">MSRI Score</th>
-                    <th className="px-4 py-3">Citizen Stars</th>
-                    <th className="px-4 py-3">Resolution Velocity</th>
-                    <th className="px-4 py-3">AI Sentiment</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-800/70">
-                  {leaderboard.map((row, idx) => (
-                    <tr key={row.sectorID || row.sectorName} className="hover:bg-slate-800/30">
-                      <td className="px-4 py-3 font-mono font-bold text-amber-400">#{idx + 1}</td>
-                      <td className="px-4 py-3">
-                        <div className="font-semibold text-white">{row.sectorName}</div>
-                        <div className="text-[10px] text-slate-500 font-mono">{row.departmentCode}</div>
-                      </td>
-                      <td className="px-4 py-3">
-                        <span className="px-2.5 py-1 rounded-lg bg-indigo-500/15 border border-indigo-500/30 font-mono font-bold text-indigo-300">
-                          {row.msriScore} / 100
-                        </span>
-                      </td>
-                      <td className="px-4 py-3">
-                        <span className="inline-flex items-center gap-1 text-amber-300 font-semibold">
-                          <HiStar className="w-3.5 h-3.5" />
-                          {row.avgStars} ({row.ratingsCount})
-                        </span>
-                      </td>
-                      <td className="px-4 py-3 text-slate-300">
-                        {row.velocityScore}% ({row.resolvedTickets}/{row.totalTickets} resolved)
-                      </td>
-                      <td className="px-4 py-3 font-mono text-emerald-300">{row.avgSentiment}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </>
+            </tbody>
+          </table>
         )}
-      </div>
+      />
 
       {/* Super Admin Supervisory Controls */}
       {isSuperAdmin && (
@@ -237,9 +240,17 @@ export default function MSRIPanel() {
             <button
               type="submit"
               disabled={updateConfig.isPending}
-              className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold cursor-pointer"
+              data-saving={updateConfig.isPending ? 'true' : undefined}
+              className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold cursor-pointer inline-flex items-center justify-center gap-2 disabled:opacity-60 disabled:brightness-75 disabled:cursor-not-allowed transition"
             >
-              {updateConfig.isPending ? 'Saving...' : 'Save Calibration'}
+              {updateConfig.isPending ? (
+                <>
+                  <span className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin shrink-0" />
+                  <span>Saving...</span>
+                </>
+              ) : (
+                'Save Calibration'
+              )}
             </button>
           </form>
 

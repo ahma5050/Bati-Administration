@@ -21,20 +21,22 @@ import { IoCreateOutline } from 'react-icons/io5';
 import { signOutSuccess } from '@/redux/user/userSlice';
 import VerifiedBadge from './VerifiedBadge';
 import { useTheme } from '@/context/ThemeContext';
+import { resolveMediaUrl } from '@/utils/media';
 
 const NAV_ITEMS = [
-    { label: 'Portal Home', tab: 'home', icon: HiHome, roles: ['superadmin', 'admin', 'user'], isLink: true, href: '/' },
+    { label: 'Portal Home', tab: 'home', icon: HiHome, roles: ['superadmin', 'admin', 'sector_staff', 'user'], isLink: true, href: '/' },
     { label: 'Dashboard', tab: 'dash', icon: HiChartPie, roles: ['superadmin', 'admin'] },
-    { label: 'Civic Tickets (Fixes)', tab: 'tickets', icon: HiWrenchScrewdriver, roles: ['superadmin', 'admin'] },
+    { label: 'Civic Tickets (Fixes)', tab: 'tickets', icon: HiWrenchScrewdriver, roles: ['superadmin', 'admin', 'sector_staff'], requiredPermission: 'canManageTickets' },
     { label: 'MSRI Leaderboard', tab: 'msri', icon: HiTrophy, roles: ['superadmin', 'admin'] },
-    { label: 'Create Bulletin', tab: 'create-post', icon: IoCreateOutline, roles: ['superadmin', 'admin'] },
-    { label: 'Manage Bulletins', tab: 'posts', icon: HiDocumentText, roles: ['superadmin', 'admin'] },
+    { label: 'Create Bulletin', tab: 'create-post', icon: IoCreateOutline, roles: ['superadmin', 'admin', 'sector_staff'], requiredPermission: 'canPublishPosts' },
+    { label: 'Manage Bulletins', tab: 'posts', icon: HiDocumentText, roles: ['superadmin', 'admin', 'sector_staff'], requiredPermission: 'canPublishPosts' },
+    { label: 'Manage Sector Team', tab: 'sector-team', icon: HiUsers, roles: ['superadmin', 'admin'] },
     // Restricted strictly to Kentiba Super Admin:
     { label: '20 Sectors Registry', tab: 'CreatSectore', icon: HiBuildingOffice2, roles: ['superadmin'] },
     { label: 'Citizens & Roles', tab: 'users', icon: HiUsers, roles: ['superadmin'] },
     { label: 'Security Audit Logs', tab: 'audit-logs', icon: HiShieldCheck, roles: ['superadmin'] },
-    { label: 'My Profile', tab: 'profile', icon: HiUser, roles: ['superadmin', 'admin', 'user'] },
-    { label: 'Settings', tab: 'settings', icon: HiCog, roles: ['superadmin', 'admin'] },
+    { label: 'My Profile', tab: 'profile', icon: HiUser, roles: ['superadmin', 'admin', 'sector_staff', 'user'] },
+    { label: 'Settings', tab: 'settings', icon: HiCog, roles: ['superadmin', 'admin', 'sector_staff'] },
     { label: 'Stories', tab: 'Storys', icon: HiOutlineRectangleStack, roles: ['superadmin', 'admin'] },
 ];
 
@@ -129,11 +131,19 @@ export default function SideBar({ isOpen = false, onClose = () => { } }) {
                                 ? 'Kentiba Executive Navigation'
                                 : userRole === 'admin'
                                     ? `${userSector} Terminal`
-                                    : 'Citizen Navigation'}
+                                    : userRole === 'sector_staff'
+                                        ? `Staff • ${userSector}`
+                                        : 'Citizen Navigation'}
                         </div>
 
                         <nav className="flex flex-col gap-1 min-w-0">
-                            {NAV_ITEMS.filter((item) => item.roles.includes(userRole)).map((item) => {
+                            {NAV_ITEMS.filter((item) => {
+                                if (!item.roles.includes(userRole)) return false;
+                                if (userRole === 'sector_staff' && item.requiredPermission) {
+                                    return currentUser?.permissions?.[item.requiredPermission] === true;
+                                }
+                                return true;
+                            }).map((item) => {
                                 const Icon = item.icon;
                                 if (item.isLink) {
                                     return (
@@ -176,11 +186,7 @@ export default function SideBar({ isOpen = false, onClose = () => { } }) {
                         <div className="flex items-center gap-3 px-3 py-2.5 bg-slate-50 dark:bg-slate-900/60 rounded-xl border border-slate-200 dark:border-slate-800/60 min-w-0">
                             {currentUser?.profilepic || currentUser?.profilePicture ? (
                                 <img
-                                    src={
-                                        (currentUser.profilepic || currentUser.profilePicture).startsWith('/uploads')
-                                            ? `http://localhost:5000${currentUser.profilepic || currentUser.profilePicture}`
-                                            : (currentUser.profilepic || currentUser.profilePicture)
-                                    }
+                                    src={resolveMediaUrl(currentUser.profilepic || currentUser.profilePicture)}
                                     alt="Profile"
                                     className="w-9 h-9 rounded-full object-cover border border-slate-300 dark:border-slate-700 shrink-0"
                                 />
@@ -216,7 +222,9 @@ export default function SideBar({ isOpen = false, onClose = () => { } }) {
                                         ? 'Kentiba (Super Admin)'
                                         : userRole === 'admin'
                                             ? `Admin - ${userSector}`
-                                            : 'Registered Citizen'}
+                                            : userRole === 'sector_staff'
+                                                ? `Staff • ${userSector}`
+                                                : 'Registered Citizen'}
                                 </span>
                             </div>
 

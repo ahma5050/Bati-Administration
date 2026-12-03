@@ -1031,6 +1031,7 @@
 
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useSelector } from 'react-redux';
+import { resolveMediaUrl } from '@/utils/media';
 import {
     HiChatBubbleLeftRight,
     HiTrash,
@@ -1052,20 +1053,6 @@ import {
 } from 'react-icons/hi2';
 
 const API_BASE = '/baseApi/ChatRouter';
-const MEDIA_ORIGIN = 'http://localhost:5000';
-
-const resolveMediaUrl = (url = '') => {
-    if (!url) return '';
-    if (
-        url.startsWith('http://') ||
-        url.startsWith('https://') ||
-        url.startsWith('blob:') ||
-        url.startsWith('data:')
-    ) {
-        return url;
-    }
-    return `${MEDIA_ORIGIN}${url.startsWith('/') ? '' : '/'}${url}`;
-};
 
 const formatBlockExpiry = (untilDate) => {
     if (!untilDate) return 'Permanent';
@@ -1312,15 +1299,45 @@ export default function AdminChatManagement() {
 
     const handleConfirmDelete = async () => {
         if (!deleteModal) return;
+        const targetModal = deleteModal;
+        const reasonText = deleteReason.trim();
+        const isHardDelete = hardDeleteMsg;
+        const isMsg = targetModal.type === 'message';
+        const previousConversations = conversations;
+        const previousThreadData = threadData;
+        const previousSelectedConvId = selectedConvId;
+
+        setDeleteModal(null);
+        setDeleteReason('');
+        setHardDeleteMsg(false);
+
+        if (isMsg) {
+            setThreadData((prev) => ({
+                ...prev,
+                messages: isHardDelete
+                    ? prev.messages.filter((m) => String(m._id) !== String(targetModal.id))
+                    : prev.messages.map((m) =>
+                        String(m._id) === String(targetModal.id)
+                            ? { ...m, isDeleted: true, text: 'Message removed by Super Admin' }
+                            : m
+                    )
+            }));
+        } else {
+            setConversations((prev) => prev.filter((c) => String(c._id) !== String(targetModal.id)));
+            if (String(selectedConvId) === String(targetModal.id)) {
+                setSelectedConvId(null);
+                setThreadData({ conversation: null, messages: [], reports: [] });
+            }
+        }
+
         try {
-            const isMsg = deleteModal.type === 'message';
             const query = new URLSearchParams();
-            if (deleteReason.trim()) query.set('reason', deleteReason.trim());
-            if (isMsg && hardDeleteMsg) query.set('hardDelete', 'true');
+            if (reasonText) query.set('reason', reasonText);
+            if (isMsg && isHardDelete) query.set('hardDelete', 'true');
 
             const url = isMsg
-                ? `${API_BASE}/admin/messages/${deleteModal.id}?${query.toString()}`
-                : `${API_BASE}/admin/conversations/${deleteModal.id}?${query.toString()}`;
+                ? `${API_BASE}/admin/messages/${targetModal.id}?${query.toString()}`
+                : `${API_BASE}/admin/conversations/${targetModal.id}?${query.toString()}`;
 
             const res = await fetch(url, {
                 method: 'DELETE',
@@ -1329,6 +1346,9 @@ export default function AdminChatManagement() {
 
             const data = await res.json().catch(() => ({}));
             if (!res.ok) {
+                setConversations(previousConversations);
+                setThreadData(previousThreadData);
+                setSelectedConvId(previousSelectedConvId);
                 showToast(data.message || 'Delete failed.', 'error');
                 return;
             }
@@ -1340,21 +1360,17 @@ export default function AdminChatManagement() {
             );
 
             if (isMsg) {
-                await fetchThreadMessages(selectedConvId);
-            } else if (String(selectedConvId) === String(deleteModal.id)) {
-                setSelectedConvId(null);
-                setThreadData({ conversation: null, messages: [], reports: [] });
+                void fetchThreadMessages(previousSelectedConvId);
             }
 
-            await Promise.all([fetchConversations(), fetchOverview()]);
-            if (activeSection === 'logs') await fetchAuditLogs();
+            void Promise.all([fetchConversations(), fetchOverview()]);
+            if (activeSection === 'logs') void fetchAuditLogs();
         } catch (err) {
+            setConversations(previousConversations);
+            setThreadData(previousThreadData);
+            setSelectedConvId(previousSelectedConvId);
             console.error('handleConfirmDelete error:', err);
             showToast('Error executing delete.', 'error');
-        } finally {
-            setDeleteModal(null);
-            setDeleteReason('');
-            setHardDeleteMsg(false);
         }
     };
 

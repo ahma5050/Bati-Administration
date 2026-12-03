@@ -1,13 +1,16 @@
+import fs from 'fs';
 import multer from 'multer';
 import path from 'path';
 
+const UPLOAD_DIR = path.resolve(process.cwd(), 'uploads');
+fs.mkdirSync(UPLOAD_DIR, { recursive: true });
 
 // Configure local storage (or memory storage for Cloudinary / AWS S3)
 // storage is varible contain method  multer.diskStorage() this caled by upload to create distnation where file to be saved and filename file to be saved in distnation whan it finish it give the value back to upload instance or object of multer act as multer
 
 const storage = multer.diskStorage({
     destination: (req, file, cb) => {
-        cb(null, 'uploads/'); // Ensure the 'uploads' folder exists
+        cb(null, UPLOAD_DIR); // Ensure the 'uploads' folder exists
     },
     filename: (req, file, cb) => {
         const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1e9);

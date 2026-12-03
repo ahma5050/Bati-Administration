@@ -4301,6 +4301,7 @@
 import React, { useEffect, useState, useMemo, useCallback, useRef } from 'react';
 import { useSelector } from 'react-redux';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { resolveMediaUrl } from '@/utils/media';
 import {
   HiArrowLeft,
   HiMagnifyingGlass,
@@ -4331,8 +4332,6 @@ import {
   HiArrowsPointingOut,
   HiFlag
 } from 'react-icons/hi2';
-
-const BACKEND_URL = 'http://localhost:5000';
 
 const EDIT_WINDOW_MS = 15 * 60 * 1000;         // 15 minutes
 const FORWARD_WINDOW_MS = 24 * 60 * 60 * 1000; // 24 hours
@@ -4416,20 +4415,6 @@ const formatExpiresIn = (expiresAt) => {
     return mins > 0 ? `Auto-del ${hrs}h ${mins}m` : `Auto-del ${hrs}h`;
   }
   return `Auto-del ${totalMins}m`;
-};
-
-const resolveMediaUrl = (url = '') => {
-  if (!url) return '';
-  if (
-    url.startsWith('http://') ||
-    url.startsWith('https://') ||
-    url.startsWith('blob:') ||
-    url.startsWith('data:')
-  ) {
-    return url;
-  }
-  const normalized = String(url).replace(/\\/g, '/');
-  return `${BACKEND_URL}${normalized.startsWith('/') ? '' : '/'}${normalized}`;
 };
 
 const getDownloadFilename = (src = '', type = 'image') => {
@@ -8381,7 +8366,7 @@ const ChatPage = () => {
                   </button>
 
                   {isRecording ? (
-                    <div className="flex-1 min-w-0 h-9 sm:h-10 px-3 rounded-full bg-rose-950/60 border border-rose-500/40 flex items-center justify-between gap-2">
+                    <div className="flex-1 min-w-0 h-9 sm:h-10 px-3 rounded-full bg-rose-950/60 border border-rose-500/40 flex items-center justify-between gap-2 overflow-hidden">
                       <div className="flex items-center gap-2 text-xs font-bold text-rose-200 truncate">
                         <span className="w-2.5 h-2.5 rounded-full bg-rose-500 animate-ping flex-shrink-0" />
                         <span className="truncate">

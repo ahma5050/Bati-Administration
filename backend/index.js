@@ -1,5 +1,7 @@
 import express from 'express';
 import dotenv from 'dotenv';
+import mongoose from 'mongoose';
+import fs from 'fs';
 import { DBconnection } from './Lib/DB.js';
 import UserRouter from './Route/UserRoute.js';
 import cookieParser from 'cookie-parser';
@@ -11,30 +13,126 @@ import chatRoute from './Route/chatRoute.js'
 import TicketRouter from './Route/TicketRoute.js';
 import AuditRouter from './Route/AuditRoute.js';
 import MSRIRouter from './Route/MSRIroute.js';
+import SectorStaffRoute from './Route/SectorStaffRoute.js';
+import NotificationRoute from './Route/NotificationRoute.js';
+import Post from './Model/PostModel.js';
 import { startAuditRotationScheduler } from './Utils/auditRotation.js';
 
 dotenv.config();
 const PORT = process.env.PORT || 5000;
 
 const app = express();
+app.disable('x-powered-by');
+app.set('trust proxy', 1);
 
-// 1. CRITICAL: This allows your server to read JSON bodies from Postman
-app.use(express.json()); // express accept incoming data and convert to js object and make confortable to manipulate store backe in request
-app.use(cookieParser())
+const configuredOrigins = [
+    process.env.FRONTEND_URL,
+    ...(process.env.CORS_ORIGINS || '').split(','),
+    'http://localhost:5173',
+    'http://127.0.0.1:5173',
+]
+    .map((origin) => String(origin || '').trim().replace(/\/$/, ''))
+    .filter(Boolean);
+
+const isDevPrivateNetworkOrigin = (origin) => {
+    if (process.env.NODE_ENV === 'production') return false;
+    return /^https?:\/\/(localhost|127\.0\.0\.1|192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+)(:\d+)?$/i.test(
+        origin
+    );
+};
+
+const isOriginAllowed = (origin) => {
+    if (!origin) return true;
+    const normalized = origin.replace(/\/$/, '');
+    return configuredOrigins.includes(normalized) || isDevPrivateNetworkOrigin(normalized);
+};
+
+// Lightweight security headers (zero external dependencies)
+app.use((req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader('Permissions-Policy', 'camera=(), microphone=(self), geolocation=()');
+    next();
+});
+
+// Simple sliding-window in-memory rate limiter for auth endpoints
+const authRateHits = new Map();
+const authRateLimiter = (req, res, next) => {
+    const now = Date.now();
+    const windowMs = 15 * 60 * 1000;
+    const maxAttempts = 40;
+    const ip = req.ip || req.socket?.remoteAddress || 'unknown';
+    const record = authRateHits.get(ip);
+    if (!record || now > record.resetAt) {
+        authRateHits.set(ip, { count: 1, resetAt: now + windowMs });
+        return next();
+    }
+    if (record.count >= maxAttempts) {
+        return res.status(429).json({
+            success: false,
+            message: 'Too many authentication attempts. Please wait a few minutes and try again.',
+        });
+    }
+    record.count += 1;
+    if (authRateHits.size > 2000) {
+        for (const [k, v] of authRateHits.entries()) {
+            if (now > v.resetAt) authRateHits.delete(k);
+        }
+    }
+    return next();
+};
+
+const uploadsDir = path.join(process.cwd(), 'uploads');
+fs.mkdirSync(uploadsDir, { recursive: true });
+
+// 1. CRITICAL: This allows your server to read JSON bodies
+app.use(express.json({ limit: '10mb' }));
+app.use(cookieParser());
 app.use(cors({
-    origin:'http://localhost:5173',
-    methods:['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-    credentials:true
-})) 
-app.use('/uploads', express.static(path.join(process.cwd(), 'uploads')));
+    origin: (origin, callback) => {
+        if (isOriginAllowed(origin)) {
+            return callback(null, true);
+        }
+        return callback(new Error(`CORS origin denied: ${origin}`));
+    },
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+    credentials: true,
+}));
+app.use(
+    '/uploads',
+    cors({
+        origin: (origin, callback) => callback(null, isOriginAllowed(origin)),
+        methods: ['GET', 'HEAD'],
+    }),
+    express.static(uploadsDir, { maxAge: '7d' })
+);
+
+app.get(['/healthz', '/api/health'], (req, res) => {
+    res.status(200).json({
+        ok: true,
+        service: 'bati-administration-api',
+        dbConnected: mongoose.connection.readyState === 1,
+        timestamp: new Date().toISOString(),
+    });
+});
 
 app.get('/baseApi', (req, res) => {
     res.send('hello from base api');
 });
 
+app.use('/baseApi/UserRouter/login', authRateLimiter);
+app.use('/baseApi/UserRouter/signup', authRateLimiter);
+app.use('/baseApi/UserRouter/forgetpassword', authRateLimiter);
+
 app.use('/baseApi/UserRouter', UserRouter);
 app.use('/baseApi/PostRouter', postrouter);
+app.use('/api/posts', postrouter);
 app.use('/baseApi/SectorRouter', SectorRoute);
+app.use('/baseApi/SectorStaffRouter', SectorStaffRoute);
+app.use('/api/sector-staff', SectorStaffRoute);
+app.use('/baseApi/NotificationRouter', NotificationRoute);
+app.use('/api/notifications', NotificationRoute);
 app.use('/baseApi/ChatRouter', chatRoute);
 app.use('/baseApi/TicketRouter', TicketRouter);
 app.use('/api/tickets', TicketRouter);
@@ -43,34 +141,168 @@ app.use('/api/audit', AuditRouter);
 app.use('/baseApi/MSRIRouter', MSRIRouter);
 app.use('/api/msri', MSRIRouter);
 
+// Unknown API routes return structured JSON 404 instead of falling through to HTML
+app.use(['/api', '/baseApi'], (req, res) => {
+    return res.status(404).json({
+        success: false,
+        statusCode: 404,
+        message: `API route not found: ${req.method} ${req.originalUrl}`,
+    });
+});
+
+// Production SPA serving (Docker builds copy frontend/dist into ./public)
+const publicCandidate = path.join(process.cwd(), 'public');
+const distCandidate = path.resolve(process.cwd(), '../frontend/dist');
+const spaDir = fs.existsSync(path.join(publicCandidate, 'index.html'))
+    ? publicCandidate
+    : fs.existsSync(path.join(distCandidate, 'index.html'))
+        ? distCandidate
+        : null;
+
+if (spaDir) {
+    const indexHtmlPath = path.join(spaDir, 'index.html');
+    const cachedIndexHtml = fs.readFileSync(indexHtmlPath, 'utf8');
+    const escapeHtml = (val = '') =>
+        String(val)
+            .replace(/&/g, '&amp;')
+            .replace(/"/g, '&quot;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;');
+
+    app.use(express.static(spaDir, { index: false, maxAge: '1h' }));
+    app.get(/^(?!\/(?:api|baseApi|uploads|healthz)(?:\/|$)).*/, async (req, res) => {
+        const pathMatch = req.path.match(/^\/post\/([a-fA-F0-9]{24})\/?$/);
+        const queryPost = typeof req.query.post === 'string' && /^[a-fA-F0-9]{24}$/.test(req.query.post)
+            ? req.query.post
+            : null;
+        const postId = pathMatch?.[1] || queryPost;
+
+        if (!postId || mongoose.connection.readyState !== 1) {
+            return res.sendFile(indexHtmlPath);
+        }
+
+        try {
+            const post = await Post.findById(postId)
+                .select('title sector content mediaUrl mediaUrls')
+                .lean();
+            if (!post) {
+                return res.sendFile(indexHtmlPath);
+            }
+            const ogTitle = escapeHtml(
+                `${post.title || 'Municipal Bulletin'} — ${post.sector || 'Bati City Administration'}`
+            );
+            const rawBody = String(post.content || '').trim().replace(/\s+/g, ' ');
+            const ogDesc = escapeHtml(
+                rawBody ? (rawBody.length > 180 ? `${rawBody.slice(0, 180)}...` : rawBody) : ogTitle
+            );
+            const baseOrigin = (
+                process.env.FRONTEND_URL ||
+                `${req.protocol}://${req.get('host') || 'localhost'}`
+            ).replace(/\/$/, '');
+            const canonicalUrl = escapeHtml(`${baseOrigin}/post/${postId}`);
+            const rawMediaItems = Array.isArray(post.mediaUrls) && post.mediaUrls.length > 0
+                ? post.mediaUrls
+                : post.mediaUrl
+                    ? [post.mediaUrl]
+                    : [];
+            const firstImage = rawMediaItems.find((item) =>
+                item && !/\.(mp4|webm|ogg|mov)(\?|$)/i.test(String(item))
+            );
+            const resolvedImage = firstImage
+                ? escapeHtml(
+                    /^https?:\/\//i.test(firstImage)
+                        ? firstImage
+                        : `${baseOrigin}${firstImage.startsWith('/') ? '' : '/'}${firstImage}`
+                )
+                : '';
+
+            let html = cachedIndexHtml
+                .replace(/<title>.*?<\/title>/i, `<title>${ogTitle}</title>`)
+                .replace(
+                    /<meta\s+property="og:title"\s+content="[^"]*"\s*\/?>/i,
+                    `<meta property="og:title" content="${ogTitle}" />`
+                )
+                .replace(
+                    /<meta\s+property="og:description"\s+content="[^"]*"\s*\/?>/i,
+                    `<meta property="og:description" content="${ogDesc}" />`
+                )
+                .replace(
+                    /<meta\s+property="og:url"\s+content="[^"]*"\s*\/?>/i,
+                    `<meta property="og:url" content="${canonicalUrl}" />`
+                )
+                .replace(
+                    /<meta\s+name="twitter:title"\s+content="[^"]*"\s*\/?>/i,
+                    `<meta name="twitter:title" content="${ogTitle}" />`
+                )
+                .replace(
+                    /<meta\s+name="twitter:description"\s+content="[^"]*"\s*\/?>/i,
+                    `<meta name="twitter:description" content="${ogDesc}" />`
+                );
+
+            html = resolvedImage
+                ? html
+                    .replace(
+                        /<meta\s+property="og:image"\s+content="[^"]*"\s*\/?>/i,
+                        `<meta property="og:image" content="${resolvedImage}" />`
+                    )
+                    .replace(
+                        /<meta\s+name="twitter:image"\s+content="[^"]*"\s*\/?>/i,
+                        `<meta name="twitter:image" content="${resolvedImage}" />`
+                    )
+                : html
+                    .replace(/<meta\s+property="og:image"\s+content="[^"]*"\s*\/?>\s*/i, '')
+                    .replace(/<meta\s+name="twitter:image"\s+content="[^"]*"\s*\/?>\s*/i, '');
+
+            return res.type('html').send(html);
+        } catch {
+            return res.sendFile(indexHtmlPath);
+        }
+    });
+}
 
 // 2. Error-handling middleware MUST be (err, req, res, next)
 app.use((err, req, res, next) => {
     const statusCode = err.statusCode || 500;
     const message = err.message || 'Internal Server Error';
-    console.log('error...!!!', err)
-console.log('error...!!', message)
-console.log('error...!', statusCode)
+    if (process.env.NODE_ENV !== 'production') {
+        console.error('Server error:', statusCode, message);
+    }
     return res.status(statusCode).json({
         success: false,
         statusCode,
         message
     });
-
-  
 });
 
-
-
-// 3. Connect to DB, then start server
+// 3. Connect to DB, then start server cleanly with graceful shutdown
+let server = null;
 DBconnection()
     .then(() => {
         startAuditRotationScheduler();
-        app.listen(PORT, () => console.log(`The server is running on port ${PORT}`));
+        server = app.listen(PORT, () => console.log(`The server is running on port ${PORT}`));
     })
     .catch((error) => {
-        console.log('Database connection failed:', error.message);
+        console.error('Database connection failed:', error.message);
+        process.exitCode = 1;
     });
+
+const shutdown = (signal) => {
+    console.log(`Received ${signal}. Closing HTTP server and MongoDB connection...`);
+    const finalize = () => {
+        mongoose.connection
+            .close(false)
+            .then(() => process.exit(0))
+            .catch(() => process.exit(1));
+    };
+    if (server) {
+        server.close(finalize);
+    } else {
+        finalize();
+    }
+};
+
+process.on('SIGTERM', () => shutdown('SIGTERM'));
+process.on('SIGINT', () => shutdown('SIGINT'));
 
 // js oject can.t be sent by through internet and can.t be run out of browther the run only in browther frontend 
     //nodejs is runtime inviroment it is engine that make make js object to run in server 

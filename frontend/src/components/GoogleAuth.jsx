@@ -1,14 +1,19 @@
-import React, { useEffect } from 'react'
+import { useEffect } from 'react'
 import { getAuth, GoogleAuthProvider, signInWithPopup } from 'firebase/auth';
 import { app } from '../firebase/firebase.js'
 import { useDispatch, useSelector } from 'react-redux';
 import { clearErrors, signinStart, signinSuccess, signupFail } from '@/redux/user/userSlice';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 
-const GoogleAuth = () => {
-  const { signInError, loading } = useSelector((state) => state.user)
+const GoogleAuth = ({ redirectTo = '' }) => {
+  const { signInError } = useSelector((state) => state.user)
   const dispatch = useDispatch()
   const navigate = useNavigate()
+  const location = useLocation()
+  const rawRedirect = redirectTo || new URLSearchParams(location.search).get('redirect') || '/';
+  const safeRedirect =
+    rawRedirect.startsWith('/') && !rawRedirect.startsWith('//') ? rawRedirect : '/';
+
   useEffect(() => {
     dispatch(clearErrors())
   }, [dispatch])
@@ -40,7 +45,7 @@ const GoogleAuth = () => {
       }
 
       dispatch(signinSuccess(data))
-      navigate('/');
+      navigate(safeRedirect, { replace: true });
     } catch (error) {
       dispatch(signupFail(error.message))
     }

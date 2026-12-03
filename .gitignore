@@ -21,6 +21,8 @@ Thumbs.db
 .vscode/*
 !.vscode/extensions.json
 !.vscode/launch.json
-backend/uploads/backend/uploads/ 
-backend/uploads/ 
-backend/uploads/ 
+# Uploads & generated static bundles
+backend/uploads/*
+!backend/uploads/.gitkeep
+frontend/dist/
+backend/public/

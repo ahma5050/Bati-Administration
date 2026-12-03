@@ -1,5 +1,7 @@
-import React, { useEffect, useState, useMemo, useRef } from 'react';
+import { useEffect, useState, useMemo, useRef } from 'react';
 import { useSelector } from 'react-redux';
+import { resolveMediaUrl } from '@/utils/media';
+import PaginatedListContainer from './PaginatedListContainer';
 import {
   HiFire,
   HiCalendar,
@@ -92,12 +94,6 @@ const Storys = () => {
     }
   };
 
-  const resolveMediaUrl = (url) => {
-    if (!url) return '';
-    if (url.startsWith('http://') || url.startsWith('https://') || url.startsWith('blob:')) return url;
-    return `http://localhost:5000${url.startsWith('/') ? '' : '/'}${url}`;
-  };
-
   const isVideoUrl = (url) => {
     if (!url) return false;
     const videoExtensions = ['.mp4', '.webm', '.ogg', '.mov'];
@@ -186,30 +182,43 @@ const Storys = () => {
 
   const confirmDeleteStory = async () => {
     if (!storyToDelete) return;
+    const deletedStory = storyToDelete;
+    const previousStories = storiesList;
+    const previousTotalActive = statsSummary.totalActiveStories;
+
+    setStoriesList((prev) => prev.filter((s) => s._id !== deletedStory._id));
+    setStatsSummary((prev) => ({
+      ...prev,
+      totalActiveStories: Math.max(0, prev.totalActiveStories - 1)
+    }));
+    if (selectedStory?._id === deletedStory._id) {
+      setSelectedStory(null);
+    }
+    setStoryToDelete(null);
 
     try {
-      const res = await fetch(`/baseApi/PostRouter/stories/delete/${storyToDelete._id}`, {
+      const res = await fetch(`/baseApi/PostRouter/stories/delete/${deletedStory._id}`, {
         method: 'DELETE',
         credentials: 'include'
       });
 
       if (res.ok) {
-        setStoriesList((prev) => prev.filter((s) => s._id !== storyToDelete._id));
-        setStatsSummary((prev) => ({
-          ...prev,
-          totalActiveStories: Math.max(0, prev.totalActiveStories - 1)
-        }));
-        if (selectedStory?._id === storyToDelete._id) {
-          setSelectedStory(null);
-        }
         showToast('Flash story removed.');
       } else {
+        setStoriesList(previousStories);
+        setStatsSummary((prev) => ({
+          ...prev,
+          totalActiveStories: previousTotalActive
+        }));
         showToast('Failed to delete story.');
       }
     } catch (err) {
+      setStoriesList(previousStories);
+      setStatsSummary((prev) => ({
+        ...prev,
+        totalActiveStories: previousTotalActive
+      }));
       console.error('Delete story error:', err);
-    } finally {
-      setStoryToDelete(null);
     }
   };
 
@@ -294,11 +303,11 @@ const Storys = () => {
         return (
           <div
             onClick={() => setSelectedStory(null)}
-            className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4"
+            className="fixed inset-0 z-50 bg-black/80 flex items-start sm:items-center justify-center p-2.5 sm:p-4 overflow-y-auto overscroll-contain"
           >
             <div
               onClick={(e) => e.stopPropagation()}
-              className="bg-slate-900 border border-slate-800 rounded-2xl max-w-lg w-full overflow-hidden shadow-2xl"
+              className="bg-slate-900 border border-slate-800 rounded-2xl max-w-lg w-full overflow-y-auto max-h-[92dvh] my-auto shadow-2xl"
             >
               <div className="px-4 py-3 border-b border-slate-800 flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2.5 min-w-0">
@@ -445,11 +454,11 @@ const Storys = () => {
       {storyToDelete && (
         <div
           onClick={() => setStoryToDelete(null)}
-          className="fixed inset-0 z-[60] bg-black/80 flex items-center justify-center p-4"
+          className="fixed inset-0 z-[60] bg-black/80 flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto overscroll-contain"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="bg-slate-900 border border-rose-500/30 rounded-2xl max-w-xs w-full p-5 space-y-3.5 shadow-2xl text-center"
+            className="bg-slate-900 border border-rose-500/30 rounded-2xl max-w-xs w-full p-5 space-y-3.5 shadow-2xl text-center my-auto max-h-[92dvh] overflow-y-auto"
           >
             <div className="w-10 h-10 rounded-full bg-rose-500/10 border border-rose-500/25 text-rose-400 flex items-center justify-center mx-auto">
               <HiExclamationTriangle className="w-5 h-5" />
@@ -647,177 +656,181 @@ const Storys = () => {
           </div>
         </div>
 
-        {/* Clean, Detailed Story Cards Grid */}
-        {loading ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-            {[1, 2, 3, 4].map((skeleton) => (
-              <div
-                key={skeleton}
-                className="bg-slate-950 border border-slate-800 rounded-2xl h-64 animate-pulse"
-              />
-            ))}
-          </div>
-        ) : filteredStoriesList.length === 0 ? (
-          <div className="bg-slate-950 border border-slate-800 rounded-2xl py-10 px-4 text-center space-y-2">
-            <p className="text-xs font-bold text-white">No flash stories match these filters.</p>
-            <p className="text-[11px] text-slate-400">
-              {selectedDateFilter
-                ? `Selected date: ${selectedDateFilter}`
-                : `Time window: ${TIME_FILTERS.find((t) => t.id === storyTimeFilter)?.label || 'All'}`}
-            </p>
-            {hasActiveFilters && (
-              <button
-                type="button"
-                onClick={resetFilters}
-                className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-[11px] font-bold transition cursor-pointer"
-              >
-                Reset Filters
-              </button>
-            )}
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-            {filteredStoriesList.map((st, idx) => {
-              const isOwner = String(st.userId) === String(currentUserId);
-              const canDelete = isSuperAdmin || isOwner;
-              const mediaList = getStoryMediaList(st);
-              const thumbUrl = mediaList[0] || '';
-              const isVid = isVideoUrl(thumbUrl);
-              const { views, likes, likeRate } = getStoryCounts(st);
-
-              return (
-                <article
-                  key={st._id}
-                  onClick={() => openStoryModal(st)}
-                  className="bg-slate-950 border border-slate-800 hover:border-indigo-500/50 rounded-2xl overflow-hidden shadow-lg hover:-translate-y-0.5 transition-all duration-200 flex flex-col justify-between cursor-pointer group"
+        {/* Paginated Flash Story Cards Grid */}
+        <PaginatedListContainer
+          items={filteredStoriesList}
+          pageSize={8}
+          filterKey={`${storyTimeFilter}|${selectedDateFilter}|${searchQuery}`}
+          loading={loading}
+          loadingContent={
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 p-4">
+              {[1, 2, 3, 4].map((skeleton) => (
+                <div
+                  key={skeleton}
+                  className="bg-slate-950 border border-slate-800 rounded-2xl h-64 animate-pulse"
+                />
+              ))}
+            </div>
+          }
+          emptyContent={
+            <div className="py-10 px-4 text-center space-y-2">
+              <p className="text-xs font-bold text-white">No flash stories match these filters.</p>
+              <p className="text-[11px] text-slate-400">
+                {selectedDateFilter
+                  ? `Selected date: ${selectedDateFilter}`
+                  : `Time window: ${TIME_FILTERS.find((t) => t.id === storyTimeFilter)?.label || 'All'}`}
+              </p>
+              {hasActiveFilters && (
+                <button
+                  type="button"
+                  onClick={resetFilters}
+                  className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-[11px] font-bold transition cursor-pointer"
                 >
-                  <div>
-                    {/* Media Header */}
-                    <div className="h-32 w-full bg-slate-900 border-b border-slate-800 relative overflow-hidden flex items-center justify-center">
-                      {thumbUrl ? (
-                        isVid ? (
-                          <video
-                            src={resolveMediaUrl(thumbUrl)}
-                            className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300"
-                            muted
-                          />
+                  Reset Filters
+                </button>
+              )}
+            </div>
+          }
+          containerClassName="bg-slate-950/60 border border-slate-800 rounded-2xl overflow-hidden shadow-xl"
+          renderBody={(pageStories, { startIndex }) => (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 p-4">
+              {pageStories.map((st, idx) => {
+                const isOwner = String(st.userId) === String(currentUserId);
+                const canDelete = isSuperAdmin || isOwner;
+                const mediaList = getStoryMediaList(st);
+                const thumbUrl = mediaList[0] || '';
+                const isVid = isVideoUrl(thumbUrl);
+                const { views, likes, likeRate } = getStoryCounts(st);
+
+                return (
+                  <article
+                    key={st._id}
+                    onClick={() => openStoryModal(st)}
+                    className="bg-slate-950 border border-slate-800 hover:border-indigo-500/50 rounded-2xl overflow-hidden shadow-lg hover:-translate-y-0.5 transition-all duration-200 flex flex-col justify-between cursor-pointer group"
+                  >
+                    <div>
+                      <div className="h-32 w-full bg-slate-900 border-b border-slate-800 relative overflow-hidden flex items-center justify-center">
+                        {thumbUrl ? (
+                          isVid ? (
+                            <video
+                              src={resolveMediaUrl(thumbUrl)}
+                              className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300"
+                              muted
+                            />
+                          ) : (
+                            <img
+                              src={resolveMediaUrl(thumbUrl)}
+                              alt={st.title}
+                              className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300"
+                            />
+                          )
                         ) : (
-                          <img
-                            src={resolveMediaUrl(thumbUrl)}
-                            alt={st.title}
-                            className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300"
-                          />
-                        )
-                      ) : (
-                        <div
-                          style={{
-                            backgroundImage:
-                              'radial-gradient(rgba(251, 191, 36, 0.16) 1px, transparent 1px)',
-                            backgroundSize: '12px 12px'
-                          }}
-                          className="w-full h-full bg-slate-900 flex flex-col items-center justify-center gap-1.5 text-amber-400"
-                        >
-                          <HiFire className="w-6 h-6" />
-                          <span className="text-[10px] font-mono uppercase text-slate-400">
-                            Text Briefing
-                          </span>
-                        </div>
-                      )}
-
-                      {/* Top Sector & Delete */}
-                      <div className="absolute inset-x-0 top-0 p-2 bg-black/75 flex items-center justify-between gap-1.5">
-                        <span className="inline-flex items-center gap-1 text-[10px] font-mono font-bold text-white bg-black/60 border border-white/20 px-2 py-0.5 rounded-full truncate">
-                          <HiBuildingOffice2 className="w-3 h-3 text-amber-400 flex-shrink-0" />
-                          <span className="truncate">{st.sector || 'Bureau'}</span>
-                        </span>
-
-                        {canDelete && (
-                          <button
-                            type="button"
-                            title="Delete Story"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setStoryToDelete(st);
+                          <div
+                            style={{
+                              backgroundImage:
+                                'radial-gradient(rgba(251, 191, 36, 0.16) 1px, transparent 1px)',
+                              backgroundSize: '12px 12px',
                             }}
-                            className="w-6 h-6 rounded-full bg-black/75 hover:bg-rose-600 text-white border border-white/20 flex items-center justify-center transition cursor-pointer flex-shrink-0"
+                            className="w-full h-full bg-slate-900 flex flex-col items-center justify-center gap-1.5 text-amber-400"
                           >
-                            <HiTrash className="w-3 h-3" />
-                          </button>
+                            <HiFire className="w-6 h-6" />
+                            <span className="text-[10px] font-mono uppercase text-slate-400">
+                              Text Briefing
+                            </span>
+                          </div>
+                        )}
+
+                        <div className="absolute inset-x-0 top-0 p-2 bg-black/75 flex items-center justify-between gap-1.5">
+                          <span className="inline-flex items-center gap-1 text-[10px] font-mono font-bold text-white bg-black/60 border border-white/20 px-2 py-0.5 rounded-full truncate">
+                            <HiBuildingOffice2 className="w-3 h-3 text-amber-400 flex-shrink-0" />
+                            <span className="truncate">{st.sector || 'Bureau'}</span>
+                          </span>
+
+                          {canDelete && (
+                            <button
+                              type="button"
+                              title="Delete Story"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setStoryToDelete(st);
+                              }}
+                              className="w-6 h-6 rounded-full bg-black/75 hover:bg-rose-600 text-white border border-white/20 flex items-center justify-center transition cursor-pointer flex-shrink-0"
+                            >
+                              <HiTrash className="w-3 h-3" />
+                            </button>
+                          )}
+                        </div>
+
+                        <div className="absolute bottom-2 inset-x-2 flex items-center justify-between gap-1.5">
+                          <span className="text-[10px] font-mono bg-black/75 text-white border border-white/20 px-2 py-0.5 rounded-full">
+                            {formatExactDateTime(st.createdAt)}
+                          </span>
+
+                          <div className="flex items-center gap-1">
+                            {isVid && (
+                              <span className="inline-flex items-center gap-0.5 text-[9px] font-mono font-bold bg-black/75 text-sky-300 border border-sky-400/40 px-1.5 py-0.5 rounded-full">
+                                <HiPlayCircle className="w-2.5 h-2.5" /> Vid
+                              </span>
+                            )}
+                            <span className="inline-flex items-center gap-0.5 text-[9px] font-mono font-bold bg-black/75 text-amber-300 border border-amber-400/40 px-1.5 py-0.5 rounded-full">
+                              <HiRectangleStack className="w-2.5 h-2.5" /> {mediaList.length || 1}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="p-3.5 space-y-1.5">
+                        <div className="flex items-center justify-between gap-2 text-[10px] font-mono">
+                          <span className="text-indigo-300 font-semibold">
+                            {formatTimeAgo(st.createdAt)}
+                          </span>
+                          <span className="text-emerald-400 font-bold">{likeRate}% like rate</span>
+                        </div>
+
+                        <h3 className="text-xs sm:text-sm font-extrabold text-white group-hover:text-indigo-300 transition line-clamp-1">
+                          {st.title}
+                        </h3>
+
+                        {st.content ? (
+                          <p className="text-[11px] text-slate-400 line-clamp-2 leading-relaxed">
+                            {st.content}
+                          </p>
+                        ) : (
+                          <p className="text-[11px] text-slate-500 italic">
+                            Visual / quick flash update
+                          </p>
                         )}
                       </div>
+                    </div>
 
-                      {/* Bottom Date & Slide Count Pills */}
-                      <div className="absolute bottom-2 inset-x-2 flex items-center justify-between gap-1.5">
-                        <span className="text-[10px] font-mono bg-black/75 text-white border border-white/20 px-2 py-0.5 rounded-full">
-                          {formatExactDateTime(st.createdAt)}
+                    <div className="bg-slate-900 border-t border-slate-800">
+                      <div className="px-3.5 py-2 flex items-center justify-between text-[11px] font-mono">
+                        <span className="inline-flex items-center gap-1 text-indigo-300 font-semibold">
+                          <HiEye className="w-3.5 h-3.5 text-indigo-400" />
+                          {views}
                         </span>
-
-                        <div className="flex items-center gap-1">
-                          {isVid && (
-                            <span className="inline-flex items-center gap-0.5 text-[9px] font-mono font-bold bg-black/75 text-sky-300 border border-sky-400/40 px-1.5 py-0.5 rounded-full">
-                              <HiPlayCircle className="w-2.5 h-2.5" /> Vid
-                            </span>
-                          )}
-                          <span className="inline-flex items-center gap-0.5 text-[9px] font-mono font-bold bg-black/75 text-amber-300 border border-amber-400/40 px-1.5 py-0.5 rounded-full">
-                            <HiRectangleStack className="w-2.5 h-2.5" /> {mediaList.length || 1}
-                          </span>
-                        </div>
+                        <span className="inline-flex items-center gap-1 text-rose-300 font-semibold">
+                          <HiHeart className="w-3.5 h-3.5 text-rose-400" />
+                          {likes}
+                        </span>
+                        <span className="text-[10px] text-slate-400">
+                          #{startIndex + idx + 1} &bull; {mediaList.length || 1}{' '}
+                          {mediaList.length === 1 ? 'slide' : 'slides'}
+                        </span>
+                      </div>
+                      <div className="h-1 w-full bg-slate-950">
+                        <div
+                          className="h-full bg-indigo-500 transition-all duration-300"
+                          style={{ width: `${likeRate}%` }}
+                        />
                       </div>
                     </div>
-
-                    {/* Full Information Body */}
-                    <div className="p-3.5 space-y-1.5">
-                      <div className="flex items-center justify-between gap-2 text-[10px] font-mono">
-                        <span className="text-indigo-300 font-semibold">
-                          {formatTimeAgo(st.createdAt)}
-                        </span>
-                        <span className="text-emerald-400 font-bold">{likeRate}% like rate</span>
-                      </div>
-
-                      <h3 className="text-xs sm:text-sm font-extrabold text-white group-hover:text-indigo-300 transition line-clamp-1">
-                        {st.title}
-                      </h3>
-
-                      {st.content ? (
-                        <p className="text-[11px] text-slate-400 line-clamp-2 leading-relaxed">
-                          {st.content}
-                        </p>
-                      ) : (
-                        <p className="text-[11px] text-slate-500 italic">
-                          Visual / quick flash update
-                        </p>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Footer Metrics & Engagement Bar */}
-                  <div className="bg-slate-900 border-t border-slate-800">
-                    <div className="px-3.5 py-2 flex items-center justify-between text-[11px] font-mono">
-                      <span className="inline-flex items-center gap-1 text-indigo-300 font-semibold">
-                        <HiEye className="w-3.5 h-3.5 text-indigo-400" />
-                        {views}
-                      </span>
-                      <span className="inline-flex items-center gap-1 text-rose-300 font-semibold">
-                        <HiHeart className="w-3.5 h-3.5 text-rose-400" />
-                        {likes}
-                      </span>
-                      <span className="text-[10px] text-slate-400">
-                        #{idx + 1} • {mediaList.length || 1}{' '}
-                        {mediaList.length === 1 ? 'slide' : 'slides'}
-                      </span>
-                    </div>
-                    <div className="h-1 w-full bg-slate-950">
-                      <div
-                        className="h-full bg-indigo-500 transition-all duration-300"
-                        style={{ width: `${likeRate}%` }}
-                      />
-                    </div>
-                  </div>
-                </article>
-              );
-            })}
-          </div>
-        )}
+                  </article>
+                );
+              })}
+            </div>
+          )}
+        />
       </div>
     </div>
   );

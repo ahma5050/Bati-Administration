@@ -3,6 +3,8 @@ import {
     getSectors,
     createSector,
     updateSector,
+    toggleSectorStatus,
+    seedDefaultSectors,
     deleteSector
 } from '../Controller/SectorController.js';
 import { verifyToken } from '../Utils/veriyUser.js';
@@ -21,7 +23,9 @@ const sectorImageUpload = upload.fields([
 
 // Restricted administrative endpoints (Superadmin / Admin with RBAC)
 SectorRoute.post('/create', verifyToken, requireRole(['SUPER_ADMIN'], { enforceSectorMatch: false }), sectorImageUpload, createSector);
+SectorRoute.post('/seed-defaults', verifyToken, requireRole(['SUPER_ADMIN'], { enforceSectorMatch: false }), seedDefaultSectors);
 SectorRoute.put('/update/:id', verifyToken, requireRole(['SUPER_ADMIN', 'SECTOR_ADMIN'], { enforceSectorMatch: false }), sectorImageUpload, updateSector);
+SectorRoute.patch('/status/:id', verifyToken, requireRole(['SUPER_ADMIN'], { enforceSectorMatch: false }), toggleSectorStatus);
 SectorRoute.delete('/delete/:id', verifyToken, requireRole(['SUPER_ADMIN'], { enforceSectorMatch: false }), deleteSector);
 
 export default SectorRoute;

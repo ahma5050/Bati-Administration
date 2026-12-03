@@ -17,16 +17,20 @@ import {
   HiMegaphone,
   HiClock,
   HiBuildingOffice2,
-  HiUserCircle
+  HiUserCircle,
+  HiBookmarkSquare
 } from 'react-icons/hi2';
 
 import { DEFAULT_20_SECTORS } from '@/lib/sectors';
+import { resolveMediaUrl } from '@/utils/media';
+import PaginatedListContainer from './PaginatedListContainer';
 
 const ManagPost = () => {
   // 🌟 Pull authenticated user from Redux store
   const { currentUser } = useSelector((state) => state.user);
   const currentUserId = currentUser?._id;
   const isSuperAdmin = currentUser?.isSuperAdmin || currentUser?.role === 'superadmin';
+  const canPinNotice = currentUser?.role === 'superadmin' || currentUser?.role === 'admin';
 
   const [availableSectors, setAvailableSectors] = useState(DEFAULT_20_SECTORS);
   const [posts, setPosts] = useState([]);
@@ -64,10 +68,13 @@ const ManagPost = () => {
       setLoading(true);
       setErrorMessage(null);
 
-      const res = await fetch('/baseApi/PostRouter/getall');
-      const data = await res.json();
+      const [postsRes, sectorsRes] = await Promise.all([
+        fetch('/baseApi/PostRouter/getall', { credentials: 'include', cache: 'no-store' }),
+        fetch('/baseApi/SectorRouter/getsectors', { cache: 'no-store' }).catch(() => null),
+      ]);
+      const data = await postsRes.json();
 
-      if (!res.ok) {
+      if (!postsRes.ok) {
         throw new Error(data.message || 'Failed to fetch municipal posts.');
       }
 
@@ -78,6 +85,13 @@ const ManagPost = () => {
         setPosts(allPosts);
       } else {
         setPosts(allPosts.filter((p) => String(p.userId) === String(currentUserId)));
+      }
+
+      if (sectorsRes?.ok) {
+        const sData = await sectorsRes.json().catch(() => null);
+        if (sData?.sectors?.length > 0) {
+          setAvailableSectors(sData.sectors);
+        }
       }
 
       setLoading(false);
@@ -131,28 +145,32 @@ const ManagPost = () => {
     setShowDeleteModal(true);
   };
 
-  // Confirm Delete Action
+  // Confirm Delete Action (Optimistic for instant UI response)
   const handleDeletePost = async () => {
     if (!postToDelete) return;
+    const deletedPost = postToDelete;
+    const previousPosts = posts;
+
+    setPosts((prev) => prev.filter((p) => p._id !== deletedPost._id));
+    setShowDeleteModal(false);
+    setPostToDelete(null);
 
     try {
-      const res = await fetch(`/baseApi/PostRouter/delete/${postToDelete._id}`, {
+      const res = await fetch(`/baseApi/PostRouter/delete/${deletedPost._id}`, {
         method: 'DELETE',
+        credentials: 'include',
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
 
       if (!res.ok) {
         throw new Error(data.message || 'Failed to delete post.');
       }
 
-      setPosts(posts.filter((p) => p._id !== postToDelete._id));
-      setShowDeleteModal(false);
-      setPostToDelete(null);
       setSuccessMessage('Municipal post permanently deleted.');
       setTimeout(() => setSuccessMessage(null), 3000);
     } catch (err) {
+      setPosts(previousPosts);
       setErrorMessage(err.message);
-      setShowDeleteModal(false);
       setTimeout(() => setErrorMessage(null), 4000);
     }
   };
@@ -174,7 +192,7 @@ const ManagPost = () => {
       content: post.content || '',
     });
     setEditMediaFile(null);
-    setEditMediaPreview(post.mediaUrl ? `/${post.mediaUrl}` : null);
+    setEditMediaPreview(post.mediaUrl ? resolveMediaUrl(post.mediaUrl) : null);
     setShowEditModal(true);
   };
 
@@ -229,6 +247,41 @@ const ManagPost = () => {
     }
   };
 
+  const handleTogglePin = async (post) => {
+    const nextPinned = !post.isPinned;
+    setPosts((prev) =>
+      prev.map((item) =>
+        item._id === post._id ? { ...item, isPinned: nextPinned } : item
+      )
+    );
+    try {
+      const res = await fetch(`/api/posts/${post._id}/pin`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ isPinned: nextPinned }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.message || 'Unable to change pin status.');
+
+      setPosts((prev) =>
+        prev.map((item) =>
+          item._id === post._id ? { ...item, isPinned: data.post.isPinned } : item
+        )
+      );
+      setSuccessMessage(data.message);
+      setTimeout(() => setSuccessMessage(null), 3000);
+    } catch (err) {
+      setPosts((prev) =>
+        prev.map((item) =>
+          item._id === post._id ? { ...item, isPinned: post.isPinned } : item
+        )
+      );
+      setErrorMessage(err.message);
+      setTimeout(() => setErrorMessage(null), 4000);
+    }
+  };
+
   return (
     <div className="p-1 sm:p-4 md:p-8 w-full max-w-7xl mx-auto space-y-5 sm:space-y-6 text-slate-100 font-sans selection:bg-indigo-500 selection:text-white">
 
@@ -254,10 +307,11 @@ const ManagPost = () => {
           <button
             type="button"
             onClick={fetchPosts}
-            className="w-full sm:w-auto justify-center md:self-auto px-4 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-2xl text-xs font-bold transition shadow-lg shadow-indigo-600/25 flex items-center gap-2 cursor-pointer border border-indigo-400/20 active:scale-95 shrink-0"
+            disabled={loading}
+            className="w-full sm:w-auto justify-center md:self-auto px-4 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-2xl text-xs font-bold transition shadow-lg shadow-indigo-600/25 flex items-center gap-2 cursor-pointer border border-indigo-400/20 active:scale-95 shrink-0 disabled:opacity-60 disabled:brightness-75"
           >
             <HiArrowPath className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-            <span>Sync Content</span>
+            <span>{loading ? 'Refreshing...' : 'Refresh'}</span>
           </button>
         </div>
       </div>
@@ -277,79 +331,77 @@ const ManagPost = () => {
         </div>
       )}
 
-      {/* Filter and Search Bar */}
-      <div className="bg-slate-900/90 border border-slate-800 p-3.5 sm:p-4 rounded-2xl shadow-xl flex flex-col lg:flex-row gap-3 items-stretch lg:items-center justify-between">
-        <div className="relative w-full lg:w-72 min-w-0">
-          <HiMagnifyingGlass className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-          <input
-            type="text"
-            placeholder="Search title, content, or publisher..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full bg-slate-950 border border-slate-800 rounded-xl pl-10 pr-4 py-2 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/50 transition"
-          />
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-3 lg:flex items-stretch lg:items-center gap-2.5 w-full lg:w-auto min-w-0">
-          <div className="w-full lg:w-52 min-w-0 flex items-center gap-2 bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-400">
-            <HiBuildingOffice2 className="w-3.5 h-3.5 text-indigo-400 flex-shrink-0" />
-            <select
-              value={sectorFilter}
-              onChange={(e) => setSectorFilter(e.target.value)}
-              className="w-full min-w-0 bg-transparent text-slate-200 focus:outline-none cursor-pointer font-medium truncate"
-            >
-              <option value="all">All Sectors</option>
-              {availableSectors.map((sec) => (
-                <option key={sec._id || sec.code || sec.name} value={sec.name}>
-                  {sec.name}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="w-full lg:w-40 min-w-0 flex items-center gap-2 bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-400">
-            <HiFunnel className="w-3.5 h-3.5 text-indigo-400 flex-shrink-0" />
-            <select
-              value={categoryFilter}
-              onChange={(e) => setCategoryFilter(e.target.value)}
-              className="w-full min-w-0 bg-transparent text-slate-200 focus:outline-none cursor-pointer font-medium truncate"
-            >
-              <option value="all">All Categories</option>
-              <option value="announcement">Announcement</option>
-              <option value="infrastructure">Infrastructure</option>
-              <option value="bureau">Bureau</option>
-              <option value="community">Community</option>
-              <option value="technology">IT &amp; Digital</option>
-            </select>
-          </div>
-
-          <div className="w-full lg:w-36 min-w-0 flex items-center gap-2 bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-400">
-            <HiTag className="w-3.5 h-3.5 text-amber-400 flex-shrink-0" />
-            <select
-              value={priorityFilter}
-              onChange={(e) => setPriorityFilter(e.target.value)}
-              className="w-full min-w-0 bg-transparent text-slate-200 focus:outline-none cursor-pointer font-medium truncate"
-            >
-              <option value="all">All Priorities</option>
-              <option value="standard">Standard</option>
-              <option value="urgent">Urgent</option>
-              <option value="featured">Featured</option>
-            </select>
-          </div>
-        </div>
-      </div>
-
-      {/* Main Content Table Container */}
-      <div className="bg-slate-900/90 border border-slate-800/80 rounded-2xl sm:rounded-3xl shadow-2xl overflow-hidden backdrop-blur-xl">
-        {loading ? (
-          <div className="flex flex-col items-center justify-center p-12 sm:p-16 space-y-3">
-            <div className="relative w-10 h-10">
-              <div className="absolute inset-0 rounded-full border-2 border-indigo-500/20"></div>
-              <div className="absolute inset-0 rounded-full border-2 border-indigo-500 border-t-transparent animate-spin"></div>
+      {/* Paginated Manage Bulletins Container */}
+      <PaginatedListContainer
+        items={filteredPosts}
+        pageSize={8}
+        filterKey={`${searchQuery}|${sectorFilter}|${categoryFilter}|${priorityFilter}`}
+        loading={loading}
+        loadingText="Syncing records with server..."
+        containerClassName="bg-slate-900/90 border border-slate-800/80 rounded-2xl sm:rounded-3xl shadow-2xl overflow-hidden backdrop-blur-xl"
+        toolbar={
+          <div className="bg-slate-900/90 border border-slate-800 p-3.5 sm:p-4 rounded-2xl shadow-xl flex flex-col lg:flex-row gap-3 items-stretch lg:items-center justify-between">
+            <div className="relative w-full lg:w-72 min-w-0">
+              <HiMagnifyingGlass className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                placeholder="Search title, content, or publisher..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="w-full bg-slate-950 border border-slate-800 rounded-xl pl-10 pr-4 py-2 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/50 transition"
+              />
             </div>
-            <p className="text-xs text-slate-400 font-medium tracking-wide">Syncing records with server...</p>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 lg:flex items-stretch lg:items-center gap-2.5 w-full lg:w-auto min-w-0">
+              <div className="w-full lg:w-52 min-w-0 flex items-center gap-2 bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-400">
+                <HiBuildingOffice2 className="w-3.5 h-3.5 text-indigo-400 flex-shrink-0" />
+                <select
+                  value={sectorFilter}
+                  onChange={(e) => setSectorFilter(e.target.value)}
+                  className="w-full min-w-0 bg-slate-950 text-slate-100 rounded-lg focus:outline-none cursor-pointer font-medium truncate"
+                >
+                  <option value="all" className="bg-slate-900 text-slate-100">All Sectors</option>
+                  {availableSectors.map((sec) => (
+                    <option key={sec._id || sec.code || sec.name} value={sec.name} className="bg-slate-900 text-slate-100">
+                      {sec.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="w-full lg:w-40 min-w-0 flex items-center gap-2 bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-400">
+                <HiFunnel className="w-3.5 h-3.5 text-indigo-400 flex-shrink-0" />
+                <select
+                  value={categoryFilter}
+                  onChange={(e) => setCategoryFilter(e.target.value)}
+                  className="w-full min-w-0 bg-slate-950 text-slate-100 rounded-lg focus:outline-none cursor-pointer font-medium truncate"
+                >
+                  <option value="all" className="bg-slate-900 text-slate-100">All Categories</option>
+                  <option value="announcement" className="bg-slate-900 text-slate-100">Announcement</option>
+                  <option value="infrastructure" className="bg-slate-900 text-slate-100">Infrastructure</option>
+                  <option value="bureau" className="bg-slate-900 text-slate-100">Bureau</option>
+                  <option value="community" className="bg-slate-900 text-slate-100">Community</option>
+                  <option value="technology" className="bg-slate-900 text-slate-100">IT &amp; Digital</option>
+                </select>
+              </div>
+
+              <div className="w-full lg:w-36 min-w-0 flex items-center gap-2 bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-400">
+                <HiTag className="w-3.5 h-3.5 text-amber-400 flex-shrink-0" />
+                <select
+                  value={priorityFilter}
+                  onChange={(e) => setPriorityFilter(e.target.value)}
+                  className="w-full min-w-0 bg-slate-950 text-slate-100 rounded-lg focus:outline-none cursor-pointer font-medium truncate"
+                >
+                  <option value="all" className="bg-slate-900 text-slate-100">All Priorities</option>
+                  <option value="standard" className="bg-slate-900 text-slate-100">Standard</option>
+                  <option value="urgent" className="bg-slate-900 text-slate-100">Urgent</option>
+                  <option value="featured" className="bg-slate-900 text-slate-100">Featured</option>
+                </select>
+              </div>
+            </div>
           </div>
-        ) : filteredPosts.length === 0 ? (
+        }
+        emptyContent={
           <div className="flex flex-col items-center justify-center p-12 sm:p-16 space-y-3 text-center">
             <div className="p-4 bg-slate-950 rounded-2xl border border-slate-800 text-slate-500">
               <HiDocumentText className="w-8 h-8" />
@@ -359,11 +411,9 @@ const ManagPost = () => {
               Try updating your search terms or clearing your sector/category filters to view published content.
             </p>
           </div>
-        ) : (
-          <>
-            {/* Mobile Cards View (< md) */}
-            <div className="md:hidden divide-y divide-slate-800/70">
-              {filteredPosts.map((post) => (
+        }
+        renderMobile={(pagePosts) =>
+          pagePosts.map((post) => (
                 <div key={`mob-${post._id}`} className="p-4 space-y-3 hover:bg-slate-950/40 transition-colors">
                   <div className="flex items-start gap-3">
                     <div className="relative w-14 h-14 rounded-xl bg-slate-950 border border-slate-800 overflow-hidden flex items-center justify-center shrink-0">
@@ -375,7 +425,7 @@ const ManagPost = () => {
                           </div>
                         ) : (
                           <img
-                            src={`/${post.mediaUrl}`}
+                            src={resolveMediaUrl(post.mediaUrl)}
                             alt={post.title}
                             className="w-full h-full object-cover"
                             onError={(e) => { e.target.src = 'https://via.placeholder.com/150'; }}
@@ -412,7 +462,7 @@ const ManagPost = () => {
                   <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-800/60">
                     <div className="flex items-center gap-2 min-w-0 text-[11px] text-slate-400">
                       {post.poster?.avatar ? (
-                        <img src={post.poster.avatar} alt="Poster" className="w-5 h-5 rounded-full object-cover border border-indigo-500/40 shrink-0" />
+                        <img src={resolveMediaUrl(post.poster.avatar)} alt="Poster" className="w-5 h-5 rounded-full object-cover border border-indigo-500/40 shrink-0" />
                       ) : (
                         <HiUserCircle className="w-5 h-5 text-indigo-400 shrink-0" />
                       )}
@@ -426,6 +476,20 @@ const ManagPost = () => {
                     </div>
 
                     <div className="flex items-center gap-1.5 shrink-0">
+                      {canPinNotice && !post.isRepost && (
+                        <button
+                          type="button"
+                          onClick={() => handleTogglePin(post)}
+                          className={`p-2 border rounded-xl transition cursor-pointer ${
+                            post.isPinned
+                              ? 'bg-amber-500/20 border-amber-500/40 text-amber-300'
+                              : 'bg-slate-950 hover:bg-amber-500/15 text-slate-300 hover:text-amber-300 border-slate-800'
+                          }`}
+                          title={post.isPinned ? 'Unpin Notice' : 'Pin Urgent Notice to Top'}
+                        >
+                          <HiBookmarkSquare className="w-4 h-4" />
+                        </button>
+                      )}
                       <button
                         type="button"
                         onClick={() => openEditModal(post)}
@@ -445,40 +509,38 @@ const ManagPost = () => {
                     </div>
                   </div>
                 </div>
-              ))}
-            </div>
-
-            {/* Desktop Table View (>= md) */}
-            <div className="hidden md:block overflow-x-auto">
-              <table className="w-full text-left border-collapse text-xs">
-              <thead>
-                <tr className="bg-slate-950/90 border-b border-slate-800/80 text-[10px] font-extrabold text-slate-400 uppercase tracking-widest">
-                  <th className="py-4 px-4">Preview</th>
-                  <th className="py-4 px-4">Post & Sector Info</th>
-                  <th className="py-4 px-4">Publisher Details</th>
-                  <th className="py-4 px-4">Category</th>
-                  <th className="py-4 px-4">Priority Level</th>
-                  <th className="py-4 px-4">Date</th>
-                  <th className="py-4 px-4 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-800/50">
-                {filteredPosts.map((post) => (
+          ))
+        }
+        renderDesktop={(pagePosts) => (
+          <table className="w-full table-fixed text-left border-collapse text-xs">
+            <thead>
+              <tr className="bg-slate-950/90 border-b border-slate-800/80 text-[10px] font-extrabold text-slate-400 uppercase tracking-widest">
+                <th className="w-[8%] py-3.5 px-2.5 lg:px-3">Preview</th>
+                <th className="w-[29%] py-3.5 px-2.5 lg:px-3">Post &amp; Sector Info</th>
+                <th className="w-[18%] py-3.5 px-2.5 lg:px-3">Publisher</th>
+                <th className="w-[11%] py-3.5 px-2.5 lg:px-3">Category</th>
+                <th className="w-[11%] py-3.5 px-2.5 lg:px-3">Priority</th>
+                <th className="w-[10%] py-3.5 px-2.5 lg:px-3">Date</th>
+                <th className="w-[13%] py-3.5 px-2.5 lg:px-3 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-800/50">
+              {pagePosts.map((post) => (
                   <tr
                     key={post._id}
                     className="hover:bg-slate-950/40 transition-colors group"
                   >
-                    <td className="py-4 px-4">
-                      <div className="relative w-14 h-12 rounded-xl bg-slate-950 border border-slate-800 overflow-hidden flex items-center justify-center group-hover:border-indigo-500/40 transition">
+                    <td className="py-3.5 px-3">
+                      <div className="relative w-12 h-11 rounded-xl bg-slate-950 border border-slate-800 overflow-hidden flex items-center justify-center group-hover:border-indigo-500/40 transition">
                         {post.mediaUrl ? (
                           post.mediaType === 'video' ? (
                             <div className="flex flex-col items-center justify-center text-violet-400">
-                              <HiVideoCamera className="w-5 h-5" />
+                              <HiVideoCamera className="w-4 h-4" />
                               <span className="text-[8px] font-black uppercase mt-0.5">Video</span>
                             </div>
                           ) : (
                             <img
-                              src={`/${post.mediaUrl}`}
+                              src={resolveMediaUrl(post.mediaUrl)}
                               alt={post.title}
                               className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
                               onError={(e) => { e.target.src = 'https://via.placeholder.com/150'; }}
@@ -490,66 +552,80 @@ const ManagPost = () => {
                       </div>
                     </td>
 
-                    <td className="py-4 px-4 space-y-1 max-w-xs">
-                      <p className="font-bold text-white text-xs truncate group-hover:text-indigo-300 transition">
+                    <td className="py-3.5 px-3 space-y-1 min-w-0">
+                      <p className="font-bold text-white text-xs group-hover:text-indigo-300 transition line-clamp-2 break-words leading-snug">
                         {post.title}
                       </p>
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        <span className="px-2 py-0.5 bg-indigo-950/80 border border-indigo-800/60 rounded text-[9px] font-bold text-indigo-300">
+                      <div className="flex items-center gap-1 flex-wrap">
+                        <span className="px-2 py-0.5 bg-indigo-950/80 border border-indigo-800/60 rounded text-[9px] font-bold text-indigo-300 break-words max-w-full">
                           {post.sector || 'Administration'}
                         </span>
-                        <span className="text-[9px] text-slate-500 font-mono bg-slate-950 px-1.5 py-0.5 rounded border border-slate-800">
+                        <span className="text-[9px] text-slate-500 font-mono bg-slate-950 px-1.5 py-0.5 rounded border border-slate-800 truncate max-w-full">
                           /{post.slug}
                         </span>
                       </div>
                     </td>
 
-                    <td className="py-4 px-4">
-                      <div className="flex items-center gap-2">
+                    <td className="py-3.5 px-3 min-w-0">
+                      <div className="flex items-center gap-2 min-w-0">
                         {post.poster?.avatar ? (
-                          <img src={post.poster.avatar} alt="Poster" className="w-6 h-6 rounded-full object-cover border border-indigo-500/40 flex-shrink-0" />
+                          <img src={resolveMediaUrl(post.poster.avatar)} alt="Poster" className="w-6 h-6 rounded-full object-cover border border-indigo-500/40 shrink-0" />
                         ) : (
-                          <HiUserCircle className="w-6 h-6 text-indigo-400 flex-shrink-0" />
+                          <HiUserCircle className="w-6 h-6 text-indigo-400 shrink-0" />
                         )}
-                        <div className="flex flex-col">
-                          <span className="font-bold text-white text-[11px] truncate max-w-[120px]">
+                        <div className="flex flex-col min-w-0 flex-1">
+                          <span className="font-bold text-white text-[11px] truncate">
                             {post.poster?.name || 'Municipal Admin'}
                           </span>
-                          <span className="text-[9px] text-slate-400 truncate max-w-[120px]">
+                          <span className="text-[9px] text-slate-400 truncate">
                             {post.poster?.role || 'Official Publisher'}
                           </span>
                         </div>
                       </div>
                     </td>
 
-                    <td className="py-4 px-4">
-                      <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-indigo-500/10 border border-indigo-500/20 text-indigo-300 font-semibold text-[11px] rounded-lg capitalize">
+                    <td className="py-3.5 px-3">
+                      <span className="inline-flex items-center gap-1 px-2 py-1 bg-indigo-500/10 border border-indigo-500/20 text-indigo-300 font-semibold text-[10px] rounded-lg capitalize break-words">
                         {post.category}
                       </span>
                     </td>
 
-                    <td className="py-4 px-4">
-                      <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold capitalize border ${post.priority === 'urgent'
+                    <td className="py-3.5 px-3">
+                      <span className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-bold capitalize border ${post.priority === 'urgent'
                         ? 'bg-rose-500/10 text-rose-400 border-rose-500/20 shadow-sm shadow-rose-500/10'
                         : post.priority === 'featured'
                           ? 'bg-amber-500/10 text-amber-400 border-amber-500/20 shadow-sm shadow-amber-500/10'
                           : 'bg-slate-800/80 text-slate-300 border-slate-700/80'
                         }`}>
-                        <span className={`w-1.5 h-1.5 rounded-full ${post.priority === 'urgent' ? 'bg-rose-400 animate-pulse' : post.priority === 'featured' ? 'bg-amber-400' : 'bg-slate-400'
+                        <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${post.priority === 'urgent' ? 'bg-rose-400 animate-pulse' : post.priority === 'featured' ? 'bg-amber-400' : 'bg-slate-400'
                           }`}></span>
                         {post.priority}
                       </span>
                     </td>
 
-                    <td className="py-4 px-4 text-slate-400 text-[11px] font-mono whitespace-nowrap">
-                      <div className="flex items-center gap-1.5">
-                        <HiClock className="w-3.5 h-3.5 text-slate-500" />
+                    <td className="py-3.5 px-3 text-slate-400 text-[10px] font-mono break-words">
+                      <div className="flex items-center gap-1">
+                        <HiClock className="w-3.5 h-3.5 text-slate-500 shrink-0" />
                         <span>{new Date(post.createdAt).toLocaleDateString()}</span>
                       </div>
                     </td>
 
-                    <td className="py-4 px-4 text-right">
-                      <div className="flex items-center justify-end gap-1.5">
+                    <td className="py-3.5 px-3 text-right">
+                      <div className="flex flex-wrap items-center justify-end gap-1">
+                        {canPinNotice && !post.isRepost && (
+                          <button
+                            type="button"
+                            onClick={() => handleTogglePin(post)}
+                            className={`p-2 border rounded-xl transition cursor-pointer shadow-sm active:scale-95 ${
+                              post.isPinned
+                                ? 'bg-amber-500/20 border-amber-500/40 text-amber-300'
+                                : 'bg-slate-950 hover:bg-amber-500/15 text-slate-300 hover:text-amber-300 border-slate-800'
+                            }`}
+                            title={post.isPinned ? 'Unpin Notice' : 'Pin Notice to Top'}
+                          >
+                            <HiBookmarkSquare className="w-4 h-4" />
+                          </button>
+                        )}
                         <button
                           type="button"
                           onClick={() => openEditModal(post)}
@@ -570,13 +646,11 @@ const ManagPost = () => {
                       </div>
                     </td>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          </>
+              ))}
+            </tbody>
+          </table>
         )}
-      </div>
+      />
 
       {/* --- DELETE CONFIRMATION MODAL --- */}
       {showDeleteModal && (
@@ -779,9 +853,17 @@ const ManagPost = () => {
                 <button
                   type="submit"
                   disabled={editLoading}
-                  className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-lg shadow-indigo-600/25 transition cursor-pointer disabled:opacity-50 active:scale-95 text-center"
+                  data-saving={editLoading ? 'true' : undefined}
+                  className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-lg shadow-indigo-600/25 transition cursor-pointer inline-flex items-center justify-center gap-2 disabled:opacity-60 disabled:brightness-75 disabled:cursor-not-allowed active:scale-95 text-center"
                 >
-                  {editLoading ? 'Saving Changes...' : 'Save Changes'}
+                  {editLoading ? (
+                    <>
+                      <span className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin shrink-0" />
+                      <span>Saving...</span>
+                    </>
+                  ) : (
+                    'Save Changes'
+                  )}
                 </button>
               </div>
             </form>

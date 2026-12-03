@@ -20,6 +20,7 @@ import {
   HiClock,
 } from 'react-icons/hi2';
 import Profile from '@/pages/Profile';
+import PaginatedListContainer from './PaginatedListContainer';
 import { useTheme } from '@/context/ThemeContext';
 import { signOutSuccess } from '@/redux/user/userSlice';
 
@@ -91,6 +92,7 @@ const Setting = () => {
   const [activeTab, setActiveTab] = useState('profile');
   const [statusBanner, setStatusBanner] = useState('');
   const [loggingOut, setLoggingOut] = useState(false);
+  const [savingPrefs, setSavingPrefs] = useState(false);
 
   const [preferences, setPreferences] = useState(() => {
     try {
@@ -215,12 +217,15 @@ const Setting = () => {
   };
 
   const handleSavePreferences = () => {
+    setSavingPrefs(true);
     try {
       localStorage.setItem(prefKey, JSON.stringify(preferences));
       appendLocalAudit('PREFERENCES_UPDATED', 'Updated notification & display preferences', 'INFO');
       showNotice('Preferences saved for your account!');
     } catch {
       showNotice('Unable to persist preferences in this browser.');
+    } finally {
+      setTimeout(() => setSavingPrefs(false), 350);
     }
   };
 
@@ -484,9 +489,18 @@ const Setting = () => {
                 <button
                   type="button"
                   onClick={handleSavePreferences}
-                  className="w-full sm:w-auto px-5 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold rounded-xl shadow-lg shadow-indigo-600/20 transition cursor-pointer"
+                  disabled={savingPrefs}
+                  data-saving={savingPrefs ? 'true' : undefined}
+                  className="w-full sm:w-auto px-5 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold rounded-xl shadow-lg shadow-indigo-600/20 transition cursor-pointer inline-flex items-center justify-center gap-2 disabled:opacity-60 disabled:brightness-75 disabled:cursor-not-allowed"
                 >
-                  Save Preferences
+                  {savingPrefs ? (
+                    <>
+                      <span className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin shrink-0" />
+                      <span>Saving...</span>
+                    </>
+                  ) : (
+                    'Save Preferences'
+                  )}
                 </button>
               </div>
             </div>
@@ -605,10 +619,11 @@ const Setting = () => {
                   <button
                     type="button"
                     onClick={() => loadAuditLogs(severityFilter)}
-                    className="px-3 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold rounded-xl transition flex items-center gap-1.5 cursor-pointer"
+                    disabled={auditLoading}
+                    className="px-3 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold rounded-xl transition flex items-center gap-1.5 cursor-pointer disabled:opacity-60 disabled:brightness-75"
                   >
                     <HiArrowPath className={`w-4 h-4 ${auditLoading ? 'animate-spin' : ''}`} />
-                    <span>Refresh</span>
+                    <span>{auditLoading ? 'Refreshing...' : 'Refresh'}</span>
                   </button>
 
                   <button
@@ -622,76 +637,70 @@ const Setting = () => {
                 </div>
               </div>
 
-              <div className="bg-slate-950/60 border border-slate-800 rounded-2xl overflow-hidden">
-                {auditLoading ? (
-                  <div className="p-8 text-center text-xs text-slate-400">Syncing audit trail...</div>
-                ) : auditLogs.length === 0 ? (
-                  <div className="p-8 text-center text-xs text-slate-400">
-                    No audit entries matched this severity filter.
-                  </div>
-                ) : (
-                  <>
-                    {/* Mobile Audit Cards (< md) */}
-                    <div className="md:hidden divide-y divide-slate-800/70">
-                      {auditLogs.map((log) => (
-                        <div key={`mob-${log.id}`} className="p-4 space-y-2">
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            <span className="font-mono text-[11px] font-bold text-indigo-300 break-all">
-                              {log.eventType}
-                            </span>
+              <PaginatedListContainer
+                items={auditLogs}
+                pageSize={8}
+                filterKey={severityFilter}
+                loading={auditLoading}
+                loadingText="Syncing audit trail..."
+                emptyTitle="No audit entries matched this severity filter."
+                containerClassName="bg-slate-950/60 border border-slate-800 rounded-2xl overflow-hidden shadow-xl"
+                renderMobile={(pageLogs) =>
+                  pageLogs.map((log) => (
+                    <div key={`mob-${log.id}`} className="p-4 space-y-2">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="font-mono text-[11px] font-bold text-indigo-300 break-all">
+                          {log.eventType}
+                        </span>
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                          <HiShieldCheck className="w-3 h-3" />
+                          {log.status || log.severity}
+                        </span>
+                      </div>
+                      <p className="text-xs text-slate-200 break-words leading-relaxed">{log.message}</p>
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] text-slate-400 pt-1">
+                        <span>Actor: {log.actor}</span>
+                        <span className="font-mono">
+                          {log.createdAt ? new Date(log.createdAt).toLocaleString() : 'Recent'}
+                        </span>
+                      </div>
+                    </div>
+                  ))
+                }
+                renderDesktop={(pageLogs) => (
+                  <table className="w-full table-fixed text-left text-xs border-collapse">
+                    <thead>
+                      <tr className="bg-slate-950 border-b border-slate-800 text-slate-400 uppercase tracking-wider font-semibold text-[10px]">
+                        <th className="w-[18%] px-3 py-3">Event Type</th>
+                        <th className="w-[16%] px-3 py-3">Actor</th>
+                        <th className="w-[37%] px-3 py-3">Details</th>
+                        <th className="w-[17%] px-3 py-3">Timestamp</th>
+                        <th className="w-[12%] px-3 py-3 text-right">Status</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-800/60 text-slate-300 text-[11px]">
+                      {pageLogs.map((log) => (
+                        <tr key={log.id} className="hover:bg-slate-800/30 transition-colors align-top">
+                          <td className="px-3 py-3 font-mono font-semibold text-indigo-300 break-words">
+                            {log.eventType}
+                          </td>
+                          <td className="px-3 py-3 text-slate-300 break-words">{log.actor}</td>
+                          <td className="px-3 py-3 text-slate-200 break-words leading-relaxed">{log.message}</td>
+                          <td className="px-3 py-3 text-slate-400 font-mono break-words">
+                            {log.createdAt ? new Date(log.createdAt).toLocaleString() : 'Recent'}
+                          </td>
+                          <td className="px-3 py-3 text-right">
                             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-                              <HiShieldCheck className="w-3 h-3" />
+                              <HiCheckCircle className="w-3 h-3 shrink-0" />
                               {log.status || log.severity}
                             </span>
-                          </div>
-                          <p className="text-xs text-slate-200 break-words leading-relaxed">{log.message}</p>
-                          <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] text-slate-400 pt-1">
-                            <span>Actor: {log.actor}</span>
-                            <span className="font-mono">
-                              {log.createdAt ? new Date(log.createdAt).toLocaleString() : 'Recent'}
-                            </span>
-                          </div>
-                        </div>
+                          </td>
+                        </tr>
                       ))}
-                    </div>
-
-                    {/* Desktop Audit Table (>= md) */}
-                    <div className="hidden md:block overflow-x-auto">
-                      <table className="w-full text-left text-xs border-collapse">
-                        <thead>
-                          <tr className="bg-slate-950 border-b border-slate-800 text-slate-400 uppercase tracking-wider font-semibold text-[10px]">
-                            <th className="px-4 py-3">Event Type</th>
-                            <th className="px-4 py-3">Actor</th>
-                            <th className="px-4 py-3">Details</th>
-                            <th className="px-4 py-3">Timestamp</th>
-                            <th className="px-4 py-3 text-right">Status</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-800/60 text-slate-300 text-[11px]">
-                          {auditLogs.map((log) => (
-                            <tr key={log.id} className="hover:bg-slate-800/30 transition-colors">
-                              <td className="px-4 py-3 font-mono font-semibold text-indigo-300">
-                                {log.eventType}
-                              </td>
-                              <td className="px-4 py-3 text-slate-300">{log.actor}</td>
-                              <td className="px-4 py-3 text-slate-200 max-w-md">{log.message}</td>
-                              <td className="px-4 py-3 text-slate-400 whitespace-nowrap font-mono">
-                                {log.createdAt ? new Date(log.createdAt).toLocaleString() : 'Recent'}
-                              </td>
-                              <td className="px-4 py-3 text-right">
-                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-                                  <HiCheckCircle className="w-3 h-3" />
-                                  {log.status || log.severity}
-                                </span>
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  </>
+                    </tbody>
+                  </table>
                 )}
-              </div>
+              />
             </div>
           )}
         </div>

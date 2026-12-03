@@ -1,5 +1,7 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
 import { useSelector } from 'react-redux';
+import { resolveMediaUrl } from '@/utils/media';
+import PaginatedListContainer from './PaginatedListContainer';
 import {
     HiBuildingOffice2,
     HiTrash,
@@ -8,16 +10,14 @@ import {
     HiCheckCircle,
     HiXMark,
     HiExclamationTriangle,
-    HiSparkles,
     HiMagnifyingGlass,
     HiPlus,
     HiPhone,
     HiEnvelope,
     HiUser,
     HiMapPin,
-    HiChevronLeft,
-    HiChevronRight,
-    HiShieldExclamation
+    HiShieldExclamation,
+    HiNoSymbol,
 } from 'react-icons/hi2';
 
 const CreatSectore = () => {
@@ -26,16 +26,13 @@ const CreatSectore = () => {
     const isSuperAdmin = currentUser?.isSuperAdmin || currentUser?.role === 'superadmin';
 
     const [offices, setOffices] = useState([]);
-    const [loading, setLoading] = useState(true);
+    const [loading, setLoading] = useState(() => Boolean(isSuperAdmin));
     const [errorMessage, setErrorMessage] = useState(null);
     const [successMessage, setSuccessMessage] = useState(null);
 
     // Search & Filter State
     const [searchTerm, setSearchTerm] = useState('');
-
-    // Pagination States
-    const [currentPage, setCurrentPage] = useState(1);
-    const itemsPerPage = 5; // Exactly 5 rows per page to avoid overflow
+    const [itemsPerPage, setItemsPerPage] = useState(8);
 
     // Modal States
     const [showAddModal, setShowAddModal] = useState(false);
@@ -63,15 +60,18 @@ const CreatSectore = () => {
     const [actionLoading, setActionLoading] = useState(false);
 
     // Fetch Sector Offices from Backend (Restricted to Super Admin)
-    const fetchOffices = async () => {
+    const fetchOffices = useCallback(async ({ showSpinner = true } = {}) => {
         if (!isSuperAdmin) return;
 
         try {
-            setLoading(true);
+            if (showSpinner) {
+                setLoading(true);
+            }
             setErrorMessage(null);
 
             const res = await fetch('/baseApi/SectorRouter/getsectors', {
                 credentials: 'include',
+                cache: 'no-store',
             });
             const data = await res.json();
 
@@ -85,14 +85,39 @@ const CreatSectore = () => {
         } finally {
             setLoading(false);
         }
-    };
+    }, [isSuperAdmin]);
 
     useEffect(() => {
-        if (isSuperAdmin) {
-            fetchOffices();
-        } else {
-            setLoading(false);
+        let cancelled = false;
+        if (!isSuperAdmin) {
+            return undefined;
         }
+        (async () => {
+            try {
+                const res = await fetch('/baseApi/SectorRouter/getsectors', {
+                    credentials: 'include',
+                });
+                const data = await res.json();
+                if (!res.ok) {
+                    throw new Error(data.message || 'Failed to fetch sector offices.');
+                }
+                if (!cancelled) {
+                    setOffices(data.sectors || data);
+                    setErrorMessage(null);
+                }
+            } catch (err) {
+                if (!cancelled) {
+                    setErrorMessage(err.message || 'An unexpected error occurred.');
+                }
+            } finally {
+                if (!cancelled) {
+                    setLoading(false);
+                }
+            }
+        })();
+        return () => {
+            cancelled = true;
+        };
     }, [isSuperAdmin]);
 
     // Filter Offices based on search
@@ -106,16 +131,29 @@ const CreatSectore = () => {
         );
     }, [offices, searchTerm]);
 
-    // Reset to page 1 when search changes
-    useEffect(() => {
-        setCurrentPage(1);
-    }, [searchTerm]);
-
-    // Pagination Calculations
-    const indexOfLastItem = currentPage * itemsPerPage;
-    const indexOfFirstItem = indexOfLastItem - itemsPerPage;
-    const currentOffices = filteredOffices.slice(indexOfFirstItem, indexOfLastItem);
-    const totalPages = Math.ceil(filteredOffices.length / itemsPerPage);
+    // Seed / restore missing default 20 municipal sectors
+    const handleSeedDefaultSectors = async () => {
+        if (!isSuperAdmin) return;
+        try {
+            setActionLoading(true);
+            const res = await fetch('/baseApi/SectorRouter/seed-defaults', {
+                method: 'POST',
+                credentials: 'include',
+            });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.message || 'Failed to sync default sectors.');
+            if (Array.isArray(data.sectors)) {
+                setOffices(data.sectors);
+            }
+            setSuccessMessage(data.message || 'Official 20 sectors synced.');
+            setTimeout(() => setSuccessMessage(null), 3500);
+        } catch (err) {
+            setErrorMessage(err.message);
+            setTimeout(() => setErrorMessage(null), 4000);
+        } finally {
+            setActionLoading(false);
+        }
+    };
 
     // Handle Create / Add Sector Office
     const handleCreateOffice = async (e) => {
@@ -203,13 +241,7 @@ const CreatSectore = () => {
         });
         const imgUrl = office.profileImage || office.profilePic || '';
         setProfileFile(null);
-        setProfilePreview(
-            imgUrl
-                ? imgUrl.startsWith('http')
-                    ? imgUrl
-                    : `http://localhost:5000${imgUrl}`
-                : ''
-        );
+        setProfilePreview(imgUrl ? resolveMediaUrl(imgUrl) : '');
         setShowEditModal(true);
     };
 
@@ -266,32 +298,73 @@ const CreatSectore = () => {
         }
     };
 
-    // Handle Delete Office
+    // Handle Delete Office (Optimistic for instant UI response)
     const handleDeleteOffice = async () => {
         if (!officeToDelete || !isSuperAdmin) return;
+        const deletedOffice = officeToDelete;
+        const previousOffices = offices;
+
+        setOffices((prev) => prev.filter((o) => o._id !== deletedOffice._id));
+        setShowDeleteModal(false);
+        setOfficeToDelete(null);
 
         try {
-            setActionLoading(true);
-            const res = await fetch(`/baseApi/SectorRouter/delete/${officeToDelete._id}`, {
+            const res = await fetch(`/baseApi/SectorRouter/delete/${deletedOffice._id}`, {
                 method: 'DELETE',
                 credentials: 'include',
             });
-            const data = await res.json();
+            const data = await res.json().catch(() => ({}));
 
             if (!res.ok) {
                 throw new Error(data.message || 'Failed to delete sector office.');
             }
 
-            setOffices(offices.filter((o) => o._id !== officeToDelete._id));
-            setShowDeleteModal(false);
-            setOfficeToDelete(null);
             setSuccessMessage('Sector office deleted permanently.');
             setTimeout(() => setSuccessMessage(null), 3000);
         } catch (err) {
+            setOffices(previousOffices);
             setErrorMessage(err.message);
             setTimeout(() => setErrorMessage(null), 4000);
-        } finally {
-            setActionLoading(false);
+        }
+    };
+
+    // Toggle Sector Active / Suspended Status (Safety Switch + Session Cascade)
+    const handleToggleSectorStatus = async (office) => {
+        if (!office || !isSuperAdmin) return;
+        const nextStatus = office.status === 'inactive' ? 'active' : 'inactive';
+        if (
+            nextStatus === 'inactive' &&
+            !window.confirm(
+                `Suspend "${office.name}"? All Sector Admin and Sector Staff active sessions for this department will be immediately invalidated.`
+            )
+        ) {
+            return;
+        }
+        const prevStatus = office.status;
+        setOffices((prev) =>
+            prev.map((item) => (item._id === office._id ? { ...item, status: nextStatus } : item))
+        );
+        try {
+            const res = await fetch(`/baseApi/SectorRouter/status/${office._id}`, {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                credentials: 'include',
+                body: JSON.stringify({ status: nextStatus }),
+            });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.message || 'Failed to update sector status.');
+
+            setOffices((prev) =>
+                prev.map((item) => (item._id === office._id ? data.sector : item))
+            );
+            setSuccessMessage(data.message);
+            setTimeout(() => setSuccessMessage(null), 4000);
+        } catch (err) {
+            setOffices((prev) =>
+                prev.map((item) => (item._id === office._id ? { ...item, status: prevStatus } : item))
+            );
+            setErrorMessage(err.message);
+            setTimeout(() => setErrorMessage(null), 4000);
         }
     };
 
@@ -340,13 +413,25 @@ const CreatSectore = () => {
                         </div>
 
                         <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 w-full md:w-auto">
+                            {offices.length < 20 && (
+                                <button
+                                    type="button"
+                                    disabled={actionLoading}
+                                    onClick={handleSeedDefaultSectors}
+                                    className="flex-1 sm:flex-none justify-center px-3.5 py-2.5 sm:py-2 bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 text-emerald-300 rounded-2xl text-xs font-bold transition shadow-lg flex items-center gap-2 cursor-pointer disabled:opacity-50"
+                                >
+                                    <HiBuildingOffice2 className="w-4 h-4 shrink-0" />
+                                    <span>Seed 20 Sectors</span>
+                                </button>
+                            )}
                             <button
                                 type="button"
-                                onClick={fetchOffices}
-                                className="flex-1 sm:flex-none justify-center px-3.5 py-2.5 sm:py-2 bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-200 rounded-2xl text-xs font-bold transition shadow-lg flex items-center gap-2 cursor-pointer"
+                                onClick={() => fetchOffices({ showSpinner: true })}
+                                disabled={loading}
+                                className="flex-1 sm:flex-none justify-center px-3.5 py-2.5 sm:py-2 bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-200 rounded-2xl text-xs font-bold transition shadow-lg flex items-center gap-2 cursor-pointer disabled:opacity-60 disabled:brightness-75"
                             >
                                 <HiArrowPath className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-                                <span>Sync</span>
+                                <span>{loading ? 'Refreshing...' : 'Refresh'}</span>
                             </button>
                             <button
                                 type="button"
@@ -390,56 +475,90 @@ const CreatSectore = () => {
                         <span>{errorMessage}</span>
                     </div>
                 )}
-
-                {/* Toolbar / Search Bar */}
-                <div className="bg-slate-900/90 border border-slate-800 p-3.5 rounded-2xl shadow-xl flex items-center justify-between">
-                    <div className="relative w-full sm:w-80">
-                        <HiMagnifyingGlass className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-                        <input
-                            type="text"
-                            placeholder="Search by name, code, or head..."
-                            value={searchTerm}
-                            onChange={(e) => setSearchTerm(e.target.value)}
-                            className="w-full bg-slate-950 border border-slate-800 rounded-xl pl-10 pr-4 py-2 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/50 transition"
-                        />
-                    </div>
-                    <div className="text-xs text-slate-400 font-semibold hidden sm:block">
-                        Total Matching: <span className="text-indigo-400 font-bold">{filteredOffices.length}</span>
-                    </div>
-                </div>
             </div>
 
-            {/* --- STRICT NON-SCROLLABLE TABLE CONTAINER --- */}
-            <div className="bg-slate-900/90 border border-slate-800/80 rounded-3xl shadow-2xl overflow-hidden backdrop-blur-xl">
-                {loading ? (
-                    <div className="flex flex-col items-center justify-center p-12 space-y-3">
-                        <div className="relative w-10 h-10">
-                            <div className="absolute inset-0 rounded-full border-2 border-indigo-500/20"></div>
-                            <div className="absolute inset-0 rounded-full border-2 border-indigo-500 border-t-transparent animate-spin"></div>
+            {/* --- RESPONSIVE PAGINATED SECTOR DIRECTORY --- */}
+            <PaginatedListContainer
+                items={filteredOffices}
+                pageSize={itemsPerPage === 'all' ? Math.max(filteredOffices.length, 1) : itemsPerPage}
+                filterKey={`${searchTerm}|${itemsPerPage}`}
+                loading={loading}
+                loadingText="Loading municipal sector offices..."
+                containerClassName="bg-slate-900/90 border border-slate-800/80 rounded-2xl sm:rounded-3xl shadow-2xl overflow-hidden backdrop-blur-xl"
+                toolbar={
+                    <div className="bg-slate-900/90 border border-slate-800 p-3.5 rounded-2xl shadow-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div className="relative w-full sm:w-80">
+                            <HiMagnifyingGlass className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                            <input
+                                type="search"
+                                name="sector-filter-search"
+                                autoComplete="off"
+                                placeholder="Search by name, code, or head..."
+                                value={searchTerm}
+                                onChange={(e) => setSearchTerm(e.target.value)}
+                                className="w-full bg-slate-950 border border-slate-800 rounded-xl pl-10 pr-8 py-2 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/50 transition"
+                            />
+                            {searchTerm && (
+                                <button
+                                    type="button"
+                                    onClick={() => setSearchTerm('')}
+                                    aria-label="Clear search"
+                                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white cursor-pointer"
+                                >
+                                    <HiXMark className="w-4 h-4" />
+                                </button>
+                            )}
                         </div>
-                        <p className="text-xs text-slate-400 font-medium tracking-wide">Loading municipal sector offices...</p>
+                        <div className="flex items-center justify-between sm:justify-end gap-3 text-xs text-slate-400 font-semibold">
+                            <span>
+                                Total Matching: <span className="text-indigo-400 font-bold">{filteredOffices.length}</span>
+                            </span>
+                            <select
+                                value={itemsPerPage}
+                                onChange={(e) => {
+                                    const val = e.target.value;
+                                    setItemsPerPage(val === 'all' ? 'all' : Number(val));
+                                }}
+                                className="bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1 text-xs text-slate-200 focus:outline-none cursor-pointer"
+                            >
+                                <option value={8}>8 / page</option>
+                                <option value={10}>10 / page</option>
+                                <option value={20}>20 / page</option>
+                                <option value="all">Show All</option>
+                            </select>
+                        </div>
                     </div>
-                ) : filteredOffices.length === 0 ? (
+                }
+                emptyContent={
                     <div className="flex flex-col items-center justify-center p-12 space-y-3 text-center">
                         <div className="p-4 bg-slate-950 rounded-2xl border border-slate-800 text-slate-600">
                             <HiBuildingOffice2 className="w-10 h-10" />
                         </div>
                         <h3 className="text-sm font-bold text-slate-200">No Sector Offices Found</h3>
                         <p className="text-xs text-slate-500 max-w-sm">
-                            Get started by adding your first municipal department or sector office using the button above.
+                            {searchTerm
+                                ? `No sectors matched "${searchTerm}".`
+                                : 'Get started by seeding the 20 municipal sectors or adding an office using the buttons above.'}
                         </p>
+                        {searchTerm && (
+                            <button
+                                type="button"
+                                onClick={() => setSearchTerm('')}
+                                className="px-3.5 py-1.5 rounded-xl bg-slate-800 text-slate-200 text-xs font-semibold cursor-pointer"
+                            >
+                                Clear Filter
+                            </button>
+                        )}
                     </div>
-                ) : (
-                    <>
-                        {/* Mobile Cards View (< md) */}
-                        <div className="md:hidden divide-y divide-slate-800/70">
-                            {currentOffices.map((office) => (
-                                <div key={`mob-${office._id}`} className="p-4 space-y-3 hover:bg-slate-950/40 transition-colors">
+                }
+                renderMobile={(pageOffices) =>
+                    pageOffices.map((office) => (
+                        <div key={`mob-${office._id}`} className="p-4 space-y-3 hover:bg-slate-950/40 transition-colors min-w-0">
                                     <div className="flex items-start justify-between gap-3">
                                         <div className="flex items-center gap-3 min-w-0 flex-1">
                                             {(office.profileImage || office.profilePic) ? (
                                                 <img
-                                                    src={(office.profileImage || office.profilePic).startsWith('http') ? (office.profileImage || office.profilePic) : `http://localhost:5000${office.profileImage || office.profilePic}`}
+                                                    src={resolveMediaUrl(office.profileImage || office.profilePic)}
                                                     alt={office.name}
                                                     style={{ borderRadius: '50%' }}
                                                     className="w-10 h-10 rounded-full object-cover border border-indigo-500/40 shrink-0"
@@ -456,13 +575,36 @@ const CreatSectore = () => {
                                                 <p className="font-bold text-white text-xs leading-snug break-words">
                                                     {office.name}
                                                 </p>
-                                                <span className="inline-block bg-slate-950 px-2 py-0.5 rounded border border-slate-800 font-mono text-[10px] text-indigo-400">
-                                                    {office.code || 'N/A'}
-                                                </span>
+                                                <div className="flex flex-wrap items-center gap-1.5">
+                                                    <span className="inline-block bg-slate-950 px-2 py-0.5 rounded border border-slate-800 font-mono text-[10px] text-indigo-400">
+                                                        {office.code || 'N/A'}
+                                                    </span>
+                                                    <span
+                                                        className={`inline-block px-2 py-0.5 rounded-full text-[9px] font-bold border ${
+                                                            office.status === 'inactive'
+                                                                ? 'bg-rose-500/10 border-rose-500/30 text-rose-400'
+                                                                : 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400'
+                                                        }`}
+                                                    >
+                                                        {office.status === 'inactive' ? 'Suspended' : 'Active'}
+                                                    </span>
+                                                </div>
                                             </div>
                                         </div>
 
                                         <div className="flex items-center gap-1.5 shrink-0">
+                                            <button
+                                                type="button"
+                                                onClick={() => handleToggleSectorStatus(office)}
+                                                className={`p-2 bg-slate-950 border border-slate-800 rounded-xl transition cursor-pointer ${
+                                                    office.status === 'inactive'
+                                                        ? 'text-emerald-400 hover:bg-emerald-500/15'
+                                                        : 'text-amber-400 hover:bg-amber-500/15'
+                                                }`}
+                                                title={office.status === 'inactive' ? 'Reactivate Sector' : 'Suspend Sector & Revoke Sessions'}
+                                            >
+                                                <HiNoSymbol className="w-4 h-4" />
+                                            </button>
                                             <button
                                                 type="button"
                                                 onClick={() => openEditModal(office)}
@@ -504,29 +646,27 @@ const CreatSectore = () => {
                                         </div>
                                     </div>
                                 </div>
-                            ))}
-                        </div>
-
-                        {/* Desktop Table View (>= md) */}
-                        <div className="hidden md:block w-full overflow-x-auto">
-                            <table className="w-full text-left border-collapse text-xs">
-                                <thead className="bg-slate-950">
-                                    <tr className="border-b border-slate-800/80 text-[10px] font-extrabold text-slate-400 uppercase tracking-widest">
-                                        <th className="py-3.5 px-4">Department & Code</th>
-                                        <th className="py-3.5 px-4">Sector Head</th>
-                                        <th className="py-3.5 px-4">Contact Details</th>
-                                        <th className="py-3.5 px-4">Location</th>
-                                        <th className="py-3.5 px-4 text-right">Actions</th>
-                                    </tr>
-                                </thead>
-                                <tbody className="divide-y divide-slate-800/50">
-                                    {currentOffices.map((office) => (
+                    ))
+                }
+                renderDesktop={(pageOffices) => (
+                    <table className="w-full table-fixed text-left border-collapse text-xs">
+                        <thead className="bg-slate-950">
+                            <tr className="border-b border-slate-800/80 text-[10px] font-extrabold text-slate-400 uppercase tracking-widest">
+                                <th className="w-[29%] py-3.5 px-2.5 lg:px-3">Department &amp; Code</th>
+                                <th className="w-[15%] py-3.5 px-2.5 lg:px-3">Sector Head</th>
+                                <th className="w-[24%] py-3.5 px-2.5 lg:px-3">Contact Details</th>
+                                <th className="w-[14%] py-3.5 px-2.5 lg:px-3">Location</th>
+                                <th className="w-[18%] py-3.5 px-2.5 lg:px-3 text-right">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-800/50">
+                            {pageOffices.map((office) => (
                                         <tr key={office._id} className="hover:bg-slate-950/40 transition-colors group">
-                                            <td className="py-3 px-4">
-                                                <div className="flex items-center gap-3">
+                                            <td className="py-3 px-3">
+                                                <div className="flex items-center gap-2.5 min-w-0">
                                                     {(office.profileImage || office.profilePic) ? (
                                                         <img
-                                                            src={(office.profileImage || office.profilePic).startsWith('http') ? (office.profileImage || office.profilePic) : `http://localhost:5000${office.profileImage || office.profilePic}`}
+                                                            src={resolveMediaUrl(office.profileImage || office.profilePic)}
                                                             alt={office.name}
                                                             style={{ borderRadius: '50%' }}
                                                             className="w-9 h-9 rounded-full object-cover border border-indigo-500/40 shrink-0"
@@ -539,37 +679,61 @@ const CreatSectore = () => {
                                                             {office.name ? office.name.charAt(0).toUpperCase() : 'S'}
                                                         </div>
                                                     )}
-                                                    <div className="space-y-0.5 min-w-0">
-                                                        <p className="font-bold text-white text-xs group-hover:text-indigo-300 transition truncate">
+                                                    <div className="space-y-0.5 min-w-0 flex-1">
+                                                        <p className="font-bold text-white text-xs group-hover:text-indigo-300 transition break-words leading-snug">
                                                             {office.name}
                                                         </p>
-                                                        <span className="inline-block bg-slate-950 px-2 py-0.5 rounded border border-slate-800 font-mono text-[10px] text-indigo-400">
-                                                            {office.code || 'N/A'}
-                                                        </span>
+                                                        <div className="flex flex-wrap items-center gap-1.5">
+                                                            <span className="inline-block bg-slate-950 px-2 py-0.5 rounded border border-slate-800 font-mono text-[10px] text-indigo-400">
+                                                                {office.code || 'N/A'}
+                                                            </span>
+                                                            <span
+                                                                className={`inline-block px-2 py-0.5 rounded-full text-[9px] font-bold border ${
+                                                                    office.status === 'inactive'
+                                                                        ? 'bg-rose-500/10 border-rose-500/30 text-rose-400'
+                                                                        : 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400'
+                                                                }`}
+                                                            >
+                                                                {office.status === 'inactive' ? 'Suspended' : 'Active'}
+                                                            </span>
+                                                        </div>
                                                     </div>
                                                 </div>
                                             </td>
-                                            <td className="py-3 px-4">
-                                                <div className="flex items-center gap-1.5 text-slate-300 font-medium">
-                                                    <HiUser className="w-3.5 h-3.5 text-slate-500" />
-                                                    <span>{office.headName || 'Unassigned'}</span>
+                                            <td className="py-3 px-3">
+                                                <div className="flex items-start gap-1.5 text-slate-300 font-medium min-w-0">
+                                                    <HiUser className="w-3.5 h-3.5 text-slate-500 shrink-0 mt-0.5" />
+                                                    <span className="break-words min-w-0">{office.headName || 'Unassigned'}</span>
                                                 </div>
                                             </td>
-                                            <td className="py-3 px-4 space-y-0.5 text-slate-400 font-mono text-[11px]">
-                                                <div className="flex items-center gap-1.5">
-                                                    <HiEnvelope className="w-3.5 h-3.5 text-slate-500" />
-                                                    <span>{office.email || 'No email'}</span>
+                                            <td className="py-3 px-3 space-y-0.5 text-slate-400 font-mono text-[11px]">
+                                                <div className="flex items-start gap-1.5 min-w-0">
+                                                    <HiEnvelope className="w-3.5 h-3.5 text-slate-500 shrink-0 mt-0.5" />
+                                                    <span className="break-all min-w-0">{office.email || 'No email'}</span>
                                                 </div>
-                                                <div className="flex items-center gap-1.5">
-                                                    <HiPhone className="w-3.5 h-3.5 text-slate-500" />
-                                                    <span>{office.phone || 'No phone'}</span>
+                                                <div className="flex items-start gap-1.5 min-w-0">
+                                                    <HiPhone className="w-3.5 h-3.5 text-slate-500 shrink-0 mt-0.5" />
+                                                    <span className="break-words min-w-0">{office.phone || 'No phone'}</span>
                                                 </div>
                                             </td>
-                                            <td className="py-3 px-4 text-slate-300 font-medium">
+                                            <td className="py-3 px-3 text-slate-300 font-medium break-words">
                                                 {office.location || 'Bati City Hall'}
                                             </td>
-                                            <td className="py-3 px-4 text-right">
-                                                <div className="flex items-center justify-end gap-1.5">
+                                            <td className="py-3 px-3 text-right">
+                                                <div className="flex flex-wrap items-center justify-end gap-1.5">
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => handleToggleSectorStatus(office)}
+                                                        className={`px-2.5 py-1.5 rounded-xl border text-[10px] font-bold transition cursor-pointer shadow-sm active:scale-95 inline-flex items-center gap-1 ${
+                                                            office.status === 'inactive'
+                                                                ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400 hover:bg-emerald-500/20'
+                                                                : 'bg-amber-500/10 border-amber-500/30 text-amber-400 hover:bg-amber-500/20'
+                                                        }`}
+                                                        title={office.status === 'inactive' ? 'Reactivate Sector' : 'Suspend Sector & Revoke Sessions'}
+                                                    >
+                                                        <HiNoSymbol className="w-3.5 h-3.5" />
+                                                        <span>{office.status === 'inactive' ? 'Activate' : 'Suspend'}</span>
+                                                    </button>
                                                     <button
                                                         type="button"
                                                         onClick={() => openEditModal(office)}
@@ -595,47 +759,8 @@ const CreatSectore = () => {
                                     ))}
                                 </tbody>
                             </table>
-                        </div>
-                    </>
                 )}
-
-                {/* --- PAGINATION FOOTER --- */}
-                {totalPages > 1 && (
-                    <div className="flex flex-col sm:flex-row items-center justify-between gap-3 px-4 sm:px-6 py-3 bg-slate-950/80 border-t border-slate-800/80 text-xs text-slate-400">
-                        <div>
-                            Showing <span className="text-white font-semibold">{indexOfFirstItem + 1}</span> to{' '}
-                            <span className="text-white font-semibold">
-                                {Math.min(indexOfLastItem, filteredOffices.length)}
-                            </span> of{' '}
-                            <span className="text-white font-semibold">{filteredOffices.length}</span> entries
-                        </div>
-
-                        <div className="flex flex-wrap items-center justify-center gap-2">
-                            <button
-                                onClick={() => setCurrentPage((prev) => Math.max(prev - 1, 1))}
-                                disabled={currentPage === 1}
-                                className="px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-800 text-slate-300 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-800 transition flex items-center gap-1 cursor-pointer"
-                            >
-                                <HiChevronLeft className="w-4 h-4" />
-                                <span className="hidden xs:inline">Previous</span>
-                            </button>
-
-                            <span className="px-3 py-1.5 bg-indigo-600/10 border border-indigo-500/20 rounded-xl text-indigo-300 font-semibold">
-                                Page {currentPage} of {totalPages}
-                            </span>
-
-                            <button
-                                onClick={() => setCurrentPage((prev) => Math.min(prev + 1, totalPages))}
-                                disabled={currentPage === totalPages}
-                                className="px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-800 text-slate-300 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-800 transition flex items-center gap-1 cursor-pointer"
-                            >
-                                <span className="hidden xs:inline">Next</span>
-                                <HiChevronRight className="w-4 h-4" />
-                            </button>
-                        </div>
-                    </div>
-                )}
-            </div>
+            />
 
             {/* --- ADD / EDIT MODAL --- */}
             {(showAddModal || showEditModal) && (
@@ -857,9 +982,19 @@ const CreatSectore = () => {
                                 <button
                                     type="submit"
                                     disabled={actionLoading}
-                                    className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-lg shadow-indigo-600/20 transition cursor-pointer disabled:opacity-50 active:scale-[0.98] text-center"
+                                    data-saving={actionLoading ? 'true' : undefined}
+                                    className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-lg shadow-indigo-600/20 transition cursor-pointer inline-flex items-center justify-center gap-2 disabled:opacity-60 disabled:brightness-75 disabled:cursor-not-allowed active:scale-[0.98] text-center"
                                 >
-                                    {actionLoading ? 'Saving...' : showAddModal ? 'Create Office' : 'Save Changes'}
+                                    {actionLoading ? (
+                                        <>
+                                            <span className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin shrink-0" />
+                                            <span>Saving...</span>
+                                        </>
+                                    ) : showAddModal ? (
+                                        'Create Office'
+                                    ) : (
+                                        'Save Changes'
+                                    )}
                                 </button>
                             </div>
                         </form>
