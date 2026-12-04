@@ -87,14 +87,14 @@ export default function PaginatedListContainer({
         )}
 
         {showFooter && (
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-3 px-4 sm:px-6 py-3.5 bg-slate-950/75 border-t border-slate-800/80 text-xs text-slate-400">
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-3 px-4 sm:px-6 py-3.5 bg-white dark:bg-slate-950/75 border-t border-slate-200 dark:border-slate-800/80 text-xs text-slate-600 dark:text-slate-400">
             <div className="flex flex-wrap items-center gap-2">
               <span>
-                Showing <span className="text-white font-semibold tabular-nums">{startIndex + 1}</span> to{' '}
-                <span className="text-white font-semibold tabular-nums">
+                Showing <span className="text-slate-900 dark:text-white font-semibold tabular-nums">{startIndex + 1}</span> to{' '}
+                <span className="text-slate-900 dark:text-white font-semibold tabular-nums">
                   {Math.min(endIndex, safeItems.length)}
                 </span>{' '}
-                of <span className="text-white font-semibold tabular-nums">{safeItems.length}</span> entries
+                of <span className="text-slate-900 dark:text-white font-semibold tabular-nums">{safeItems.length}</span> entries
               </span>
               {footerLeftExtra}
             </div>
@@ -105,13 +105,13 @@ export default function PaginatedListContainer({
                 aria-label="Previous page"
                 onClick={() => goToPage(currentPage - 1)}
                 disabled={currentPage === 1}
-                className="px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-800 text-slate-300 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-800 transition inline-flex items-center gap-1 cursor-pointer"
+                className="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-200 dark:hover:bg-slate-800 transition inline-flex items-center gap-1 cursor-pointer"
               >
                 <HiChevronLeft className="w-4 h-4" />
                 <span className="hidden xs:inline">Previous</span>
               </button>
 
-              <span className="px-3 py-1.5 bg-indigo-600/10 border border-indigo-500/20 rounded-xl text-indigo-300 font-semibold tabular-nums">
+              <span className="px-3 py-1.5 bg-indigo-50 dark:bg-indigo-600/10 border border-indigo-200 dark:border-indigo-500/20 rounded-xl text-indigo-700 dark:text-indigo-300 font-semibold tabular-nums">
                 Page {currentPage} of {totalPages}
               </span>
 
@@ -120,7 +120,7 @@ export default function PaginatedListContainer({
                 aria-label="Next page"
                 onClick={() => goToPage(currentPage + 1)}
                 disabled={currentPage === totalPages}
-                className="px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-800 text-slate-300 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-800 transition inline-flex items-center gap-1 cursor-pointer"
+                className="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-200 dark:hover:bg-slate-800 transition inline-flex items-center gap-1 cursor-pointer"
               >
                 <span className="hidden xs:inline">Next</span>
                 <HiChevronRight className="w-4 h-4" />

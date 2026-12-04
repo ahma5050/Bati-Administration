@@ -249,11 +249,11 @@ const ChatInboxModal = ({
                                             <img
                                                 src={avatarSrc}
                                                 alt={other.name}
-                                                className="w-11 h-11 rounded-full object-cover border border-slate-700"
+                                                className="w-12 h-12 sm:w-11 sm:h-11 rounded-full object-cover border border-slate-700"
                                             />
                                         ) : (
                                             <div
-                                                className={`w-11 h-11 rounded-full ${getAvatarBg(
+                                                className={`w-12 h-12 sm:w-11 sm:h-11 rounded-full ${getAvatarBg(
                                                     other.name
                                                 )} text-white font-bold text-sm flex items-center justify-center shadow`}
                                             >

@@ -26,6 +26,18 @@
     <meta name="twitter:image" content="" />
     <meta name="theme-color" content="#0f172a" />
     <title>Bati City Administration — Official Municipal Digital Portal</title>
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('bati-theme');
+          var theme = saved === 'light' ? 'light' : 'dark';
+          var root = document.documentElement;
+          root.classList.remove('dark', 'light');
+          root.classList.add(theme);
+          root.setAttribute('data-theme', theme);
+        } catch (e) {}
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

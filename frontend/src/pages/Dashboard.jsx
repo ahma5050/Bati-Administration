@@ -63,18 +63,18 @@ const Dashboard = () => {
   }, [location.search]);
 
   return (
-    <div className="min-h-screen md:h-screen w-full flex flex-col md:flex-row bg-slate-950 text-slate-100 md:overflow-hidden">
+    <div className="min-h-screen md:h-screen w-full flex flex-col md:flex-row bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 md:overflow-hidden">
       {/* Mobile Top Header Bar to Open Drawer */}
-      <div className="md:hidden sticky top-0 z-30 bg-slate-950 border-b border-slate-800 px-4 py-3 flex items-center justify-between">
+      <div className="md:hidden sticky top-0 z-30 bg-white dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800 px-4 py-3 flex items-center justify-between">
         <button
           type="button"
           onClick={() => setIsMobileSidebarOpen(true)}
-          className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-800 text-xs font-bold text-slate-200 hover:text-white cursor-pointer"
+          className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-bold text-slate-800 dark:text-slate-200 hover:text-slate-950 dark:hover:text-white cursor-pointer"
         >
-          <HiBars3 className="w-5 h-5 text-indigo-400" />
+          <HiBars3 className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
           <span>Menu</span>
         </button>
-        <span className="text-xs font-mono uppercase tracking-wider text-slate-400 truncate max-w-[160px]">
+        <span className="text-xs font-mono uppercase tracking-wider text-slate-500 dark:text-slate-400 truncate max-w-[160px]">
           {tab}
         </span>
       </div>
@@ -88,7 +88,9 @@ const Dashboard = () => {
       {/* Conditional Tab Content - Native document scroll on mobile, fixed pane scroll on desktop */}
       <div
         data-scroll-container="true"
-        className="flex-1 min-w-0 w-full md:h-full md:overflow-y-auto md:overscroll-contain p-3 sm:p-6 relative"
+        className={`flex-1 min-w-0 w-full md:h-full md:overflow-y-auto md:overscroll-contain relative ${
+          tab === 'Storys' ? 'px-2 py-2.5 sm:p-6' : 'p-2.5 sm:p-6'
+        }`}
       >
         <div className="hidden sm:flex mb-4 items-center justify-between">
           <BackButton fallbackTo="/" />

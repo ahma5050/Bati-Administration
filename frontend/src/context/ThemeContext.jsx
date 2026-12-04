@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, startTransition, useCallback, useContext, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
 const ThemeContext = createContext({
   theme: 'dark',
@@ -7,8 +7,22 @@ const ThemeContext = createContext({
   setTheme: () => {},
 });
 
+function applyThemeToDocument(nextTheme) {
+  if (typeof document === 'undefined') return;
+  const root = document.documentElement;
+  root.classList.add('theme-switching');
+  root.classList.remove('dark', 'light');
+  root.classList.add(nextTheme);
+  root.setAttribute('data-theme', nextTheme);
+  try {
+    localStorage.setItem('bati-theme', nextTheme);
+  } catch {
+    // ignore storage errors
+  }
+}
+
 export function ThemeProvider({ children }) {
-  const [theme, setTheme] = useState(() => {
+  const [theme, setThemeState] = useState(() => {
     try {
       const saved = localStorage.getItem('bati-theme');
       return saved === 'light' ? 'light' : 'dark';
@@ -16,26 +30,51 @@ export function ThemeProvider({ children }) {
       return 'dark';
     }
   });
+  const switchRafRef = useRef(null);
 
-  useEffect(() => {
-    const root = document.documentElement;
-    root.classList.remove('dark', 'light');
-    root.classList.add(theme);
-    root.setAttribute('data-theme', theme);
-    try {
-      localStorage.setItem('bati-theme', theme);
-    } catch {
-      // ignore storage errors
+  const scheduleClearSwitching = useCallback(() => {
+    if (typeof window === 'undefined') return;
+    if (switchRafRef.current) {
+      window.cancelAnimationFrame(switchRafRef.current);
     }
-  }, [theme]);
+    switchRafRef.current = window.requestAnimationFrame(() => {
+      switchRafRef.current = window.requestAnimationFrame(() => {
+        document.documentElement.classList.remove('theme-switching');
+        switchRafRef.current = null;
+      });
+    });
+  }, []);
 
-  const toggleTheme = () => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
+  useLayoutEffect(() => {
+    applyThemeToDocument(theme);
+    scheduleClearSwitching();
+  }, [theme, scheduleClearSwitching]);
 
-  return (
-    <ThemeContext.Provider value={{ theme, isDark: theme === 'dark', toggleTheme, setTheme }}>
-      {children}
-    </ThemeContext.Provider>
+  const setTheme = useCallback(
+    (nextOrUpdater) => {
+      const current = document.documentElement.classList.contains('light') ? 'light' : 'dark';
+      const resolved =
+        typeof nextOrUpdater === 'function' ? nextOrUpdater(current) : nextOrUpdater;
+      const safeTheme = resolved === 'light' ? 'light' : 'dark';
+      applyThemeToDocument(safeTheme);
+      scheduleClearSwitching();
+      startTransition(() => {
+        setThemeState(safeTheme);
+      });
+    },
+    [scheduleClearSwitching]
   );
+
+  const toggleTheme = useCallback(() => {
+    setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
+  }, [setTheme]);
+
+  const value = useMemo(
+    () => ({ theme, isDark: theme === 'dark', toggleTheme, setTheme }),
+    [theme, toggleTheme, setTheme]
+  );
+
+  return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }
 
 export function useTheme() {

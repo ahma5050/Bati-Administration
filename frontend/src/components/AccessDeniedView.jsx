@@ -9,15 +9,15 @@ export default function AccessDeniedView({
 }) {
   return (
     <div className="min-h-[60vh] flex items-center justify-center p-6">
-      <div className="max-w-md w-full bg-slate-900/90 border border-red-500/30 rounded-2xl p-8 text-center shadow-2xl">
-        <div className="w-14 h-14 mx-auto mb-4 rounded-2xl bg-red-500/15 border border-red-500/30 flex items-center justify-center text-red-400">
+      <div className="max-w-md w-full bg-white dark:bg-slate-900/90 border border-red-200 dark:border-red-500/30 rounded-2xl p-8 text-center shadow-2xl">
+        <div className="w-14 h-14 mx-auto mb-4 rounded-2xl bg-red-50 dark:bg-red-500/15 border border-red-200 dark:border-red-500/30 flex items-center justify-center text-red-600 dark:text-red-400">
           <HiShieldExclamation className="w-8 h-8" />
         </div>
-        <h2 className="text-lg font-bold text-white mb-2">{title}</h2>
-        <p className="text-sm text-slate-400 mb-5 leading-relaxed">{message}</p>
+        <h2 className="text-lg font-bold text-slate-900 dark:text-white mb-2">{title}</h2>
+        <p className="text-sm text-slate-600 dark:text-slate-400 mb-5 leading-relaxed">{message}</p>
         {requiredRoles.length > 0 && (
-          <div className="mb-5 px-3 py-2 rounded-xl bg-slate-950/70 border border-slate-800 text-[11px] font-mono text-slate-400">
-            Required Clearance: <span className="text-red-300 font-semibold">{requiredRoles.join(' | ')}</span>
+          <div className="mb-5 px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-950/70 border border-slate-200 dark:border-slate-800 text-[11px] font-mono text-slate-600 dark:text-slate-400">
+            Required Clearance: <span className="text-red-700 dark:text-red-300 font-semibold">{requiredRoles.join(' | ')}</span>
           </div>
         )}
         <Link

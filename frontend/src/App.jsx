@@ -4,18 +4,37 @@ import { useSelector } from 'react-redux';
 import Layout from './components/Layout';
 import ScrollLockManager from './components/ScrollLockManager';
 
-const Home = lazy(() => import('./pages/Home'));
-const BatiCity = lazy(() => import('./pages/BatiCity'));
-const Service = lazy(() => import('./pages/Service'));
-const About = lazy(() => import('./pages/About'));
-const Contact = lazy(() => import('./pages/Contact'));
-const Signup = lazy(() => import('./pages/Signup'));
-const Login = lazy(() => import('./pages/Login'));
-const Profile = lazy(() => import('./pages/Profile'));
-const ForgotPassword = lazy(() => import('./components/ForgotPassword'));
-const ResetPassword = lazy(() => import('./components/ResetPassword'));
-const Dashboard = lazy(() => import('./pages/Dashboard'));
-const TicketCenter = lazy(() => import('./components/TicketCenter'));
+const lazyWithRetry = (importer) =>
+  lazy(async () => {
+    try {
+      return await importer();
+    } catch (error) {
+      if (typeof window !== 'undefined') {
+        const retryKey = 'bati_chunk_reload_attempted';
+        const alreadyRetried = sessionStorage.getItem(retryKey) === '1';
+        if (!alreadyRetried) {
+          sessionStorage.setItem(retryKey, '1');
+          window.location.reload();
+          return new Promise(() => {});
+        }
+        sessionStorage.removeItem(retryKey);
+      }
+      throw error;
+    }
+  });
+
+const Home = lazyWithRetry(() => import('./pages/Home'));
+const BatiCity = lazyWithRetry(() => import('./pages/BatiCity'));
+const Service = lazyWithRetry(() => import('./pages/Service'));
+const About = lazyWithRetry(() => import('./pages/About'));
+const Contact = lazyWithRetry(() => import('./pages/Contact'));
+const Signup = lazyWithRetry(() => import('./pages/Signup'));
+const Login = lazyWithRetry(() => import('./pages/Login'));
+const Profile = lazyWithRetry(() => import('./pages/Profile'));
+const ForgotPassword = lazyWithRetry(() => import('./components/ForgotPassword'));
+const ResetPassword = lazyWithRetry(() => import('./components/ResetPassword'));
+const Dashboard = lazyWithRetry(() => import('./pages/Dashboard'));
+const TicketCenter = lazyWithRetry(() => import('./components/TicketCenter'));
 
 class AppErrorBoundary extends Component {
   constructor(props) {
@@ -37,10 +56,10 @@ class AppErrorBoundary extends Component {
   render() {
     if (this.state.hasError) {
       return (
-        <div className="min-h-screen w-full bg-slate-950 text-slate-100 flex items-center justify-center p-6">
-          <div className="max-w-md w-full rounded-2xl bg-slate-900 border border-slate-800 p-6 text-center space-y-4 shadow-2xl">
-            <h1 className="text-lg font-extrabold text-white">Portal Update or Load Error</h1>
-            <p className="text-xs text-slate-400 leading-relaxed">
+        <div className="min-h-screen w-full bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex items-center justify-center p-6">
+          <div className="max-w-md w-full rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 text-center space-y-4 shadow-2xl">
+            <h1 className="text-lg font-extrabold text-slate-900 dark:text-white">Portal Update or Load Error</h1>
+            <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
               {this.state.errorMessage || 'A page module failed to load. Refreshing usually resolves this after a new deployment.'}
             </p>
             <div className="flex items-center justify-center gap-3">
@@ -53,7 +72,7 @@ class AppErrorBoundary extends Component {
               </button>
               <a
                 href="/"
-                className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold"
+                className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 text-xs font-semibold"
               >
                 Go Home
               </a>
@@ -146,8 +165,22 @@ const App = () => {
               </ProtectedRoute>
             }
           />
-          <Route path="/ForgotPassword" element={<ForgotPassword />} />
-          <Route path="/reset-password/:token" element={<ResetPassword />} />
+          <Route
+            path="/ForgotPassword"
+            element={
+              <div className="min-h-screen w-full bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 px-3 py-10 flex items-center justify-center">
+                <ForgotPassword />
+              </div>
+            }
+          />
+          <Route
+            path="/reset-password/:token"
+            element={
+              <div className="min-h-screen w-full bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 px-3 py-10 flex items-center justify-center">
+                <ResetPassword />
+              </div>
+            }
+          />
           <Route
             path="/dashboard"
             element={

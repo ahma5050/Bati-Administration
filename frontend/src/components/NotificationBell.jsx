@@ -10,6 +10,7 @@ import {
   HiChatBubbleLeft,
   HiShieldCheck,
   HiCheck,
+  HiXMark
 } from 'react-icons/hi2';
 import { signOutSuccess, signinSuccess } from '@/redux/user/userSlice';
 
@@ -47,9 +48,56 @@ export default function NotificationBell() {
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [loading, setLoading] = useState(false);
+  const [popupNotif, setPopupNotif] = useState(null);
+  const [isPopupClosing, setIsPopupClosing] = useState(false);
 
   const containerRef = useRef(null);
   const navSeqRef = useRef(0);
+  const popupTimerRef = useRef(null);
+  const popupExitTimerRef = useRef(null);
+  const knownNotifIdsRef = useRef(new Set());
+  const hasSeededNotifsRef = useRef(false);
+
+  const clearPopupTimers = useCallback(() => {
+    if (popupTimerRef.current) {
+      clearTimeout(popupTimerRef.current);
+      popupTimerRef.current = null;
+    }
+    if (popupExitTimerRef.current) {
+      clearTimeout(popupExitTimerRef.current);
+      popupExitTimerRef.current = null;
+    }
+  }, []);
+
+  const dismissPopupNotif = useCallback(() => {
+    clearPopupTimers();
+    setIsPopupClosing(true);
+    popupExitTimerRef.current = setTimeout(() => {
+      setPopupNotif(null);
+      setIsPopupClosing(false);
+      popupExitTimerRef.current = null;
+    }, 220);
+  }, [clearPopupTimers]);
+
+  const showTelegramPopup = useCallback((notif) => {
+    if (!notif) return;
+    clearPopupTimers();
+    setIsPopupClosing(false);
+    setPopupNotif(notif);
+    popupTimerRef.current = setTimeout(() => {
+      setIsPopupClosing(true);
+      popupExitTimerRef.current = setTimeout(() => {
+        setPopupNotif(null);
+        setIsPopupClosing(false);
+        popupExitTimerRef.current = null;
+      }, 220);
+      popupTimerRef.current = null;
+    }, 5500);
+  }, [clearPopupTimers]);
+
+  useEffect(() => () => {
+    clearPopupTimers();
+  }, [clearPopupTimers]);
 
   const fetchNotifications = useCallback(
     async ({ silent = true } = {}) => {
@@ -67,8 +115,31 @@ export default function NotificationBell() {
         }
         if (res.ok) {
           const data = await res.json();
-          setNotifications(Array.isArray(data.notifications) ? data.notifications : []);
+          const list = Array.isArray(data.notifications) ? data.notifications : [];
+          setNotifications(list);
           setUnreadCount(Number(data.unreadCount) || 0);
+
+          if (!hasSeededNotifsRef.current) {
+            hasSeededNotifsRef.current = true;
+            list.forEach((n) => knownNotifIdsRef.current.add(String(n._id)));
+            const newestUnread = list.find((n) => !n.isRead);
+            const sessionKey = `bati_tg_popup_${currentUser?._id || 'u'}`;
+            const lastShownId = sessionStorage.getItem(sessionKey);
+            if (newestUnread && String(newestUnread._id) !== String(lastShownId || '')) {
+              sessionStorage.setItem(sessionKey, String(newestUnread._id));
+              showTelegramPopup(newestUnread);
+            }
+          } else {
+            const incomingUnread = list.find(
+              (n) => !n.isRead && !knownNotifIdsRef.current.has(String(n._id))
+            );
+            list.forEach((n) => knownNotifIdsRef.current.add(String(n._id)));
+            if (incomingUnread) {
+              const sessionKey = `bati_tg_popup_${currentUser?._id || 'u'}`;
+              sessionStorage.setItem(sessionKey, String(incomingUnread._id));
+              showTelegramPopup(incomingUnread);
+            }
+          }
         }
       } catch {
         // ignore transient network errors
@@ -76,7 +147,7 @@ export default function NotificationBell() {
         if (!silent) setLoading(false);
       }
     },
-    [currentUser, dispatch, navigate]
+    [currentUser, dispatch, navigate, showTelegramPopup]
   );
 
   // Also refresh session permissions periodically when user clicks bell or gains focus
@@ -248,6 +319,60 @@ export default function NotificationBell() {
           </span>
         )}
       </button>
+
+      {popupNotif && (
+        <div
+          key={popupNotif._id || popupNotif.id || popupNotif.createdAt || 'telegram-popup'}
+          role="status"
+          aria-live="polite"
+          className={`fixed inset-x-3 top-[68px] mx-auto w-auto max-w-sm sm:inset-x-auto sm:right-4 sm:top-16 sm:mx-0 sm:w-[360px] z-[90] overflow-hidden rounded-2xl border border-sky-200 bg-white/95 p-3 pb-3.5 shadow-[0_16px_40px_rgba(15,23,42,0.18)] backdrop-blur-xl dark:border-sky-500/30 dark:bg-slate-900/95 dark:shadow-[0_18px_42px_rgba(0,0,0,0.65)] ${
+            isPopupClosing ? 'animate-telegram-out pointer-events-none' : 'animate-telegram-in'
+          }`}
+        >
+          <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-[3px] bg-sky-500/15 dark:bg-sky-400/15">
+            <div className="h-full bg-gradient-to-r from-sky-500 via-cyan-400 to-indigo-500 animate-telegram-progress" />
+          </div>
+          <div className="flex items-start gap-2.5">
+            <button
+              type="button"
+              onClick={() => {
+                const target = popupNotif;
+                dismissPopupNotif();
+                handleMarkRead(target);
+              }}
+              className="flex min-w-0 flex-1 items-start gap-2.5 text-left cursor-pointer"
+            >
+              <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-sky-500/15 border border-sky-500/30">
+                <NotificationIcon type={popupNotif.type} />
+              </span>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[10px] font-extrabold uppercase tracking-wider text-sky-600 dark:text-sky-400">
+                    Bati Alert
+                  </span>
+                  <span className="text-[10px] font-mono text-slate-400 dark:text-slate-500">
+                    {formatRelativeTime(popupNotif.createdAt)}
+                  </span>
+                </div>
+                <p className="truncate text-xs font-bold text-slate-900 dark:text-white">
+                  {popupNotif.title}
+                </p>
+                <p className="mt-0.5 line-clamp-2 text-[11px] leading-snug text-slate-600 dark:text-slate-300">
+                  {popupNotif.message}
+                </p>
+              </div>
+            </button>
+            <button
+              type="button"
+              aria-label="Close alert popup"
+              onClick={dismissPopupNotif}
+              className="shrink-0 rounded-full p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-white cursor-pointer"
+            >
+              <HiXMark className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+      )}
 
       {open && (
         <div className="fixed sm:absolute right-3 sm:right-0 top-16 sm:top-full sm:mt-2.5 w-[calc(100vw-24px)] sm:w-80 md:w-96 max-w-sm bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl z-50 overflow-hidden">

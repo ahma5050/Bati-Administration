@@ -1,6 +1,6 @@
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useSelector, useDispatch } from 'react-redux';
-import { HiOutlineRectangleStack, HiXMark } from 'react-icons/hi2';
+import { HiXMark } from 'react-icons/hi2';
 import {
     HiChartPie,
     HiDocumentText,
@@ -15,7 +15,8 @@ import {
     HiShieldCheck,
     HiTrophy,
     HiSun,
-    HiMoon
+    HiMoon,
+    HiFire
 } from 'react-icons/hi2';
 import { IoCreateOutline } from 'react-icons/io5';
 import { signOutSuccess } from '@/redux/user/userSlice';
@@ -37,7 +38,7 @@ const NAV_ITEMS = [
     { label: 'Security Audit Logs', tab: 'audit-logs', icon: HiShieldCheck, roles: ['superadmin'] },
     { label: 'My Profile', tab: 'profile', icon: HiUser, roles: ['superadmin', 'admin', 'sector_staff', 'user'] },
     { label: 'Settings', tab: 'settings', icon: HiCog, roles: ['superadmin', 'admin', 'sector_staff'] },
-    { label: 'Stories', tab: 'Storys', icon: HiOutlineRectangleStack, roles: ['superadmin', 'admin'] },
+    { label: 'Stories', tab: 'Storys', icon: HiFire, roles: ['superadmin', 'admin'] },
 ];
 
 export default function SideBar({ isOpen = false, onClose = () => { } }) {
@@ -188,10 +189,10 @@ export default function SideBar({ isOpen = false, onClose = () => { } }) {
                                 <img
                                     src={resolveMediaUrl(currentUser.profilepic || currentUser.profilePicture)}
                                     alt="Profile"
-                                    className="w-9 h-9 rounded-full object-cover border border-slate-300 dark:border-slate-700 shrink-0"
+                                    className="w-11 h-11 sm:w-10 sm:h-10 rounded-full object-cover border border-slate-300 dark:border-slate-700 shrink-0"
                                 />
                             ) : (
-                                <div className="w-9 h-9 rounded-full flex items-center justify-center text-xs font-extrabold text-indigo-700 dark:text-indigo-300 border-2 border-indigo-300 dark:border-indigo-500/40 bg-indigo-50 dark:bg-slate-900 shadow-sm flex-shrink-0 uppercase tracking-widest select-none">
+                                <div className="w-11 h-11 sm:w-10 sm:h-10 rounded-full flex items-center justify-center text-xs font-extrabold text-indigo-700 dark:text-indigo-300 border-2 border-indigo-300 dark:border-indigo-500/40 bg-indigo-50 dark:bg-slate-900 shadow-sm flex-shrink-0 uppercase tracking-widest select-none">
                                     {currentUser?.userName
                                         ? currentUser.userName.trim().charAt(0).toUpperCase()
                                         : currentUser?.name

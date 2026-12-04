@@ -228,17 +228,19 @@
 //     </div>
 //   )
 import { useState, useEffect } from 'react';
-import { FolderGit2, Lock, Mail, User } from 'lucide-react';
+import { Building2, Lock, Mail, User, Sun, Moon } from 'lucide-react';
 import { useDispatch, useSelector } from 'react-redux';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 // Added signupStart to imports
 import { clearErrors, signupStart, signupFail, signupSuccess } from '@/redux/user/userSlice';
 import GoogleAuth from '@/components/GoogleAuth';
 import BackButton from '@/components/BackButton';
+import { useTheme } from '@/context/ThemeContext';
 
 const Signup = () => {
   const navigate = useNavigate();
   const location = useLocation();
+  const { theme, toggleTheme } = useTheme();
   const rawRedirect = new URLSearchParams(location.search).get('redirect') || '/';
   const redirectTarget =
     rawRedirect.startsWith('/') && !rawRedirect.startsWith('//') ? rawRedirect : '/';
@@ -319,16 +321,29 @@ const Signup = () => {
   };
 
   return (
-    <div className='bg-slate-950 w-full min-h-screen flex justify-center items-center text-slate-100 px-3 sm:px-4 py-6'>
-      <div className='flex flex-col items-center gap-6 p-5 sm:p-8 max-w-md w-full bg-slate-900/80 backdrop-blur-md rounded-2xl shadow-2xl border border-slate-800'>
-        <div className='w-full flex justify-start'>
+    <div className='bg-slate-50 dark:bg-slate-950 w-full min-h-screen flex justify-center items-center text-slate-900 dark:text-slate-100 px-3 sm:px-4 py-6'>
+      <div className='flex flex-col items-center gap-6 p-5 sm:p-8 max-w-md w-full bg-white dark:bg-slate-900/80 backdrop-blur-md rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800'>
+        <div className='w-full flex items-center justify-between gap-2'>
           <BackButton fallbackTo={redirectTarget} />
+          <button
+            type='button'
+            onClick={toggleTheme}
+            aria-label='Toggle Light/Dark Mode'
+            title={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+            className='w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-300 dark:border-slate-700 flex items-center justify-center transition cursor-pointer'
+          >
+            {theme === 'dark' ? (
+              <Sun className='w-4 h-4 text-amber-400' />
+            ) : (
+              <Moon className='w-4 h-4 text-indigo-600' />
+            )}
+          </button>
         </div>
 
         {/* Logo & Header */}
         <div className='text-center flex flex-col items-center'>
           <div className='flex items-center justify-center w-12 h-12 rounded-xl bg-indigo-600/20 border border-indigo-500/30 text-indigo-400 mb-3 shadow-inner'>
-            <FolderGit2 className='w-6 h-6' />
+            <Building2 className='w-6 h-6' />
           </div>
           <h1 className='text-xl font-bold text-white tracking-wide'>Create an Account</h1>
           <p className='text-xs text-slate-400 mt-1'>Create a citizen account for Bati City Administration Portal</p>

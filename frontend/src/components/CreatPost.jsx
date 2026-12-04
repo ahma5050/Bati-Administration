@@ -788,7 +788,7 @@ const CreatPost = () => {
   return (
     <div className="p-1 sm:p-4 md:p-6 w-full max-w-6xl mx-auto space-y-4 text-slate-200 font-sans relative">
       {/* HEADER BANNER */}
-      <div className="sm:sticky sm:top-0 z-30 bg-slate-950/90 backdrop-blur-xl p-3.5 sm:p-4 md:p-5 rounded-2xl border border-slate-800 shadow-2xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+      <div className="bg-slate-950/90 backdrop-blur-xl p-3.5 sm:p-4 md:p-5 rounded-2xl border border-slate-800 shadow-2xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
         <div className="space-y-0.5 min-w-0">
           <div className="flex items-center gap-2">
             <h1 className="text-base sm:text-lg md:text-xl font-extrabold text-white tracking-tight">
@@ -820,10 +820,10 @@ const CreatPost = () => {
                 <img
                   src={resolveMediaUrl(currentUser.profilePicture || currentUser.profilepic)}
                   alt="Poster"
-                  className="w-6 h-6 rounded-full object-cover border border-indigo-500"
+                  className="w-5 h-5 rounded-full object-cover border border-indigo-500"
                 />
               ) : (
-                <HiUserCircle className="w-6 h-6 text-indigo-400" />
+                <HiUserCircle className="w-5 h-5 text-indigo-400" />
               )}
               <div className="flex flex-col text-left">
                 <span className="text-[11px] font-bold text-white leading-tight">

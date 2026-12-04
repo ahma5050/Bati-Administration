@@ -39,7 +39,7 @@ function parseInlineTokens(text, keyPrefix) {
       nodes.push(
         <mark
           key={`${keyPrefix}-h-${partIdx++}`}
-          className="px-1 py-0.5 rounded bg-amber-400/20 text-amber-200 border border-amber-400/30 font-semibold"
+          className="px-1 py-0.5 rounded bg-amber-300/35 dark:bg-amber-400/20 text-amber-950 dark:text-amber-200 border border-amber-500/30 font-semibold"
         >
           {token.slice(2, -2)}
         </mark>
@@ -121,14 +121,14 @@ export default function FormattedBulletinText({
         }
 
         if (trimmed === '---' || trimmed === '***') {
-          return <hr key={`hr-${idx}`} className="border-slate-800/80 my-2" />;
+          return <hr key={`hr-${idx}`} className="border-slate-200 dark:border-slate-800/80 my-2" />;
         }
 
         if (trimmed.startsWith('## ')) {
           return (
             <h4
               key={`h-${idx}`}
-              className="text-[14px] sm:text-[15px] font-extrabold tracking-tight text-indigo-300 pt-1"
+              className="text-[1.15em] font-extrabold tracking-tight text-indigo-700 dark:text-indigo-300 pt-1"
             >
               {parseInlineTokens(trimmed.slice(3), `h-${idx}`)}
             </h4>
@@ -139,7 +139,7 @@ export default function FormattedBulletinText({
           return (
             <blockquote
               key={`q-${idx}`}
-              className="border-l-2 border-indigo-400/80 pl-3 py-0.5 italic text-slate-300 bg-indigo-500/5 rounded-r-lg"
+              className="border-l-2 border-indigo-500/80 dark:border-indigo-400/80 pl-3 py-0.5 italic text-slate-700 dark:text-slate-300 bg-indigo-500/5 rounded-r-lg"
             >
               {parseInlineTokens(trimmed.slice(2), `q-${idx}`)}
             </blockquote>
@@ -149,7 +149,7 @@ export default function FormattedBulletinText({
         if (trimmed.startsWith('- ') || trimmed.startsWith('• ')) {
           return (
             <div key={`ul-${idx}`} className="flex items-start gap-2 text-left">
-              <span className="text-indigo-400 font-bold select-none shrink-0">•</span>
+              <span className="text-indigo-600 dark:text-indigo-400 font-bold select-none shrink-0">•</span>
               <span className={`flex-1 min-w-0 ${alignClass}`}>
                 {parseInlineTokens(trimmed.slice(2), `ul-${idx}`)}
               </span>
@@ -161,7 +161,7 @@ export default function FormattedBulletinText({
         if (numMatch) {
           return (
             <div key={`ol-${idx}`} className="flex items-start gap-2 text-left">
-              <span className="text-indigo-400 font-mono font-bold text-[11px] pt-0.5 shrink-0">
+              <span className="text-indigo-600 dark:text-indigo-400 font-mono font-bold text-[0.82em] pt-0.5 shrink-0">
                 {numMatch[1]}
               </span>
               <span className={`flex-1 min-w-0 ${alignClass}`}>

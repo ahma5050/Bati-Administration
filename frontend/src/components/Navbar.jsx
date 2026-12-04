@@ -157,10 +157,10 @@ const Navbar = () => {
                       <img
                         src={resolveMediaUrl(currentUser.profilepic)}
                         alt="User Avatar"
-                        className="w-11 h-11 rounded-full object-cover border-2 border-indigo-500/40 shadow-md flex-shrink-0"
+                        className="w-12 h-12 rounded-full object-cover border-2 border-indigo-500/40 shadow-md flex-shrink-0"
                       />
                     ) : (
-                      <div className="w-11 h-11 rounded-full flex items-center justify-center text-sm font-extrabold text-indigo-700 dark:text-indigo-300 border-2 border-indigo-500/40 bg-indigo-50 dark:bg-slate-900 shadow-md flex-shrink-0 uppercase select-none">
+                      <div className="w-12 h-12 rounded-full flex items-center justify-center text-sm font-extrabold text-indigo-700 dark:text-indigo-300 border-2 border-indigo-500/40 bg-indigo-50 dark:bg-slate-900 shadow-md flex-shrink-0 uppercase select-none">
                         {currentUser.userName
                           ? currentUser.userName.trim().charAt(0).toUpperCase()
                           : currentUser.name

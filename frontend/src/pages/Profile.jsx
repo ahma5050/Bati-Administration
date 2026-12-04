@@ -50,8 +50,8 @@ const Profile = ({ embedded = false } = {}) => {
 
     if (!currentUser) {
         return (
-            <div className="bg-slate-950 w-full min-h-screen flex justify-center items-center text-slate-100">
-                <div className="text-sm text-slate-400">Loading profile...</div>
+            <div className="bg-slate-50 dark:bg-slate-950 w-full min-h-screen flex justify-center items-center text-slate-900 dark:text-slate-100">
+                <div className="text-sm text-slate-500 dark:text-slate-400">Loading profile...</div>
             </div>
         );
     }
@@ -163,10 +163,10 @@ const Profile = ({ embedded = false } = {}) => {
                             <img
                                 src={resolveMediaUrl(imagePreview)}
                                 alt={currentUser.userName}
-                                className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl object-cover border-2 border-indigo-500/50 shadow-lg bg-slate-950"
+                                className="w-[72px] h-[72px] sm:w-19 sm:h-19 rounded-2xl object-cover border-2 border-indigo-500/50 shadow-lg bg-slate-950"
                             />
                         ) : (
-                            <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl flex items-center justify-center text-xl sm:text-2xl font-bold text-indigo-400 border-2 border-indigo-500/50 shadow-lg bg-slate-950">
+                            <div className="w-[72px] h-[72px] sm:w-19 sm:h-19 rounded-2xl flex items-center justify-center text-xl sm:text-2xl font-bold text-indigo-400 border-2 border-indigo-500/50 shadow-lg bg-slate-950">
                                 {currentUser.userName ? currentUser.userName.charAt(0).toUpperCase() : '?'}
                             </div>
                         )}

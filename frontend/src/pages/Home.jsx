@@ -48,7 +48,7 @@ import {
   HiArrowPathRoundedSquare,
   HiCamera,
   HiPencilSquare,
-  HiBookmarkSquare,
+  HiDocumentDuplicate,
   HiArrowPath,
   HiEllipsisHorizontal,
   HiCheck,
@@ -63,6 +63,7 @@ import {
   HiSpeakerWave,
   HiSpeakerXMark
 } from 'react-icons/hi2';
+import { Pin, PinOff } from 'lucide-react';
 import { DEFAULT_20_SECTORS, getSectorOperatingStatus } from '@/lib/sectors';
 import { resolveMediaUrl } from '@/utils/media';
 import { useTheme } from '@/context/ThemeContext';
@@ -743,6 +744,43 @@ const Home = () => {
     };
   }, [currentUserId, savedStorageKey]);
 
+  // Personal Pin-to-Top Posts (available to all users in 3-dot menu across all screens)
+  const personalPinnedStorageKey = `bati_pinned_posts_${currentUserId || 'guest'}`;
+  const [personalPinnedPostIds, setPersonalPinnedPostIds] = useState(() => {
+    try {
+      const raw = localStorage.getItem(personalPinnedStorageKey);
+      return raw ? JSON.parse(raw) : [];
+    } catch {
+      return [];
+    }
+  });
+
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(personalPinnedStorageKey);
+      setPersonalPinnedPostIds(raw ? JSON.parse(raw) : []);
+    } catch {
+      setPersonalPinnedPostIds([]);
+    }
+  }, [personalPinnedStorageKey]);
+
+  const togglePersonalPinPost = (e, postId) => {
+    if (e) e.stopPropagation();
+    setOpenMenuPostKey(null);
+    const targetId = String(postId);
+    const exists = personalPinnedPostIds.includes(targetId);
+    const nextIds = exists
+      ? personalPinnedPostIds.filter((id) => id !== targetId)
+      : [targetId, ...personalPinnedPostIds];
+    setPersonalPinnedPostIds(nextIds);
+    try {
+      localStorage.setItem(personalPinnedStorageKey, JSON.stringify(nextIds));
+    } catch {
+      // ignore storage limits
+    }
+    showToast(exists ? 'Post unpinned from your feed.' : 'Post pinned to top of your feed.');
+  };
+
   const toggleSavePost = async (e, postId) => {
     if (e) e.stopPropagation();
     setOpenMenuPostKey(null);
@@ -870,6 +908,7 @@ const Home = () => {
   // Standalone Media Lightbox State
   const [lightboxMedia, setLightboxMedia] = useState(null);
   const [lightboxRatioMode, setLightboxRatioMode] = useState('auto'); // 'auto' | '1:1' | '4:3' | '16:9' | '9:16' | '21:9'
+  const [lightboxRatioMenuOpen, setLightboxRatioMenuOpen] = useState(false);
   const [lightboxZoom, setLightboxZoom] = useState(1);
   const [lightboxRotation, setLightboxRotation] = useState(0);
   const [lightboxShowInfo, setLightboxShowInfo] = useState(false);
@@ -879,6 +918,7 @@ const Home = () => {
     if (!lightboxMedia) return undefined;
     const handleKeyDown = (e) => {
       if (e.key === 'Escape') {
+        setLightboxRatioMenuOpen(false);
         setLightboxMedia(null);
       } else if (e.key === 'ArrowLeft' && lightboxMedia.items?.length > 1) {
         setLightboxMedia((prev) =>
@@ -1219,6 +1259,7 @@ const Home = () => {
 
   const fetchHomeData = useCallback(async ({ isManualRefresh = false } = {}) => {
     try {
+      setErrorMessage(null);
       if (isManualRefresh) {
         setRefreshingFeed(true);
       } else {
@@ -1386,6 +1427,7 @@ const Home = () => {
     }
 
     setLightboxRatioMode('auto');
+    setLightboxRatioMenuOpen(false);
     setLightboxZoom(1);
     setLightboxRotation(0);
     setLightboxShowInfo(false);
@@ -3403,6 +3445,10 @@ const Home = () => {
         return matchesSearch && matchesSector && matchesCategory;
       })
       .sort((a, b) => {
+        if (Boolean(b.isPinned) !== Boolean(a.isPinned)) return b.isPinned ? 1 : -1;
+        const aPersonalPin = personalPinnedPostIds.includes(String(a._id));
+        const bPersonalPin = personalPinnedPostIds.includes(String(b._id));
+        if (bPersonalPin !== aPersonalPin) return bPersonalPin ? 1 : -1;
         if (sortBy === 'popular') {
           const aEng = (a.likes?.length || 0) + (a.comments?.length || 0) + (a.sharesCount || 0);
           const bEng = (b.likes?.length || 0) + (b.comments?.length || 0) + (b.sharesCount || 0);
@@ -3410,13 +3456,17 @@ const Home = () => {
         }
         return new Date(b.createdAt) - new Date(a.createdAt);
       });
-  }, [posts, searchQuery, activeSector, activeCategory, sortBy, onlySaved, savedPostIds]);
+  }, [posts, searchQuery, activeSector, activeCategory, sortBy, onlySaved, savedPostIds, personalPinnedPostIds]);
 
   const latestPerSectorPosts = useMemo(() => {
     if (onlySaved) return filteredPosts;
     const seenSectors = new Set();
     return filteredPosts.filter((post) => {
-      if (highlightedPostId && String(post._id) === String(highlightedPostId)) {
+      if (
+        post.isPinned ||
+        personalPinnedPostIds.includes(String(post._id)) ||
+        (highlightedPostId && String(post._id) === String(highlightedPostId))
+      ) {
         return true;
       }
       const sectorKey = (post.sector || 'Bati City Administration').trim().toLowerCase();
@@ -3424,7 +3474,7 @@ const Home = () => {
       seenSectors.add(sectorKey);
       return true;
     });
-  }, [filteredPosts, onlySaved, highlightedPostId]);
+  }, [filteredPosts, onlySaved, highlightedPostId, personalPinnedPostIds]);
 
   const sectorStoryMap = useMemo(() => {
     const map = new Map();
@@ -3496,6 +3546,7 @@ const Home = () => {
     const isLiked = Boolean(viewerIdStr && post.likes?.some((id) => String(id) === viewerIdStr));
     const isDisliked = Boolean(viewerIdStr && post.dislikes?.some((id) => String(id) === viewerIdStr));
     const isSaved = savedPostIds.includes(String(post._id));
+    const isPersonalPinned = personalPinnedPostIds.includes(String(post._id));
     const isCommentsOpen = openCommentsPostId === post._id;
     const isMenuOpen = openMenuPostKey === menuKey;
     const isExpanded =
@@ -3537,12 +3588,12 @@ const Home = () => {
     );
     const liveRepostCount = sourcePost.repostCount ?? post.repostCount ?? 0;
 
+    const normalizeSector = (val) => String(val || '').replace(/\s+/g, ' ').trim().toLowerCase();
     const canPinThisPost = Boolean(
       !isRepostCard &&
       (isSuperAdmin ||
         (isSectorAdmin &&
-          String(userSector || '').trim().toLowerCase() ===
-          String(sourceSectorName || '').trim().toLowerCase()))
+          normalizeSector(userSector) === normalizeSector(sourceSectorName)))
     );
 
     const samePostSector =
@@ -3576,6 +3627,120 @@ const Home = () => {
           ? `${reposterName} (Staff • ${post.reposter.sector})`
           : reposterName;
 
+    const readMinutes = Math.max(
+      1,
+      Math.ceil((sourceText.trim().split(/\s+/).filter(Boolean).length || 20) / 180)
+    );
+
+    const renderPostMetadataRow = (extraClass = '', showUrgentBadge = true) => (
+      <div className={`flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-slate-400 leading-none ${extraClass}`}>
+        {showUrgentBadge && sourcePost.priority === 'urgent' && (
+          <span className="inline-flex items-center px-2 py-0.5 bg-rose-500/15 border border-rose-500/35 text-rose-400 text-[9px] font-bold uppercase tracking-wider rounded-full leading-none shrink-0">
+            Urgent
+          </span>
+        )}
+        <span className="px-2 py-0.5 rounded-md bg-indigo-500/12 border border-indigo-500/20 text-indigo-300 font-semibold capitalize text-[10px]">
+          {sourcePost.category || 'Official Bulletin'}
+        </span>
+        <span className="font-medium whitespace-nowrap">{formatTimeAgo(sourcePost.createdAt)}</span>
+        <span aria-hidden="true">•</span>
+        <span className="text-[10px] text-slate-400 font-medium whitespace-nowrap">
+          {readMinutes} min read
+        </span>
+        {sourcePost.poster?.role?.startsWith('Staff •') && (
+          <span className="inline-flex px-2 py-0.5 rounded-full bg-indigo-500/15 border border-indigo-500/30 text-[9px] font-bold text-indigo-300 shrink-0 truncate max-w-[160px]">
+            {sourcePost.poster.role}
+          </span>
+        )}
+
+        <div
+          className="static sm:relative inline-flex items-center group/hours"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <button
+            type="button"
+            onClick={() =>
+              setOpenHoursPostKey((prev) => (prev === menuKey ? null : menuKey))
+            }
+            aria-expanded={openHoursPostKey === menuKey}
+            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[10px] font-semibold whitespace-nowrap transition cursor-pointer ${sectorOpStatus.isOpen
+              ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400 hover:bg-emerald-500/20'
+              : 'bg-slate-800/60 border-slate-700/70 text-slate-300 hover:border-indigo-500/40 hover:text-indigo-300'
+              }`}
+          >
+            <span
+              className={`w-1.5 h-1.5 rounded-full shrink-0 ${sectorOpStatus.isOpen ? 'bg-emerald-400' : 'bg-slate-400'}`}
+            />
+            <span>{sectorOpStatus.isOpen ? 'Open' : 'Hours'}</span>
+          </button>
+
+          {/* Hover / Click Institutional Hours Popover */}
+          <div
+            className={`absolute left-3 right-3 sm:left-0 sm:right-auto sm:w-56 top-full mt-1.5 rounded-xl border shadow-2xl p-3 z-30 text-left space-y-2 transition-all duration-150 ${isDark
+              ? 'bg-slate-950 border-slate-800 text-slate-100'
+              : 'bg-white border-slate-200 text-slate-900'
+              } ${openHoursPostKey === menuKey
+              ? 'opacity-100 pointer-events-auto translate-y-0'
+              : 'opacity-0 pointer-events-none -translate-y-1 group-hover/hours:opacity-100 group-hover/hours:pointer-events-auto group-hover/hours:translate-y-0'
+              }`}
+          >
+            <div
+              className={`flex items-center justify-between gap-2 border-b pb-1.5 ${isDark ? 'border-slate-800' : 'border-slate-200'
+                }`}
+            >
+              <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-400">
+                Institutional Status
+              </span>
+              <span
+                className={`px-1.5 py-0.5 rounded-full text-[9px] font-bold ${sectorOpStatus.isOpen
+                  ? 'bg-emerald-500/15 text-emerald-400'
+                  : isDark
+                    ? 'bg-slate-800 text-slate-300'
+                    : 'bg-slate-100 text-slate-700'
+                  }`}
+              >
+                {sectorOpStatus.isOpen ? 'Active' : 'Closed'}
+              </span>
+            </div>
+            <div className="space-y-1 text-[11px]">
+              <div className="flex justify-between gap-2">
+                <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>Hours:</span>
+                <span className={`font-semibold ${isDark ? 'text-white' : 'text-slate-900'}`}>
+                  {sectorOpStatus.hoursLabel}
+                </span>
+              </div>
+              <div className="flex justify-between gap-2">
+                <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>Days:</span>
+                <span className={`font-medium ${isDark ? 'text-slate-200' : 'text-slate-700'}`}>
+                  {sectorOpStatus.daysLabel}
+                </span>
+              </div>
+              <div className="flex justify-between gap-2">
+                <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>Zone:</span>
+                <span className={`font-mono text-[10px] ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>
+                  {sectorOpStatus.timezone}
+                </span>
+              </div>
+            </div>
+            {enableSectorClick && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  setOpenHoursPostKey(null);
+                  handleOpenSectorArchive(e, sourcePost);
+                  setIsSectorProfileModalOpen(true);
+                }}
+                className={`w-full pt-1.5 border-t text-left text-[10px] font-bold text-indigo-400 hover:text-indigo-300 transition cursor-pointer ${isDark ? 'border-slate-800' : 'border-slate-200'
+                  }`}
+              >
+                Open Full Sector Profile &rarr;
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+
     return (
       <article
         id={domId || undefined}
@@ -3591,46 +3756,56 @@ const Home = () => {
         {post.isPinned && (
           <div className="px-4 py-1.5 bg-amber-500/10 border-b border-amber-500/25 rounded-t-2xl flex items-center justify-between gap-2 text-[11px] font-bold text-amber-300">
             <span className="inline-flex items-center gap-1.5">
-              <HiBookmarkSquare className="w-3.5 h-3.5 text-amber-400" />
+              <Pin className="w-3.5 h-3.5 text-amber-400 -rotate-12" />
               <span>Pinned Notice • Critical Municipal Alert</span>
             </span>
             <span className="text-[10px] font-mono text-amber-400/80 uppercase">Priority</span>
           </div>
         )}
+        {!post.isPinned && isPersonalPinned && (
+          <div className="px-4 py-1.5 bg-indigo-500/10 border-b border-indigo-500/25 rounded-t-2xl flex items-center justify-between gap-2 text-[11px] font-bold text-indigo-300">
+            <span className="inline-flex items-center gap-1.5">
+              <Pin className="w-3.5 h-3.5 text-indigo-400 -rotate-12" />
+              <span>Pinned to Top</span>
+            </span>
+            <span className="text-[10px] font-mono text-indigo-400/80 uppercase">Pinned</span>
+          </div>
+        )}
 
         {/* Repost Attribution Header + Optional Commentary */}
         {isRepostCard && (
-          <div className="px-3.5 sm:px-4 pt-2.5 pb-2 space-y-1.5 border-b border-slate-800/70 bg-slate-950/35 rounded-t-2xl">
-            <div className="flex items-center justify-between gap-2 text-[11px] text-indigo-300 font-semibold">
-              <span className="inline-flex items-center gap-2 min-w-0">
+          <div className="px-3 sm:px-4 pt-2.5 pb-2 space-y-1.5 border-b border-slate-800/70 bg-slate-950/50 rounded-t-2xl">
+            <div className="flex items-center justify-between gap-2.5 text-xs text-indigo-300 font-semibold">
+              <span className="inline-flex items-center gap-2.5 min-w-0">
                 <CircularUserAvatar
                   src={reposterAvatar}
                   name={reposterName}
-                  sizeClass="w-5 h-5"
-                  textClass="text-[9px]"
+                  sizeClass="w-9 h-9 sm:w-8 sm:h-8"
+                  textClass="text-xs"
                   gradientClass="bg-gradient-to-tr from-emerald-600 to-teal-500 text-white"
-                  ringClass="border border-emerald-500/40"
+                  ringClass="border-2 border-emerald-500/50 shadow-sm"
                 />
-                <HiArrowPathRoundedSquare className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                <HiArrowPathRoundedSquare className="w-4 h-4 text-emerald-400 shrink-0" />
                 <span className="truncate">Reposted by {reposterLabel}</span>
               </span>
-              <span className="text-[10px] text-slate-400 font-normal shrink-0">
+              <span className="text-[10px] sm:text-[11px] text-slate-400 font-normal shrink-0">
                 {formatTimeAgo(post.createdAt)}
               </span>
             </div>
             {post.repostNote && (
-              <p className="text-xs text-slate-100 leading-relaxed whitespace-pre-line pb-0.5">
+              <p className="text-xs text-slate-100 leading-relaxed whitespace-pre-line pb-0.5 pl-11">
                 {post.repostNote}
               </p>
             )}
           </div>
         )}
 
-        <div className={isRepostCard ? 'mx-2.5 mb-2.5 mt-2 rounded-2xl border border-slate-800 bg-slate-950/60 overflow-hidden' : ''}>
+        <div className={isRepostCard ? 'mx-1 sm:mx-2.5 mb-1.5 sm:mb-2.5 mt-1 sm:mt-2 rounded-xl sm:rounded-2xl border border-slate-800/90 bg-slate-950/60 overflow-x-clip' : ''}>
           {/* Symmetrical Editorial News Card Header */}
-          <div className="px-3.5 sm:px-4 py-3 flex items-center justify-between gap-2.5 relative border-b border-slate-800/60">
-            <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
-              <div className="relative flex-shrink-0 w-11 h-11 sm:w-12 sm:h-12 aspect-square flex items-center justify-center">
+          <div className="px-3 sm:px-4 py-2.5 sm:py-3 relative border-b border-slate-800/60">
+            <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5 sm:gap-3.5 min-w-0 flex-1">
+              <div className="relative flex-shrink-0 w-[54px] h-[54px] sm:w-[50px] sm:h-[50px] aspect-square flex items-center justify-center">
                 <button
                   type="button"
                   title={
@@ -3688,8 +3863,8 @@ const Home = () => {
                   }
                   className={
                     hasActivePostStory
-                      ? 'relative w-full h-full aspect-square rounded-full p-[3px] flex items-center justify-center flex-shrink-0 overflow-hidden shadow-lg hover:scale-[1.04] active:scale-95 transition cursor-pointer select-none touch-manipulation box-border'
-                      : `w-10 h-10 sm:w-11 sm:h-11 aspect-square rounded-full bg-gradient-to-tr from-indigo-600 to-emerald-600 flex items-center justify-center text-sm font-black text-white flex-shrink-0 shadow-md ring-2 ring-indigo-500/25 overflow-hidden transition ${enableSectorClick
+                      ? 'relative block w-full h-full aspect-square rounded-full p-[2px] flex-shrink-0 overflow-hidden shadow-md hover:scale-[1.03] active:scale-95 transition cursor-pointer select-none touch-manipulation box-border'
+                      : `w-full h-full aspect-square rounded-full bg-gradient-to-tr from-indigo-600 to-emerald-600 flex items-center justify-center text-sm font-black text-white flex-shrink-0 shadow-md ring-2 ring-indigo-500/25 overflow-hidden transition ${enableSectorClick
                         ? 'hover:ring-indigo-400 hover:scale-[1.03] cursor-pointer'
                         : 'cursor-default'
                       }`
@@ -3698,7 +3873,7 @@ const Home = () => {
                   {hasActivePostStory ? (
                     <span
                       style={{ borderRadius: '50%' }}
-                      className="w-full h-full aspect-square rounded-full p-[2px] bg-slate-900 flex items-center justify-center overflow-hidden box-border"
+                      className="block w-full h-full aspect-square rounded-full p-[2px] bg-white dark:bg-slate-900 overflow-hidden box-border"
                     >
                       <span
                         style={{ borderRadius: '50%' }}
@@ -3712,23 +3887,32 @@ const Home = () => {
                   )}
                 </button>
 
-                {hasActivePostStory && (
+                {(hasActivePostStory || sectorOpStatus.isOpen) && (
                   <span
-                    className={`pointer-events-none absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full border-2 border-slate-900 ${isPostStoryWatched
-                        ? 'bg-slate-500'
-                        : sectorStoryEntry.story?.themeColor === 'crimson' ||
-                          /red|emerg|urgent/i.test(String(sectorStoryEntry.story?.badge || ''))
-                          ? 'bg-rose-500 animate-pulse'
-                          : 'bg-cyan-400'
-                      }`}
-                    title="Active 24h Story (hold for Profile / Archive)"
+                    className={`pointer-events-none absolute bottom-[2px] right-[2px] z-10 w-3 h-3 sm:w-3.5 sm:h-3.5 rounded-full border-2 border-white dark:border-slate-900 shadow-sm ${
+                      hasActivePostStory
+                        ? isPostStoryWatched
+                          ? sectorOpStatus.isOpen
+                            ? 'bg-emerald-500'
+                            : 'bg-slate-400'
+                          : sectorStoryEntry.story?.themeColor === 'crimson' ||
+                            /red|emerg|urgent/i.test(String(sectorStoryEntry.story?.badge || ''))
+                            ? 'bg-rose-500 animate-pulse'
+                            : 'bg-cyan-400'
+                        : 'bg-emerald-500'
+                    }`}
+                    title={
+                      hasActivePostStory
+                        ? `Active 24h Story${sectorOpStatus.isOpen ? ' • Bureau Online' : ''} (hold for Profile / Archive)`
+                        : `${sourceSectorName} • Online (${sectorOpStatus.hoursLabel})`
+                    }
                   />
                 )}
 
                 {isAvatarMenuOpen && (
                   <div
                     onClick={(e) => e.stopPropagation()}
-                    className="absolute left-0 top-13 z-40 w-56 rounded-2xl bg-slate-900/95 backdrop-blur-xl border border-slate-700/80 shadow-2xl p-1.5 space-y-1 animate-fade-in"
+                    className="absolute left-0 top-13 sm:top-14 z-40 w-56 rounded-2xl bg-slate-900/95 backdrop-blur-xl border border-slate-700/80 shadow-2xl p-1.5 space-y-1 animate-fade-in"
                   >
                     <div className="px-2.5 py-1.5 border-b border-slate-800 flex items-center justify-between gap-2">
                       <span className="text-[10px] font-bold text-slate-300 truncate">
@@ -3779,116 +3963,23 @@ const Home = () => {
                 )}
               </div>
 
-              <div className="min-w-0 flex-1 space-y-1">
-                {/* Line 1: Clickable Sector Title + Inline Verified Badge + Urgent/Staff Pill */}
-                <div className="flex items-center gap-1.5 min-w-0">
+              <div className="min-w-0 flex-1">
+                {/* Line 1: Clickable Sector Title + Inline Verified Badge */}
+                <div className="flex items-center gap-1.5 min-w-0 overflow-hidden">
                   <button
                     type="button"
                     onClick={enableSectorClick ? (e) => handleOpenSectorArchive(e, sourcePost) : undefined}
                     className={`min-w-0 text-left group/sector ${enableSectorClick ? 'cursor-pointer' : 'cursor-default'}`}
                     title={sourceSectorName}
                   >
-                    <h3 className="text-[13.5px] sm:text-[14.5px] font-extrabold text-white group-hover/sector:text-indigo-400 leading-tight truncate transition">
-                      {sourceSectorName}
+                    <h3 className="text-[14px] sm:text-[15.5px] font-extrabold text-white group-hover/sector:text-indigo-400 leading-[1.24] tracking-tight line-clamp-2 transition">
+                      <span>{sourceSectorName}</span>
+                      <HiCheckBadge
+                        className="inline-block w-4 h-4 text-sky-400 ml-1 -mt-0.5 align-middle"
+                        title="Verified Municipal Bureau"
+                      />
                     </h3>
                   </button>
-                  <HiCheckBadge
-                    className="w-4 h-4 text-sky-400 shrink-0"
-                    title="Verified Municipal Bureau"
-                  />
-                  {sourcePost.priority === 'urgent' && (
-                    <span className="px-1.5 py-0.5 bg-rose-500/15 border border-rose-500/35 text-rose-400 text-[9px] font-bold uppercase tracking-wider rounded-full leading-none shrink-0">
-                      Urgent
-                    </span>
-                  )}
-                  {sourcePost.poster?.role?.startsWith('Staff •') && (
-                    <span className="hidden sm:inline-flex px-2 py-0.5 rounded-full bg-indigo-500/15 border border-indigo-500/30 text-[9px] font-bold text-indigo-300 shrink-0 truncate max-w-[140px]">
-                      {sourcePost.poster.role}
-                    </span>
-                  )}
-                </div>
-
-                {/* Line 2: Clean Aligned Metadata Row + Interactive Institutional Status */}
-                <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[11px] text-slate-400 leading-none">
-                  <span className="px-2 py-0.5 rounded-md bg-indigo-500/12 border border-indigo-500/20 text-indigo-300 font-semibold capitalize text-[10px]">
-                    {sourcePost.category || 'Official Bulletin'}
-                  </span>
-                  <span className="font-medium whitespace-nowrap">{formatTimeAgo(sourcePost.createdAt)}</span>
-                  <span aria-hidden="true" className="hidden xs:inline">•</span>
-                  <span className="hidden xs:inline text-[10px] text-slate-400 font-medium whitespace-nowrap">
-                    {Math.max(1, Math.ceil((sourceText.trim().split(/\s+/).filter(Boolean).length || 20) / 180))} min read
-                  </span>
-
-                  <div
-                    className="relative inline-flex items-center group/hours"
-                    onClick={(e) => e.stopPropagation()}
-                  >
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setOpenHoursPostKey((prev) => (prev === menuKey ? null : menuKey))
-                      }
-                      aria-expanded={openHoursPostKey === menuKey}
-                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[10px] font-semibold whitespace-nowrap transition cursor-pointer ${sectorOpStatus.isOpen
-                        ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400 hover:bg-emerald-500/20'
-                        : 'bg-slate-800/60 border-slate-700/70 text-slate-300 hover:border-indigo-500/40 hover:text-indigo-300'
-                        }`}
-                    >
-                      <span
-                        className={`w-1.5 h-1.5 rounded-full shrink-0 ${sectorOpStatus.isOpen ? 'bg-emerald-400' : 'bg-slate-400'}`}
-                      />
-                      <span>{sectorOpStatus.isOpen ? 'Open' : 'Hours'}</span>
-                    </button>
-
-                    {/* Hover / Click Institutional Hours Popover */}
-                    <div
-                      className={`absolute left-0 top-full mt-1.5 w-56 rounded-xl bg-slate-950 border border-slate-800 shadow-2xl p-3 z-30 text-left space-y-2 transition-all duration-150 ${openHoursPostKey === menuKey
-                        ? 'opacity-100 pointer-events-auto translate-y-0'
-                        : 'opacity-0 pointer-events-none -translate-y-1 group-hover/hours:opacity-100 group-hover/hours:pointer-events-auto group-hover/hours:translate-y-0'
-                        }`}
-                    >
-                      <div className="flex items-center justify-between gap-2 border-b border-slate-800 pb-1.5">
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-400">
-                          Institutional Status
-                        </span>
-                        <span
-                          className={`px-1.5 py-0.5 rounded-full text-[9px] font-bold ${sectorOpStatus.isOpen
-                            ? 'bg-emerald-500/15 text-emerald-400'
-                            : 'bg-slate-800 text-slate-300'
-                            }`}
-                        >
-                          {sectorOpStatus.isOpen ? 'Active' : 'Closed'}
-                        </span>
-                      </div>
-                      <div className="space-y-1 text-[11px]">
-                        <div className="flex justify-between gap-2">
-                          <span className="text-slate-400">Hours:</span>
-                          <span className="font-semibold text-white">{sectorOpStatus.hoursLabel}</span>
-                        </div>
-                        <div className="flex justify-between gap-2">
-                          <span className="text-slate-400">Days:</span>
-                          <span className="font-medium text-slate-200">{sectorOpStatus.daysLabel}</span>
-                        </div>
-                        <div className="flex justify-between gap-2">
-                          <span className="text-slate-400">Zone:</span>
-                          <span className="font-mono text-[10px] text-slate-300">{sectorOpStatus.timezone}</span>
-                        </div>
-                      </div>
-                      {enableSectorClick && (
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            setOpenHoursPostKey(null);
-                            handleOpenSectorArchive(e, sourcePost);
-                            setIsSectorProfileModalOpen(true);
-                          }}
-                          className="w-full pt-1.5 border-t border-slate-800 text-left text-[10px] font-bold text-indigo-400 hover:text-indigo-300 transition cursor-pointer"
-                        >
-                          Open Full Sector Profile &rarr;
-                        </button>
-                      )}
-                    </div>
-                  </div>
                 </div>
               </div>
             </div>
@@ -3905,9 +3996,9 @@ const Home = () => {
                     })
                   }
                   title={`Send Civic Ticket to ${authorName}`}
-                  className="h-8 flex items-center gap-1 px-2.5 sm:px-3 rounded-full bg-indigo-500/15 hover:bg-indigo-600 text-indigo-300 hover:text-white border border-indigo-500/30 text-[10px] sm:text-[11px] font-semibold transition cursor-pointer"
+                  className="h-8 sm:h-9 flex items-center gap-1 px-2.5 sm:px-3 rounded-full bg-indigo-500/15 hover:bg-indigo-600 text-indigo-300 hover:text-white border border-indigo-500/30 text-[10.5px] sm:text-[11px] font-semibold transition cursor-pointer"
                 >
-                  <HiChatBubbleLeftRight className="w-3.5 h-3.5 shrink-0" />
+                  <HiChatBubbleLeftRight className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
                   <span className="sm:hidden">Ticket</span>
                   <span className="hidden sm:inline">Civic Ticket</span>
                 </button>
@@ -3918,15 +4009,15 @@ const Home = () => {
                 onClick={(e) => toggleSavePost(e, post._id)}
                 title={isSaved ? 'Remove bookmark' : 'Save bulletin'}
                 aria-label={isSaved ? 'Remove bookmark' : 'Save bulletin'}
-                className={`w-8 h-8 rounded-full border flex items-center justify-center transition cursor-pointer ${isSaved
+                className={`w-8 h-8 sm:w-9 sm:h-9 rounded-full border flex items-center justify-center transition cursor-pointer ${isSaved
                   ? 'bg-amber-500/15 border-amber-500/40 text-amber-300'
                   : 'bg-slate-800/70 border-slate-700/60 text-slate-300 hover:text-white'
                   }`}
               >
                 {isSaved ? (
-                  <HiBookmark className="w-4 h-4" />
+                  <HiBookmark className="w-4 h-4 sm:w-[18px] sm:h-[18px]" />
                 ) : (
-                  <HiOutlineBookmark className="w-4 h-4" />
+                  <HiOutlineBookmark className="w-4 h-4 sm:w-[18px] sm:h-[18px]" />
                 )}
               </button>
 
@@ -3935,9 +4026,9 @@ const Home = () => {
                   type="button"
                   aria-label="Post options"
                   onClick={() => setOpenMenuPostKey(isMenuOpen ? null : menuKey)}
-                  className="group w-8 h-8 rounded-full bg-slate-800/70 hover:bg-slate-800 border border-slate-700/60 hover:border-slate-600 text-slate-300 hover:text-white flex items-center justify-center transition cursor-pointer"
+                  className="group w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-slate-800/70 hover:bg-slate-800 border border-slate-700/60 hover:border-slate-600 text-slate-300 hover:text-white flex items-center justify-center transition cursor-pointer"
                 >
-                  <HiEllipsisVertical className="w-4 h-4 stroke-[2.2]" />
+                  <HiEllipsisVertical className="w-4 h-4 sm:w-[18px] sm:h-[18px] stroke-[2.2]" />
                 </button>
 
                 {isMenuOpen && (
@@ -3955,14 +4046,31 @@ const Home = () => {
                       <span>{isSaved ? 'Remove Saved Post' : 'Save Bulletin'}</span>
                     </button>
 
-                    {canPinThisPost && (
+                    {canPinThisPost ? (
                       <button
                         type="button"
                         onClick={() => handleTogglePinPost(post)}
                         className="w-full px-3.5 py-2 text-left text-slate-200 hover:bg-slate-900 flex items-center gap-2.5 font-medium transition cursor-pointer"
                       >
-                        <HiBookmarkSquare className="w-4 h-4 text-amber-400 flex-shrink-0" />
+                        {post.isPinned ? (
+                          <PinOff className="w-4 h-4 text-amber-400 flex-shrink-0" />
+                        ) : (
+                          <Pin className="w-4 h-4 text-amber-400 flex-shrink-0 -rotate-12" />
+                        )}
                         <span>{post.isPinned ? 'Unpin Notice' : 'Pin Urgent Notice'}</span>
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={(e) => togglePersonalPinPost(e, post._id)}
+                        className="w-full px-3.5 py-2 text-left text-slate-200 hover:bg-slate-900 flex items-center gap-2.5 font-medium transition cursor-pointer"
+                      >
+                        {isPersonalPinned ? (
+                          <PinOff className="w-4 h-4 text-amber-400 flex-shrink-0" />
+                        ) : (
+                          <Pin className="w-4 h-4 text-indigo-400 flex-shrink-0 -rotate-12" />
+                        )}
+                        <span>{isPersonalPinned ? 'Unpin from Top' : 'Pin to Top'}</span>
                       </button>
                     )}
 
@@ -4020,7 +4128,7 @@ const Home = () => {
                       onClick={() => handleCopyPostText(sourcePost)}
                       className="w-full px-3.5 py-2 text-left text-slate-200 hover:bg-slate-900 flex items-center gap-2.5 font-medium transition cursor-pointer"
                     >
-                      <HiBookOpen className="w-4 h-4 text-emerald-400 flex-shrink-0" />
+                      <HiDocumentDuplicate className="w-4 h-4 text-emerald-400 flex-shrink-0" />
                       <span>Copy Bulletin Text</span>
                     </button>
 
@@ -4053,10 +4161,14 @@ const Home = () => {
                 )}
               </div>
             </div>
+            </div>
+
+            {/* Full-Width Metadata Row (structured clean layout on both mobile and large screens) */}
+            {renderPostMetadataRow('mt-2', true)}
           </div>
 
           {/* Editorial International News Headline & Formatted Body */}
-          <div className="px-3.5 sm:px-4 py-3 space-y-2.5">
+          <div className="px-3 sm:px-4 py-2.5 sm:py-3 space-y-2.5">
             <div
               className={`border-l-[3.5px] pl-3 pb-2 border-b border-slate-800/55 ${sourcePost.priority === 'urgent'
                 ? 'border-l-rose-500'
@@ -4336,7 +4448,7 @@ const Home = () => {
               <CircularUserAvatar
                 src={currentUserAvatar}
                 name={currentUserName}
-                sizeClass="w-8 h-8"
+                sizeClass="w-9 h-9 sm:w-8 sm:h-8"
                 textClass="text-xs"
                 ringClass="border border-indigo-500/40 shadow"
               />
@@ -4389,17 +4501,8 @@ const Home = () => {
                       isPostAuthor ||
                       isOfficerOrAdmin)
                   );
-                  const isOwnCommentForHold = Boolean(
-                    currentUserId && commentOwnerId && String(commentOwnerId) === String(currentUserId)
-                  );
-                  const hasOtherRepliesForHold =
-                    Array.isArray(c.replies) &&
-                    c.replies.some(
-                      (r) => !currentUserId || String(r.userId?._id || r.userId || '') !== String(currentUserId)
-                    );
-                  const canReplyCommentForHold = Boolean(
-                    currentUserId && (!isOwnCommentForHold || hasOtherRepliesForHold)
-                  );
+                  const commentReplies = Array.isArray(c.replies) ? c.replies : [];
+                  const canReplyComment = Boolean(currentUserId);
                   const commentSheetPayload = {
                     type: 'comment',
                     post,
@@ -4407,7 +4510,7 @@ const Home = () => {
                     comment: c,
                     reply: null,
                     canDelete: canDeleteThisComment,
-                    canReply: canReplyCommentForHold,
+                    canReply: canReplyComment,
                     canMessage: canMessageCommenter,
                     isLiked: Boolean(isCommentLiked),
                     isDisliked: Boolean(isCommentDisliked),
@@ -4429,7 +4532,7 @@ const Home = () => {
                       <CircularUserAvatar
                         src={c.userAvatar}
                         name={c.userName || 'Citizen'}
-                        sizeClass="w-8 h-8 mt-0.5"
+                        sizeClass="w-9 h-9 sm:w-8 sm:h-8 mt-0.5"
                         textClass="text-xs"
                         ringClass="border border-slate-700/70"
                         gradientClass="bg-slate-800 text-indigo-300"
@@ -4520,21 +4623,7 @@ const Home = () => {
                             </span>
                           </button>
 
-                          {(() => {
-                            const isOwnComment = Boolean(
-                              currentUserId && commentOwnerId && String(commentOwnerId) === String(currentUserId)
-                            );
-                            const hasOtherParticipantReplies =
-                              Array.isArray(c.replies) &&
-                              c.replies.some(
-                                (r) => !currentUserId || String(r.userId?._id || r.userId || '') !== String(currentUserId)
-                              );
-                            const canReplyHere = Boolean(
-                              currentUserId && (!isOwnComment || hasOtherParticipantReplies)
-                            );
-                            if (!canReplyHere) return null;
-
-                            return (
+                          {canReplyComment && (
                               <button
                                 type="button"
                                 onClick={() => {
@@ -4552,14 +4641,13 @@ const Home = () => {
                               >
                                 <HiArrowUturnLeft className="w-3.5 h-3.5" />
                                 <span>Reply</span>
-                                {Array.isArray(c.replies) && c.replies.length > 0 && (
+                                {commentReplies.length > 0 && (
                                   <span className="font-mono text-[10px] px-1 rounded-full bg-black/25">
-                                    {c.replies.length}
+                                    {commentReplies.length}
                                   </span>
                                 )}
                               </button>
-                            );
-                          })()}
+                          )}
 
                           {canMessageCommenter && (
                             <button
@@ -4589,8 +4677,8 @@ const Home = () => {
                               <CircularUserAvatar
                                 src={currentUserAvatar}
                                 name={currentUserName}
-                                sizeClass="w-6 h-6"
-                                textClass="text-[10px]"
+                                sizeClass="w-8 h-8 sm:w-7 sm:h-7"
+                                textClass="text-[11px]"
                               />
                               <input
                                 type="text"
@@ -4644,9 +4732,7 @@ const Home = () => {
                                   isPostAuthor ||
                                   isOfficerOrAdmin)
                               );
-                              const canReplyToThisReply = Boolean(
-                                currentUserId && String(replyOwnerId) !== String(currentUserId)
-                              );
+                              const canReplyToThisReply = Boolean(currentUserId);
                               const canMessageReplier = Boolean(
                                 currentUserId &&
                                 replyOwnerId &&
@@ -4681,8 +4767,8 @@ const Home = () => {
                                   <CircularUserAvatar
                                     src={r.userAvatar}
                                     name={r.userName || 'User'}
-                                    sizeClass="w-6 h-6 mt-0.5"
-                                    textClass="text-[10px]"
+                                    sizeClass="w-8 h-8 sm:w-7 sm:h-7 mt-0.5"
+                                    textClass="text-[11px]"
                                   />
                                   <div className="flex-1 min-w-0 space-y-0.5">
                                     <div className="flex items-center justify-between gap-2">
@@ -4767,7 +4853,7 @@ const Home = () => {
                                         </span>
                                       </button>
 
-                                      {currentUserId && String(replyOwnerId) !== String(currentUserId) && (
+                                      {canReplyToThisReply && (
                                         <button
                                           type="button"
                                           onClick={() => {
@@ -4851,8 +4937,19 @@ const Home = () => {
     <div className="w-full min-h-screen overflow-x-clip bg-slate-950 text-slate-100 selection:bg-indigo-500 selection:text-white pt-3 pb-24 font-sans relative">
       {/* Toast Notification */}
       {toastMessage && (
-        <div className="fixed top-20 right-4 z-50 max-w-[calc(100vw-2rem)] flex items-center gap-2 px-4 py-2.5 bg-indigo-950/95 border border-indigo-500/40 text-indigo-200 rounded-2xl shadow-2xl text-xs font-semibold">
-          <HiInformationCircle className="w-4 h-4 text-indigo-400 shrink-0" />
+        <div
+          key={toastMessage}
+          role="status"
+          aria-live="polite"
+          className={`fixed inset-x-3 top-[68px] mx-auto w-auto max-w-sm sm:inset-x-auto sm:right-4 sm:top-20 sm:mx-0 sm:w-80 z-50 overflow-hidden flex items-center gap-2 px-4 py-2.5 pb-3 rounded-2xl shadow-2xl text-xs font-semibold border backdrop-blur-md animate-telegram-in ${isDark
+            ? 'bg-indigo-950/95 border-indigo-500/40 text-indigo-200'
+            : 'bg-white/95 border-indigo-200 text-indigo-900'
+            }`}
+        >
+          <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-[3px] bg-indigo-500/15">
+            <div className="h-full bg-gradient-to-r from-sky-500 via-indigo-500 to-cyan-400 animate-telegram-progress" style={{ animationDuration: '3.5s' }} />
+          </div>
+          <HiInformationCircle className={`w-4 h-4 shrink-0 ${isDark ? 'text-indigo-400' : 'text-indigo-600'}`} />
           <span className="truncate">{toastMessage}</span>
         </div>
       )}
@@ -5327,18 +5424,18 @@ const Home = () => {
                 <span className="text-[10px] text-slate-500 font-mono">24h Updates</span>
               </div>
 
-              <div className="flex items-center gap-3 overflow-x-auto pt-2 pb-1 px-1.5 scrollbar-none">
+              <div className="flex flex-nowrap items-start gap-3.5 sm:gap-4 overflow-x-auto py-2 px-2 no-scrollbar">
                 {isOfficerOrAdmin && (
                   <div
                     onClick={() => setIsCreateStoryOpen(true)}
-                    className="flex flex-col items-center gap-1 flex-shrink-0 cursor-pointer group"
+                    className="flex flex-col items-center gap-1.5 flex-shrink-0 cursor-pointer group"
                   >
-                    <div className="w-16 h-16 rounded-full p-[3px] border-2 border-dashed border-indigo-500 group-hover:border-indigo-400 group-hover:scale-105 transition duration-200 flex items-center justify-center bg-slate-950">
-                      <div className="w-full h-full rounded-full bg-slate-900 flex items-center justify-center text-indigo-400 group-hover:bg-indigo-600 group-hover:text-white transition">
+                    <div className="w-[60px] h-[60px] sm:w-[54px] sm:h-[54px] aspect-square rounded-full p-[2px] border-2 border-dashed border-indigo-500 group-hover:border-indigo-400 group-hover:scale-105 transition duration-200 flex items-center justify-center bg-slate-100 dark:bg-slate-950 box-border">
+                      <div className="w-full h-full rounded-full bg-white dark:bg-slate-900 flex items-center justify-center text-indigo-600 dark:text-indigo-400 group-hover:bg-indigo-600 group-hover:text-white transition">
                         <HiPlus className="w-5 h-5" />
                       </div>
                     </div>
-                    <span className="text-[10px] font-bold text-indigo-400 group-hover:text-indigo-300 transition">
+                    <span className="text-[10px] font-bold text-indigo-600 dark:text-indigo-400 group-hover:text-indigo-500 dark:group-hover:text-indigo-300 transition">
                       Add Story
                     </span>
                   </div>
@@ -5367,11 +5464,11 @@ const Home = () => {
                     <div
                       key={story._id || idx}
                       onClick={() => handleOpenStory(idx)}
-                      className="flex flex-col items-center gap-1 flex-shrink-0 cursor-pointer group"
+                      className="flex flex-col items-center gap-1.5 flex-shrink-0 cursor-pointer group"
                     >
-                      <div className="relative w-16 h-16 aspect-square shrink-0">
+                      <div className="relative w-[60px] h-[60px] sm:w-[54px] sm:h-[54px] aspect-square shrink-0">
                         {isRedAlertStory && !isWatched && (
-                          <span className="absolute -top-1 -right-1 z-20 inline-flex items-center justify-center px-1.5 py-[2.5px] rounded-full bg-rose-600 text-white text-[8px] leading-none font-black uppercase tracking-wider shadow-md ring-2 ring-slate-900 whitespace-nowrap">
+                          <span className="absolute bottom-0 left-1/2 -translate-x-1/2 z-20 inline-flex items-center justify-center px-1.5 py-[1.5px] rounded-full bg-rose-600 text-white text-[7.5px] leading-none font-black uppercase tracking-wider shadow-md ring-2 ring-white dark:ring-slate-900 whitespace-nowrap pointer-events-none">
                             RED
                           </span>
                         )}
@@ -5386,16 +5483,16 @@ const Home = () => {
                                 background: storyTheme.ring
                               })
                           }}
-                          className={`w-full h-full aspect-square rounded-full p-[3px] transition duration-200 shadow-md flex items-center justify-center ${isWatched ? 'opacity-75' : 'group-hover:scale-105'
+                          className={`block w-full h-full aspect-square rounded-full p-[2px] transition duration-200 shadow-md overflow-hidden box-border ${isWatched ? 'opacity-75' : 'group-hover:scale-105'
                             }`}
                         >
                           <div
                             style={{ borderRadius: '50%' }}
-                            className="w-full h-full aspect-square rounded-full p-[2px] bg-slate-900 flex items-center justify-center overflow-hidden"
+                            className="w-full h-full aspect-square rounded-full p-[2px] bg-white dark:bg-slate-900 overflow-hidden box-border"
                           >
                             <div
                               style={{ borderRadius: '50%' }}
-                              className="w-full h-full aspect-square rounded-full bg-slate-950 flex items-center justify-center text-white overflow-hidden"
+                              className="w-full h-full aspect-square rounded-full bg-slate-100 dark:bg-slate-950 flex items-center justify-center text-slate-900 dark:text-white overflow-hidden"
                             >
                               {thumbUrl ? (
                                 isVideoUrl(thumbUrl) ? (
@@ -5444,8 +5541,20 @@ const Home = () => {
                 <p className="text-xs">Loading feed...</p>
               </div>
             ) : errorMessage ? (
-              <div className="bg-rose-950/40 border border-rose-800/60 p-4 rounded-2xl text-rose-300 text-xs">
-                {errorMessage}
+              <div className="bg-rose-950/40 border border-rose-800/60 p-4 rounded-2xl text-rose-300 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-center gap-2 min-w-0">
+                  <HiExclamationTriangle className="w-4 h-4 text-rose-400 shrink-0" />
+                  <span className="leading-relaxed">{errorMessage}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => fetchHomeData({ isManualRefresh: true })}
+                  disabled={refreshingFeed}
+                  className="px-3.5 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs transition cursor-pointer shrink-0 disabled:opacity-60 inline-flex items-center justify-center gap-1.5"
+                >
+                  <HiArrowPath className={`w-3.5 h-3.5 ${refreshingFeed ? 'animate-spin' : ''}`} />
+                  <span>{refreshingFeed ? 'Retrying...' : 'Retry'}</span>
+                </button>
               </div>
             ) : latestPerSectorPosts.length === 0 ? (
               <div className="bg-slate-900 border border-slate-800 p-10 rounded-2xl text-center text-slate-400 space-y-1.5">
@@ -5510,13 +5619,15 @@ const Home = () => {
         );
 
         const LIGHTBOX_RATIOS = [
-          { id: 'auto', label: 'Fit' },
-          { id: '1:1', label: '1:1' },
-          { id: '4:3', label: '4:3' },
-          { id: '16:9', label: '16:9' },
-          { id: '9:16', label: '9:16' },
-          { id: '21:9', label: '21:9' },
+          { id: 'auto', label: 'Fit', menuLabel: 'Fit (Original)' },
+          { id: '1:1', label: '1:1', menuLabel: '1:1 Square' },
+          { id: '4:3', label: '4:3', menuLabel: '4:3 Standard' },
+          { id: '16:9', label: '16:9', menuLabel: '16:9 Widescreen' },
+          { id: '9:16', label: '9:16', menuLabel: '9:16 Portrait' },
+          { id: '21:9', label: '21:9', menuLabel: '21:9 Cinema' },
         ];
+        const activeRatioOption =
+          LIGHTBOX_RATIOS.find((opt) => opt.id === lightboxRatioMode) || LIGHTBOX_RATIOS[0];
 
         const mediaBoxClass =
           lightboxRatioMode === '16:9'
@@ -5559,14 +5670,20 @@ const Home = () => {
 
         return (
           <div
-            onClick={() => setLightboxMedia(null)}
+            onClick={() => {
+              setLightboxRatioMenuOpen(false);
+              setLightboxMedia(null);
+            }}
             className={`fixed inset-0 z-[70] backdrop-blur-md flex flex-col justify-between select-none transition-colors ${isDark ? 'bg-slate-950/95 text-white' : 'bg-white/95 text-slate-900'
               }`}
           >
             {/* Standardized Top Header Bar */}
             <div
-              onClick={(e) => e.stopPropagation()}
-              className={`w-full flex flex-wrap items-center justify-between gap-2 px-3 sm:px-5 py-2 sm:py-2.5 border-b shrink-0 backdrop-blur-md ${isDark
+              onClick={(e) => {
+                e.stopPropagation();
+                setLightboxRatioMenuOpen(false);
+              }}
+              className={`relative z-40 w-full flex flex-wrap items-center justify-between gap-2 px-3 sm:px-5 py-2 sm:py-2.5 border-b shrink-0 backdrop-blur-md ${isDark
                 ? 'bg-slate-950/90 border-slate-800 text-white'
                 : 'bg-white/95 border-slate-200 text-slate-900 shadow-xs'
                 }`}
@@ -5576,11 +5693,11 @@ const Home = () => {
                 type="button"
                 onClick={handleOpenArchiveFromLightbox}
                 title={lbSectorName ? `Open ${lbSectorName} archive & profile` : 'Open sector archive'}
-                className={`flex items-center gap-2 min-w-0 text-left rounded-xl px-2 py-1 -mx-2 -my-1 transition cursor-pointer group ${isDark ? 'hover:bg-white/10' : 'hover:bg-slate-100'
+                className={`order-1 flex items-center gap-2 min-w-0 flex-1 text-left rounded-xl px-2 py-1 -mx-2 -my-1 transition cursor-pointer group ${isDark ? 'hover:bg-white/10' : 'hover:bg-slate-100'
                   }`}
               >
                 <div
-                  className={`w-8 h-8 rounded-full bg-gradient-to-tr from-indigo-600 to-emerald-600 ring-1 group-hover:ring-2 group-hover:ring-indigo-400 flex items-center justify-center text-xs font-black text-white flex-shrink-0 shadow overflow-hidden transition ${isDark ? 'ring-white/25' : 'ring-slate-300'
+                  className={`w-10 h-10 sm:w-9 sm:h-9 rounded-full bg-gradient-to-tr from-indigo-600 to-emerald-600 ring-1 group-hover:ring-2 group-hover:ring-indigo-400 flex items-center justify-center text-xs font-black text-white flex-shrink-0 shadow overflow-hidden transition ${isDark ? 'ring-white/25' : 'ring-slate-300'
                     }`}
                 >
                   {getSectorBadgeContent(
@@ -5588,18 +5705,18 @@ const Home = () => {
                     lbPost
                   )}
                 </div>
-                <div className="min-w-0">
+                <div className="min-w-0 flex-1">
                   <p
-                    className={`text-xs sm:text-sm font-bold truncate max-w-[140px] sm:max-w-xs group-hover:text-indigo-400 transition ${isDark ? 'text-white' : 'text-slate-900'
+                    className={`text-xs sm:text-sm font-bold truncate group-hover:text-indigo-400 transition ${isDark ? 'text-white' : 'text-slate-900'
                       }`}
                   >
                     {lightboxMedia.title || lbSectorName || 'Municipal Media'}
                   </p>
                   <div
-                    className={`flex items-center gap-2 text-[11px] font-medium ${isDark ? 'text-slate-300' : 'text-slate-600'
+                    className={`flex items-center gap-2 text-[11px] font-medium min-w-0 ${isDark ? 'text-slate-300' : 'text-slate-600'
                       }`}
                   >
-                    <span className="truncate max-w-[130px] sm:max-w-xs group-hover:underline">
+                    <span className="truncate group-hover:underline">
                       {lbSectorName || 'Official Gallery'}
                     </span>
                     {lightboxMedia.items.length > 1 && (
@@ -5617,158 +5734,9 @@ const Home = () => {
                 </div>
               </button>
 
-              <div className="flex flex-wrap items-center justify-end gap-1.5 sm:gap-2 shrink-0 ml-auto">
-                {/* Expanded Frame Size / Ratio Preset Switcher */}
-                <div
-                  className={`inline-flex items-center rounded-full border p-0.5 overflow-x-auto max-w-full ${isDark ? 'border-slate-700 bg-slate-900/90' : 'border-slate-300 bg-slate-100'
-                    }`}
-                  title="Switch frame size preset (Fit / 1:1 / 4:3 / 16:9 / 9:16 / 21:9)"
-                >
-                  {LIGHTBOX_RATIOS.map((opt) => (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      onClick={() => setLightboxRatioMode(opt.id)}
-                      className={`px-2 py-1 rounded-full text-[10px] font-bold transition cursor-pointer whitespace-nowrap ${lightboxRatioMode === opt.id
-                          ? 'bg-indigo-600 text-white shadow'
-                          : isDark
-                            ? 'text-slate-300 hover:text-white'
-                            : 'text-slate-600 hover:text-slate-900'
-                        }`}
-                    >
-                      {opt.label}
-                    </button>
-                  ))}
-                </div>
-
-                {/* Photo Zoom & Rotate Tools */}
-                {!lightboxIsVideo && (
-                  <div
-                    className={`inline-flex items-center rounded-full border p-0.5 ${isDark ? 'border-slate-700 bg-slate-900/90' : 'border-slate-300 bg-slate-100'
-                      }`}
-                  >
-                    <button
-                      type="button"
-                      onClick={() => setLightboxZoom((z) => Math.max(0.75, Number((z - 0.25).toFixed(2))))}
-                      title="Zoom Out"
-                      className={`px-2 py-1 rounded-full text-xs font-bold cursor-pointer ${isDark ? 'text-slate-300 hover:text-white' : 'text-slate-700 hover:text-slate-950'
-                        }`}
-                    >
-                      &minus;
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setLightboxZoom(1);
-                        setLightboxRotation(0);
-                      }}
-                      title="Reset Zoom & Rotation"
-                      className={`px-1.5 py-1 rounded-full text-[10px] font-mono font-bold tabular-nums cursor-pointer ${lightboxZoom !== 1 || lightboxRotation !== 0
-                          ? 'text-indigo-400'
-                          : isDark
-                            ? 'text-slate-300'
-                            : 'text-slate-700'
-                        }`}
-                    >
-                      {Math.round(lightboxZoom * 100)}%
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setLightboxZoom((z) => Math.min(2.5, Number((z + 0.25).toFixed(2))))}
-                      title="Zoom In"
-                      className={`px-2 py-1 rounded-full text-xs font-bold cursor-pointer ${isDark ? 'text-slate-300 hover:text-white' : 'text-slate-700 hover:text-slate-950'
-                        }`}
-                    >
-                      +
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setLightboxRotation((r) => (r + 90) % 360)}
-                      title="Rotate 90°"
-                      aria-label="Rotate image 90 degrees"
-                      className={`px-2 py-1 rounded-full text-xs flex items-center justify-center cursor-pointer ${isDark ? 'text-slate-300 hover:text-white' : 'text-slate-700 hover:text-slate-950'
-                        }`}
-                    >
-                      <HiArrowPath className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                )}
-
-                {/* Toggle Metadata Info Drawer */}
-                <button
-                  type="button"
-                  onClick={() => setLightboxShowInfo((prev) => !prev)}
-                  title="Media Details & Shortcut Guide"
-                  aria-label="Media Info"
-                  className={`h-8 sm:h-9 px-2.5 rounded-full border text-xs font-semibold flex items-center gap-1 transition cursor-pointer ${lightboxShowInfo
-                      ? 'bg-indigo-600 border-indigo-500 text-white'
-                      : isDark
-                        ? 'bg-white/10 hover:bg-white/20 border-white/15 text-white'
-                        : 'bg-slate-100 hover:bg-slate-200 border-slate-300 text-slate-800'
-                    }`}
-                >
-                  <HiInformationCircle className="w-4 h-4" />
-                  <span className="hidden lg:inline">Info</span>
-                </button>
-
-                {lbCanToggleDownload && (
-                  <button
-                    type="button"
-                    onClick={(e) => handleTogglePostDownloadPermission(e, lbPost)}
-                    title={lbDownloadAllowed ? 'Disable media downloads' : 'Allow media downloads'}
-                    className={`h-8 sm:h-9 px-2.5 rounded-full border text-[11px] font-semibold flex items-center gap-1 transition cursor-pointer ${lbDownloadAllowed
-                        ? isDark
-                          ? 'bg-emerald-500/15 border-emerald-500/35 text-emerald-300 hover:bg-emerald-500/25'
-                          : 'bg-emerald-50 border-emerald-300 text-emerald-700 hover:bg-emerald-100'
-                        : isDark
-                          ? 'bg-amber-500/15 border-amber-500/35 text-amber-300 hover:bg-amber-500/25'
-                          : 'bg-amber-50 border-amber-300 text-amber-700 hover:bg-amber-100'
-                      }`}
-                  >
-                    <HiLockClosed className="w-3.5 h-3.5" />
-                    <span className="hidden md:inline">
-                      {lbDownloadAllowed ? 'Download On' : 'Allow Download'}
-                    </span>
-                  </button>
-                )}
-
-                {lbPost && (
-                  <>
-                    <button
-                      type="button"
-                      onClick={(e) => handleCopySpecificPostLink(e, lbPost)}
-                      className={`h-8 sm:h-9 px-2.5 rounded-full border text-xs font-semibold flex items-center gap-1 transition cursor-pointer ${isDark
-                        ? 'bg-white/10 hover:bg-white/20 border-white/15 text-white'
-                        : 'bg-slate-100 hover:bg-slate-200 border-slate-300 text-slate-800'
-                        }`}
-                      title="Copy direct bulletin link"
-                      aria-label="Copy link"
-                    >
-                      <HiLink className="w-4 h-4" />
-                      <span className="hidden lg:inline">Link</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const targetPost = lbPost;
-                        setLightboxMedia(null);
-                        handleShareClick(targetPost);
-                      }}
-                      className={`h-8 sm:h-9 px-2.5 sm:px-3 rounded-full border text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer ${isDark
-                        ? 'bg-white/10 hover:bg-white/20 border-white/15 text-white'
-                        : 'bg-slate-100 hover:bg-slate-200 border-slate-300 text-slate-800'
-                        }`}
-                      title="Share media"
-                      aria-label="Share media"
-                    >
-                      <HiShare className="w-4 h-4" />
-                      <span className="hidden sm:inline">Share</span>
-                    </button>
-                  </>
-                )}
-
-                {(lbDownloadAllowed || !lbPost) && (
+              {/* Primary Top-Right Actions (Always pinned top-right on mobile & desktop) */}
+              <div className="order-2 md:order-3 flex items-center gap-1.5 shrink-0">
+                {lbDownloadAllowed || !lbPost ? (
                   <button
                     type="button"
                     onClick={(e) =>
@@ -5780,21 +5748,32 @@ const Home = () => {
                       )
                     }
                     disabled={lbPost && downloadingPostId === lbPost._id}
-                    className="h-8 sm:h-9 px-2.5 sm:px-3 rounded-full bg-indigo-600 hover:bg-indigo-500 border border-indigo-500 text-white text-xs font-bold flex items-center gap-1.5 shadow-lg transition cursor-pointer disabled:opacity-60"
+                    className="h-8 px-2.5 sm:px-3 rounded-full bg-indigo-600 hover:bg-indigo-500 border border-indigo-500 text-white text-xs font-bold flex items-center gap-1.5 shadow-lg transition cursor-pointer disabled:opacity-60"
                     title="Download current media"
                     aria-label="Download media"
                   >
-                    <HiArrowDownTray className="w-4 h-4" />
-                    <span className="hidden sm:inline">
+                    <HiArrowDownTray className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+                    <span>
                       {lbPost && downloadingPostId === lbPost._id ? 'Saving...' : 'Download'}
                     </span>
                   </button>
+                ) : (
+                  <span
+                    title="Poster disabled downloads for this media"
+                    className={`h-8 px-2.5 rounded-full border text-[11px] font-semibold flex items-center gap-1 ${isDark
+                        ? 'bg-amber-500/10 border-amber-500/30 text-amber-300'
+                        : 'bg-amber-50 border-amber-300 text-amber-700'
+                      }`}
+                  >
+                    <HiLockClosed className="w-3.5 h-3.5 shrink-0" />
+                    <span className="hidden sm:inline">Locked</span>
+                  </span>
                 )}
 
                 <button
                   type="button"
                   onClick={() => setLightboxMedia(null)}
-                  className={`h-8 sm:h-9 px-2.5 sm:px-3.5 rounded-full border text-xs font-bold flex items-center gap-1.5 shadow-sm transition cursor-pointer ${isDark
+                  className={`h-8 px-2.5 sm:px-3 rounded-full border text-xs font-bold flex items-center gap-1.5 shadow-sm transition cursor-pointer ${isDark
                     ? 'bg-white/15 hover:bg-rose-600 border-white/20 text-white'
                     : 'bg-slate-100 hover:bg-rose-600 hover:text-white hover:border-rose-600 border-slate-300 text-slate-800'
                     }`}
@@ -5805,11 +5784,217 @@ const Home = () => {
                   <span className="hidden sm:inline">Close</span>
                 </button>
               </div>
+
+              {/* Standardized Aligned Media Tools Strip */}
+              <div
+                className={`order-3 md:order-2 w-full md:w-auto flex flex-wrap items-center justify-between md:justify-end gap-1.5 pt-2 mt-0.5 border-t md:border-t-0 md:pt-0 md:mt-0 ${isDark ? 'border-slate-800/80' : 'border-slate-200'
+                  }`}
+              >
+                {/* Single Frame Size Dropdown Button (Fit / 1:1 / 4:3 / 16:9 / 9:16 / 21:9) */}
+                <div className="relative" onClick={(e) => e.stopPropagation()}>
+                  <button
+                    type="button"
+                    onClick={() => setLightboxRatioMenuOpen((prev) => !prev)}
+                    aria-expanded={lightboxRatioMenuOpen}
+                    aria-haspopup="menu"
+                    title="Select frame size preset"
+                    className={`h-8 px-2.5 sm:px-3 rounded-full border text-xs font-bold inline-flex items-center gap-1.5 transition cursor-pointer ${lightboxRatioMode !== 'auto'
+                        ? 'bg-indigo-600 border-indigo-500 text-white shadow'
+                        : isDark
+                          ? 'bg-white/10 hover:bg-white/20 border-white/15 text-white'
+                          : 'bg-slate-100 hover:bg-slate-200 border-slate-300 text-slate-800'
+                      }`}
+                  >
+                    <HiArrowsPointingOut className="w-3.5 h-3.5 shrink-0" />
+                    <span>{activeRatioOption.label}</span>
+                    <HiChevronDown
+                      className={`w-3.5 h-3.5 shrink-0 transition-transform ${lightboxRatioMenuOpen ? 'rotate-180' : ''}`}
+                    />
+                  </button>
+
+                  {lightboxRatioMenuOpen && (
+                    <div
+                      role="menu"
+                      className={`absolute left-0 md:left-auto md:right-0 mt-1.5 w-44 max-w-[calc(100vw-1.5rem)] rounded-2xl border shadow-2xl py-1.5 z-50 ${isDark
+                          ? 'bg-slate-900 border-slate-700 text-slate-100'
+                          : 'bg-white border-slate-200 text-slate-900'
+                        }`}
+                    >
+                      <div
+                        className={`px-3 py-1 text-[10px] font-bold uppercase tracking-wider border-b mb-1 ${isDark
+                            ? 'text-slate-400 border-slate-800'
+                            : 'text-slate-500 border-slate-100'
+                          }`}
+                      >
+                        Frame Size
+                      </div>
+                      {LIGHTBOX_RATIOS.map((opt) => {
+                        const isSelectedRatio = lightboxRatioMode === opt.id;
+                        return (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            role="menuitemradio"
+                            aria-checked={isSelectedRatio}
+                            onClick={() => {
+                              setLightboxRatioMode(opt.id);
+                              setLightboxRatioMenuOpen(false);
+                            }}
+                            className={`w-full px-3 py-2 text-left text-xs flex items-center justify-between gap-2 transition cursor-pointer ${isSelectedRatio
+                                ? isDark
+                                  ? 'bg-indigo-600/20 text-indigo-300 font-bold'
+                                  : 'bg-indigo-50 text-indigo-700 font-bold'
+                                : isDark
+                                  ? 'hover:bg-slate-800 text-slate-200'
+                                  : 'hover:bg-slate-100 text-slate-800'
+                              }`}
+                          >
+                            <span>{opt.menuLabel}</span>
+                            {isSelectedRatio && (
+                              <HiCheck className={`w-3.5 h-3.5 shrink-0 ${isDark ? 'text-indigo-300' : 'text-indigo-600'}`} />
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+
+                <div className="flex items-center gap-1.5 flex-wrap justify-end">
+                  {/* Photo Zoom & Rotate Tools */}
+                  {!lightboxIsVideo && (
+                    <div
+                      className={`h-8 inline-flex items-center rounded-full border px-0.5 ${isDark ? 'border-slate-700 bg-slate-900/90' : 'border-slate-300 bg-slate-100'
+                        }`}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => setLightboxZoom((z) => Math.max(0.75, Number((z - 0.25).toFixed(2))))}
+                        title="Zoom Out"
+                        className={`w-6 h-7 rounded-full text-xs font-bold flex items-center justify-center cursor-pointer ${isDark ? 'text-slate-300 hover:text-white' : 'text-slate-700 hover:text-slate-950'
+                          }`}
+                      >
+                        &minus;
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setLightboxZoom(1);
+                          setLightboxRotation(0);
+                        }}
+                        title="Reset Zoom & Rotation"
+                        className={`px-1.5 h-7 rounded-full text-[10px] font-mono font-bold tabular-nums flex items-center justify-center cursor-pointer ${lightboxZoom !== 1 || lightboxRotation !== 0
+                            ? isDark ? 'text-indigo-300' : 'text-indigo-700'
+                            : isDark ? 'text-slate-300' : 'text-slate-700'
+                          }`}
+                      >
+                        {Math.round(lightboxZoom * 100)}%
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setLightboxZoom((z) => Math.min(2.5, Number((z + 0.25).toFixed(2))))}
+                        title="Zoom In"
+                        className={`w-6 h-7 rounded-full text-xs font-bold flex items-center justify-center cursor-pointer ${isDark ? 'text-slate-300 hover:text-white' : 'text-slate-700 hover:text-slate-950'
+                          }`}
+                      >
+                        +
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setLightboxRotation((r) => (r + 90) % 360)}
+                        title="Rotate 90°"
+                        aria-label="Rotate image 90 degrees"
+                        className={`w-6 h-7 rounded-full text-xs flex items-center justify-center cursor-pointer ${isDark ? 'text-slate-300 hover:text-white' : 'text-slate-700 hover:text-slate-950'
+                          }`}
+                      >
+                        <HiArrowPath className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  )}
+
+                  {/* Toggle Metadata Info Drawer */}
+                  <button
+                    type="button"
+                    onClick={() => setLightboxShowInfo((prev) => !prev)}
+                    title="Media Details & Shortcut Guide"
+                    aria-label="Media Info"
+                    className={`h-8 px-2.5 rounded-full border text-xs font-semibold flex items-center gap-1 transition cursor-pointer ${lightboxShowInfo
+                        ? 'bg-indigo-600 border-indigo-500 text-white'
+                        : isDark
+                          ? 'bg-white/10 hover:bg-white/20 border-white/15 text-white'
+                          : 'bg-slate-100 hover:bg-slate-200 border-slate-300 text-slate-800'
+                      }`}
+                  >
+                    <HiInformationCircle className="w-4 h-4 shrink-0" />
+                    <span className="hidden lg:inline">Info</span>
+                  </button>
+
+                  {lbCanToggleDownload && (
+                    <button
+                      type="button"
+                      onClick={(e) => handleTogglePostDownloadPermission(e, lbPost)}
+                      title={lbDownloadAllowed ? 'Disable media downloads' : 'Allow media downloads'}
+                      className={`h-8 px-2.5 rounded-full border text-[11px] font-semibold flex items-center gap-1 transition cursor-pointer ${lbDownloadAllowed
+                          ? isDark
+                            ? 'bg-emerald-500/15 border-emerald-500/35 text-emerald-300 hover:bg-emerald-500/25'
+                            : 'bg-emerald-50 border-emerald-300 text-emerald-700 hover:bg-emerald-100'
+                          : isDark
+                            ? 'bg-amber-500/15 border-amber-500/35 text-amber-300 hover:bg-amber-500/25'
+                            : 'bg-amber-50 border-amber-300 text-amber-700 hover:bg-amber-100'
+                        }`}
+                    >
+                      <HiLockClosed className="w-3.5 h-3.5 shrink-0" />
+                      <span className="hidden md:inline">
+                        {lbDownloadAllowed ? 'Download On' : 'Allow Download'}
+                      </span>
+                    </button>
+                  )}
+
+                  {lbPost && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={(e) => handleCopySpecificPostLink(e, lbPost)}
+                        className={`h-8 px-2.5 rounded-full border text-xs font-semibold flex items-center gap-1 transition cursor-pointer ${isDark
+                          ? 'bg-white/10 hover:bg-white/20 border-white/15 text-white'
+                          : 'bg-slate-100 hover:bg-slate-200 border-slate-300 text-slate-800'
+                          }`}
+                        title="Copy direct bulletin link"
+                        aria-label="Copy link"
+                      >
+                        <HiLink className="w-3.5 h-3.5 shrink-0" />
+                        <span className="hidden lg:inline">Link</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const targetPost = lbPost;
+                          setLightboxMedia(null);
+                          handleShareClick(targetPost);
+                        }}
+                        className={`h-8 px-2.5 rounded-full border text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer ${isDark
+                          ? 'bg-white/10 hover:bg-white/20 border-white/15 text-white'
+                          : 'bg-slate-100 hover:bg-slate-200 border-slate-300 text-slate-800'
+                          }`}
+                        title="Share media"
+                        aria-label="Share media"
+                      >
+                        <HiShare className="w-3.5 h-3.5 shrink-0" />
+                        <span className="hidden sm:inline">Share</span>
+                      </button>
+                    </>
+                  )}
+                </div>
+              </div>
             </div>
 
             {/* Center Media Viewport Filling Full Available Free Space */}
             <div
-              onClick={(e) => e.stopPropagation()}
+              onClick={(e) => {
+                e.stopPropagation();
+                setLightboxRatioMenuOpen(false);
+              }}
               onTouchStart={(e) => {
                 lightboxTouchStartXRef.current = e.touches?.[0]?.clientX ?? null;
               }}
@@ -6026,33 +6211,35 @@ const Home = () => {
           >
             <div
               onClick={(e) => e.stopPropagation()}
-              className={`rounded-2xl sm:rounded-3xl max-w-2xl w-full p-5 sm:p-7 space-y-4 shadow-2xl max-h-[92dvh] overflow-y-auto overscroll-contain border ${isDark
+              className={`rounded-2xl sm:rounded-3xl max-w-2xl w-full shadow-2xl max-h-[92dvh] overflow-y-auto overscroll-contain border ${isDark
                 ? 'bg-slate-900 border-slate-800 text-slate-100'
                 : 'bg-white border-slate-200 text-slate-900'
                 }`}
             >
               <div
-                className={`flex items-start justify-between gap-3 pb-3.5 border-b ${isDark ? 'border-slate-800' : 'border-slate-200'
+                className={`sticky top-0 z-10 flex items-center justify-between gap-3 px-4 sm:px-6 py-3.5 sm:py-4 border-b backdrop-blur-md ${isDark
+                  ? 'bg-slate-900/95 border-slate-800'
+                  : 'bg-white/95 border-slate-200'
                   }`}
               >
                 <div className="flex items-center gap-3 min-w-0">
-                  <div className="w-10 h-10 rounded-full bg-gradient-to-tr from-indigo-600 to-emerald-600 flex items-center justify-center text-xs font-black text-white shrink-0 overflow-hidden">
+                  <div className="w-[54px] h-[54px] sm:w-[50px] sm:h-[50px] rounded-full bg-gradient-to-tr from-indigo-600 to-emerald-600 flex items-center justify-center text-xs font-black text-white shrink-0 overflow-hidden shadow-md">
                     {getSectorBadgeContent(articleModalPost)}
                   </div>
                   <div className="min-w-0">
-                    <h3 className="text-sm font-bold truncate">
+                    <h3 className="text-sm sm:text-base font-bold truncate">
                       {articleModalPost.sector || 'Bati City Administration'}
                       <HiCheckBadge className="inline-block w-4 h-4 text-sky-400 ml-1 align-text-bottom" />
                     </h3>
-                    <p className={`text-[11px] ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
+                    <p className={`text-[11px] sm:text-xs ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
                       {formatTimeAgo(articleModalPost.createdAt)} • {readMins} min read ({wordCount} words)
                     </p>
                   </div>
                 </div>
 
-                <div className="flex items-center gap-1.5 shrink-0">
+                <div className="flex items-center gap-2 shrink-0">
                   <div
-                    className={`inline-flex items-center rounded-lg border p-0.5 ${isDark ? 'border-slate-800 bg-slate-950' : 'border-slate-200 bg-slate-100'
+                    className={`inline-flex items-center rounded-xl border p-0.5 ${isDark ? 'border-slate-800 bg-slate-950' : 'border-slate-200 bg-slate-100'
                       }`}
                     title="Reading text size"
                   >
@@ -6064,9 +6251,10 @@ const Home = () => {
                       <button
                         key={opt.id}
                         type="button"
+                        aria-pressed={readerFontSize === opt.id}
                         onClick={() => setReaderFontSize(opt.id)}
-                        className={`px-1.5 py-0.5 rounded text-[10px] font-bold transition cursor-pointer ${readerFontSize === opt.id
-                          ? 'bg-indigo-600 text-white'
+                        className={`px-2 sm:px-2.5 py-1 rounded-lg text-[11px] sm:text-xs font-bold transition cursor-pointer ${readerFontSize === opt.id
+                          ? 'bg-indigo-600 text-white shadow-sm'
                           : isDark
                             ? 'text-slate-400 hover:text-white'
                             : 'text-slate-600 hover:text-slate-900'
@@ -6079,8 +6267,9 @@ const Home = () => {
 
                   <button
                     type="button"
+                    aria-label="Close full reader"
                     onClick={() => setArticleModalPost(null)}
-                    className={`p-1.5 rounded-full cursor-pointer transition ${isDark
+                    className={`p-2 rounded-full cursor-pointer transition ${isDark
                       ? 'text-slate-400 hover:text-white hover:bg-slate-800'
                       : 'text-slate-500 hover:text-slate-900 hover:bg-slate-100'
                       }`}
@@ -6090,107 +6279,116 @@ const Home = () => {
                 </div>
               </div>
 
-              <div
-                className={`border-l-[4px] pl-3.5 pb-2.5 border-b ${articleModalPost.priority === 'urgent'
+              <div className="p-4 sm:p-6 space-y-4 sm:space-y-5">
+                <div
+                  className={`border-l-[4px] pl-3.5 sm:pl-4 pb-3 border-b ${articleModalPost.priority === 'urgent'
                     ? 'border-l-rose-500'
                     : articleModalPost.isPinned
                       ? 'border-l-amber-400'
                       : 'border-l-indigo-500'
-                  } ${isDark ? 'border-b-slate-800' : 'border-b-slate-200'}`}
-              >
-                <h2 className="text-xl sm:text-2xl font-black leading-snug tracking-tight">
-                  {articleModalPost.title}
-                </h2>
-              </div>
+                    } ${isDark ? 'border-b-slate-800' : 'border-b-slate-200'}`}
+                >
+                  <h2
+                    className={`font-black leading-snug tracking-tight transition-all duration-150 ${readerFontSize === 'sm'
+                      ? 'text-lg sm:text-xl'
+                      : readerFontSize === 'lg'
+                        ? 'text-2xl sm:text-[28px]'
+                        : 'text-xl sm:text-2xl'
+                      }`}
+                  >
+                    {articleModalPost.title}
+                  </h2>
+                </div>
 
-              {readerMedia.length > 0 && (
-                <div className="rounded-xl overflow-hidden border border-slate-200 dark:border-slate-800 bg-black">
-                  {isVideoUrl(readerMedia[0]) ? (
-                    <video
-                      src={resolveMediaUrl(readerMedia[0])}
-                      controls
-                      playsInline
-                      className="w-full max-h-[300px] object-contain"
-                    />
-                  ) : (
-                    <img
-                      src={resolveMediaUrl(readerMedia[0])}
-                      alt={articleModalPost.title}
+                {readerMedia.length > 0 && (
+                  <div className="rounded-xl sm:rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 bg-black">
+                    {isVideoUrl(readerMedia[0]) ? (
+                      <video
+                        src={resolveMediaUrl(readerMedia[0])}
+                        controls
+                        playsInline
+                        className="w-full max-h-[300px] object-contain"
+                      />
+                    ) : (
+                      <img
+                        src={resolveMediaUrl(readerMedia[0])}
+                        alt={articleModalPost.title}
+                        onClick={() => {
+                          const target = articleModalPost;
+                          setArticleModalPost(null);
+                          openPostLightbox(target, 0);
+                        }}
+                        className="w-full max-h-[300px] object-cover cursor-zoom-in"
+                      />
+                    )}
+                  </div>
+                )}
+
+                <FormattedBulletinText
+                  content={articleModalPost.content}
+                  formatting={articleModalPost.textFormatting}
+                  overrideSizeClass={
+                    readerFontSize === 'sm'
+                      ? 'text-[13px] sm:text-[13.5px] leading-6'
+                      : readerFontSize === 'lg'
+                        ? 'text-[18px] sm:text-[20px] leading-8 sm:leading-9'
+                        : 'text-[15px] sm:text-[16px] leading-7'
+                  }
+                  className={isDark ? 'text-slate-200' : 'text-slate-800'}
+                />
+
+                <div
+                  className={`flex flex-wrap items-center justify-between gap-2 pt-4 border-t ${isDark ? 'border-slate-800' : 'border-slate-200'
+                    }`}
+                >
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
                       onClick={() => {
                         const target = articleModalPost;
                         setArticleModalPost(null);
-                        openPostLightbox(target, 0);
+                        handleShareClick(target);
                       }}
-                      className="w-full max-h-[300px] object-cover cursor-zoom-in"
-                    />
-                  )}
-                </div>
-              )}
+                      className="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <HiShare className="w-4 h-4" />
+                      <span>Share Bulletin</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleCopyPostText(articleModalPost)}
+                      className={`px-3 py-2 rounded-xl border text-xs font-semibold flex items-center gap-1.5 cursor-pointer ${isDark
+                        ? 'border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700'
+                        : 'border-slate-300 bg-slate-100 text-slate-800 hover:bg-slate-200'
+                        }`}
+                    >
+                      <HiDocumentDuplicate className="w-4 h-4" />
+                      <span>Copy Text</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => window.print()}
+                      className={`px-3 py-2 rounded-xl border text-xs font-semibold flex items-center gap-1.5 cursor-pointer ${isDark
+                        ? 'border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700'
+                        : 'border-slate-300 bg-slate-100 text-slate-800 hover:bg-slate-200'
+                        }`}
+                    >
+                      <HiPrinter className="w-4 h-4" />
+                      <span>Print</span>
+                    </button>
+                  </div>
 
-              <FormattedBulletinText
-                content={articleModalPost.content}
-                formatting={articleModalPost.textFormatting}
-                overrideSizeClass={
-                  readerFontSize === 'sm'
-                    ? 'text-[13px] leading-6'
-                    : readerFontSize === 'lg'
-                      ? 'text-base leading-8'
-                      : 'text-sm leading-7'
-                }
-                className={isDark ? 'text-slate-200' : 'text-slate-800'}
-              />
-
-              <div
-                className={`flex flex-wrap items-center justify-between gap-2 pt-3 border-t ${isDark ? 'border-slate-800' : 'border-slate-200'
-                  }`}
-              >
-                <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
-                    onClick={() => {
-                      const target = articleModalPost;
-                      setArticleModalPost(null);
-                      handleShareClick(target);
-                    }}
-                    className="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
-                  >
-                    <HiShare className="w-4 h-4" />
-                    <span>Share Bulletin</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleCopyPostText(articleModalPost)}
-                    className={`px-3 py-2 rounded-xl border text-xs font-semibold flex items-center gap-1.5 cursor-pointer ${isDark
-                      ? 'border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700'
-                      : 'border-slate-300 bg-slate-100 text-slate-800 hover:bg-slate-200'
+                    onClick={() => setArticleModalPost(null)}
+                    className={`px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer ${isDark
+                      ? 'bg-slate-800 text-slate-300 hover:text-white'
+                      : 'bg-slate-200 text-slate-800 hover:bg-slate-300'
                       }`}
                   >
-                    <HiBookOpen className="w-4 h-4" />
-                    <span>Copy Text</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => window.print()}
-                    className={`px-3 py-2 rounded-xl border text-xs font-semibold flex items-center gap-1.5 cursor-pointer ${isDark
-                      ? 'border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700'
-                      : 'border-slate-300 bg-slate-100 text-slate-800 hover:bg-slate-200'
-                      }`}
-                  >
-                    <HiPrinter className="w-4 h-4" />
-                    <span>Print</span>
+                    Close
                   </button>
                 </div>
-
-                <button
-                  type="button"
-                  onClick={() => setArticleModalPost(null)}
-                  className={`px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer ${isDark
-                    ? 'bg-slate-800 text-slate-300 hover:text-white'
-                    : 'bg-slate-200 text-slate-800 hover:bg-slate-300'
-                    }`}
-                >
-                  Close
-                </button>
               </div>
             </div>
           </div>
@@ -6339,21 +6537,21 @@ const Home = () => {
       {isSectorArchiveOpen && (
         <div
           onClick={handleExitSectorArchive}
-          className="fixed inset-0 z-40 bg-slate-950/50 overflow-y-auto overflow-x-hidden overscroll-contain pt-4 pb-24 px-2.5 sm:px-4"
+          className="fixed inset-0 z-[55] bg-slate-900/45 dark:bg-slate-950/65 backdrop-blur-sm overflow-y-auto overflow-x-hidden overscroll-contain pt-3 sm:pt-5 pb-24 px-1.5 sm:px-4"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="max-w-xl mx-auto space-y-4"
+            className="max-w-xl mx-auto space-y-3 sm:space-y-4"
           >
-            <div className="sticky top-13 z-20 bg-slate-900/95 backdrop-blur-lg border border-indigo-500/40 rounded-2xl p-4 shadow-2xl">
-              <div className="flex items-center justify-between gap-3">
+            <div className="bg-white/95 dark:bg-slate-900/95 backdrop-blur-lg border border-indigo-500/40 rounded-2xl p-3 sm:p-4 shadow-2xl">
+              <div className="flex items-center justify-between gap-2.5 sm:gap-3">
                 <button
                   type="button"
                   onClick={() => setIsSectorProfileModalOpen(true)}
                   title={`Open full profile for ${activeSectorArchive.sectorName}`}
-                  className="flex items-center gap-3.5 min-w-0 flex-1 text-left cursor-pointer group rounded-xl p-1.5 -m-1.5 hover:bg-slate-800/60 transition"
+                  className="flex items-center gap-2.5 sm:gap-3.5 min-w-0 flex-1 text-left cursor-pointer group rounded-xl p-1 sm:p-1.5 -m-1 sm:-m-1.5 hover:bg-slate-100 dark:hover:bg-slate-800/60 transition"
                 >
-                  <div className="w-12 h-12 rounded-full bg-gradient-to-tr from-indigo-600 to-emerald-600 ring-2 ring-indigo-400/50 group-hover:ring-indigo-300 flex items-center justify-center text-base font-black text-white flex-shrink-0 shadow-lg overflow-hidden transition">
+                  <div className="w-[54px] h-[54px] sm:w-[50px] sm:h-[50px] rounded-full bg-gradient-to-tr from-indigo-600 to-emerald-600 ring-2 ring-indigo-400/50 group-hover:ring-indigo-300 flex items-center justify-center text-sm font-black text-white flex-shrink-0 shadow-lg overflow-hidden transition">
                     {getSectorBadgeContent(
                       activeSectorArchive.sectorName,
                       activeSectorArchive.samplePost
@@ -6362,18 +6560,18 @@ const Home = () => {
 
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1.5 flex-wrap">
-                      <span className="text-[10px] font-mono uppercase tracking-wider text-indigo-400 font-bold">
+                      <span className="text-[10px] font-mono uppercase tracking-wider text-indigo-600 dark:text-indigo-400 font-bold">
                         Sector Profile
                       </span>
-                      <HiCheckBadge className="w-4 h-4 text-sky-400 flex-shrink-0" />
-                      <span className="text-[10px] text-indigo-300 opacity-80 group-hover:opacity-100 underline">
-                        View Full Details &rarr;
+                      <HiCheckBadge className="w-4 h-4 text-sky-500 dark:text-sky-400 flex-shrink-0" />
+                      <span className="text-[10px] text-indigo-600 dark:text-indigo-300 opacity-85 group-hover:opacity-100 underline">
+                        View Details &rarr;
                       </span>
                     </div>
-                    <h2 className="text-base font-black text-white group-hover:text-indigo-300 transition truncate">
+                    <h2 className="text-sm sm:text-base font-black text-slate-900 dark:text-white group-hover:text-indigo-600 dark:group-hover:text-indigo-300 transition truncate">
                       {activeSectorArchive.sectorName}
                     </h2>
-                    <p className="text-[11px] text-slate-400">
+                    <p className="text-[11px] text-slate-600 dark:text-slate-400 truncate">
                       {matchedSectorMeta?.code ? `${matchedSectorMeta.code} • ` : ''}
                       {sectorArchivePosts.length} {sectorArchivePosts.length === 1 ? 'Post' : 'Posts'} •{' '}
                       {sectorArchiveStories.length}{' '}
@@ -6385,29 +6583,29 @@ const Home = () => {
                 <button
                   type="button"
                   onClick={handleExitSectorArchive}
-                  className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-rose-600/20 text-slate-200 hover:text-rose-300 border border-slate-700 hover:border-rose-500/40 text-xs font-bold transition cursor-pointer flex-shrink-0"
+                  className="flex items-center gap-1.5 px-3 sm:px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-rose-50 dark:hover:bg-rose-600/20 text-slate-800 dark:text-slate-200 hover:text-rose-600 dark:hover:text-rose-300 border border-slate-300 dark:border-slate-700 hover:border-rose-400 dark:hover:border-rose-500/40 text-xs font-bold transition cursor-pointer flex-shrink-0"
                 >
                   <HiArrowLeft className="w-4 h-4" />
-                  <span>E</span>
+                  <span>Exit</span>
                 </button>
               </div>
             </div>
 
-            < div className="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 space-y-4 shadow-2xl mt-14">
-              <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-                <div className="flex items-center gap-2">
-                  <HiArchiveBox className="w-5 h-5 text-indigo-400" />
-                  <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-200">
+            <div className="bg-transparent sm:bg-white dark:sm:bg-slate-900/90 border-0 sm:border sm:border-slate-200 dark:sm:border-slate-800 rounded-none sm:rounded-2xl p-0 sm:p-4 space-y-3 sm:space-y-4 shadow-none sm:shadow-2xl">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 sm:gap-3 bg-white dark:bg-slate-900/95 sm:bg-transparent dark:sm:bg-transparent border border-slate-200 dark:border-slate-800 sm:border-0 sm:border-b sm:border-slate-200 dark:sm:border-slate-800 rounded-2xl sm:rounded-none px-3.5 py-2.5 sm:px-0 sm:pt-0 sm:pb-3">
+                <div className="flex items-center gap-2 min-w-0">
+                  <HiArchiveBox className="w-4 h-4 sm:w-5 sm:h-5 text-indigo-600 dark:text-indigo-400 shrink-0" />
+                  <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-900 dark:text-slate-200 truncate">
                     {activeSectorArchive.sectorName} Archive ({sectorArchivePosts.length})
                   </h3>
                 </div>
-                <span className="text-[11px] text-slate-400 px-2">
+                <span className="text-[11px] text-slate-600 dark:text-slate-400 shrink-0">
                   Showing all posts from this sector
                 </span>
               </div>
 
               {sectorArchivePosts.length === 0 ? (
-                <div className="py-10 text-center text-xs text-slate-500">
+                <div className="py-10 px-4 text-center text-xs text-slate-500 dark:text-slate-400 bg-white dark:bg-slate-900/90 sm:bg-transparent dark:sm:bg-transparent border border-slate-200 dark:border-slate-800 sm:border-0 rounded-2xl">
                   No posts available for {activeSectorArchive.sectorName}.
                 </div>
               ) : (
@@ -6432,9 +6630,9 @@ const Home = () => {
               )}
 
               {sectorArchiveStories.length > 0 && (
-                <div className="pt-4 border-t border-slate-800 space-y-2.5">
-                  <div className="flex items-center gap-1.5 text-xs font-bold text-amber-300">
-                    <HiFire className="w-4 h-4 text-amber-400" />
+                <div className="bg-white dark:bg-slate-900/90 sm:bg-transparent dark:sm:bg-transparent border border-slate-200 dark:border-slate-800 sm:border-0 sm:border-t sm:border-slate-200 dark:sm:border-slate-800 rounded-2xl sm:rounded-none p-3.5 sm:p-0 sm:pt-4 space-y-2.5">
+                  <div className="flex items-center gap-1.5 text-xs font-bold text-amber-600 dark:text-amber-300">
+                    <HiFire className="w-4 h-4 text-amber-500 dark:text-amber-400" />
                     <span>Sector Stories ({sectorArchiveStories.length})</span>
                   </div>
                   <div className="space-y-2">
@@ -6448,13 +6646,13 @@ const Home = () => {
                             handleOpenStory(idxInStories);
                           }
                         }}
-                        className="flex items-center justify-between gap-3 p-3 rounded-xl bg-slate-950 hover:bg-slate-800/90 border border-slate-800 cursor-pointer transition"
+                        className="flex items-center justify-between gap-3 p-3 rounded-xl bg-slate-50 dark:bg-slate-950 hover:bg-slate-100 dark:hover:bg-slate-800/90 border border-slate-200 dark:border-slate-800 cursor-pointer transition"
                       >
                         <div className="min-w-0">
-                          <p className="text-xs font-bold text-white truncate">{st.title}</p>
-                          <p className="text-[11px] text-slate-400 line-clamp-1">{st.content}</p>
+                          <p className="text-xs font-bold text-slate-900 dark:text-white truncate">{st.title}</p>
+                          <p className="text-[11px] text-slate-600 dark:text-slate-400 line-clamp-1">{st.content}</p>
                         </div>
-                        <span className="text-[10px] font-mono text-amber-400 flex-shrink-0">
+                        <span className="text-[10px] font-mono text-amber-600 dark:text-amber-400 flex-shrink-0">
                           View Story &rarr;
                         </span>
                       </div>
@@ -6515,11 +6713,11 @@ const Home = () => {
               setIsSectorProfileModalOpen(false);
               setIsEditingSectorProfile(false);
             }}
-            className="fixed inset-0 z-50 bg-slate-950/50 flex items-center justify-center p-3 sm:p-4 overscroll-contain"
+            className="fixed inset-0 z-[60] bg-slate-900/50 dark:bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overscroll-contain"
           >
             <div
               onClick={(e) => e.stopPropagation()}
-              className="bg-slate-900 border border-indigo-500/40 rounded-2xl sm:rounded-3xl max-w-lg w-full p-4 sm:p-6 space-y-5 shadow-2xl max-h-[92dvh] overflow-y-auto overscroll-contain"
+              className="bg-white dark:bg-slate-900 border border-indigo-500/40 rounded-2xl sm:rounded-3xl max-w-lg w-full p-4 sm:p-6 space-y-5 shadow-2xl max-h-[92dvh] overflow-y-auto overscroll-contain"
             >
               <div className="flex items-start justify-between gap-3 border-b border-slate-800 pb-4">
                 <div className="flex items-center gap-3.5 min-w-0">
@@ -6527,7 +6725,7 @@ const Home = () => {
                     <label
                       htmlFor="sector-profile-avatar-upload"
                       title="Click to change sector profile picture"
-                      className="relative group w-16 h-16 rounded-full bg-gradient-to-tr from-indigo-600 to-emerald-600 ring-2 ring-indigo-400/60 hover:ring-indigo-300 flex items-center justify-center text-lg font-black text-white flex-shrink-0 shadow-lg cursor-pointer transition"
+                      className="relative group w-16 h-16 sm:w-15 sm:h-15 rounded-full bg-gradient-to-tr from-indigo-600 to-emerald-600 ring-2 ring-indigo-400/60 hover:ring-indigo-300 flex items-center justify-center text-lg font-black text-white flex-shrink-0 shadow-lg cursor-pointer transition"
                     >
                       <span className="w-full h-full rounded-full overflow-hidden flex items-center justify-center">
                         {avatarPreviewUrl ? (
@@ -6568,7 +6766,7 @@ const Home = () => {
                             ? `View ${activeSectorArchive.sectorName} profile image`
                             : activeSectorArchive.sectorName
                         }
-                        className={`relative w-16 h-16 rounded-full bg-gradient-to-tr from-indigo-600 to-emerald-600 ring-2 ring-indigo-400/50 flex items-center justify-center text-lg font-black text-white shadow-lg overflow-hidden transition ${avatarPreviewUrl
+                        className={`relative w-16 h-16 sm:w-15 sm:h-15 rounded-full bg-gradient-to-tr from-indigo-600 to-emerald-600 ring-2 ring-indigo-400/50 flex items-center justify-center text-lg font-black text-white shadow-lg overflow-hidden transition ${avatarPreviewUrl
                             ? 'cursor-pointer hover:ring-indigo-300 hover:scale-[1.03]'
                             : 'cursor-default'
                           }`}
@@ -6969,7 +7167,7 @@ const Home = () => {
               <CircularUserAvatar
                 src={commentSheetTarget.authorAvatar}
                 name={commentSheetTarget.authorName}
-                sizeClass="w-8 h-8 mt-0.5"
+                sizeClass="w-9 h-9 sm:w-8 sm:h-8 mt-0.5"
                 textClass="text-xs"
               />
               <div className="min-w-0 flex-1">
@@ -7053,7 +7251,7 @@ const Home = () => {
                 className={`w-full px-5 py-3.5 text-left text-sm font-semibold flex items-center gap-3 transition cursor-pointer ${isDark ? 'hover:bg-slate-800/70' : 'hover:bg-slate-100'
                   }`}
               >
-                <HiBookOpen className="w-4 h-4 text-sky-400 shrink-0" />
+                <HiDocumentDuplicate className="w-4 h-4 text-sky-400 shrink-0" />
                 <span>
                   {commentSheetTarget.type === 'reply' ? 'Copy Reply' : 'Copy Comment'}
                 </span>
@@ -7490,7 +7688,7 @@ const Home = () => {
                         <CircularUserAvatar
                           src={currentUserAvatar}
                           name={currentUserName}
-                          sizeClass="w-12 h-12"
+                          sizeClass="w-12 h-12 sm:w-11 sm:h-11"
                           textClass="text-sm"
                           ringClass="border-2 border-emerald-500 shadow-md group-hover:scale-105 transition"
                         />
@@ -7531,7 +7729,7 @@ const Home = () => {
                             <CircularUserAvatar
                               src={contact.profilepic}
                               name={contact.userName || 'U'}
-                              sizeClass="w-12 h-12"
+                              sizeClass="w-12 h-12 sm:w-11 sm:h-11"
                               textClass="text-sm"
                               ringClass={`border-2 transition ${isSent
                                 ? 'border-emerald-500 ring-2 ring-emerald-500/30'
@@ -7960,22 +8158,22 @@ const Home = () => {
                         src={avatarSrc}
                         alt={activeStory.sector || 'Sector'}
                         style={{ borderRadius: '50%' }}
-                        className="w-10 h-10 aspect-square shrink-0 rounded-full object-cover border-2 border-white/80 shadow-md"
+                        className="w-[54px] h-[54px] sm:w-[50px] sm:h-[50px] aspect-square shrink-0 rounded-full object-cover border-2 border-white/80 shadow-md"
                       />
                     ) : (
                       <div
                         style={{ borderRadius: '50%' }}
-                        className="w-10 h-10 aspect-square shrink-0 rounded-full bg-indigo-600 text-white font-bold flex items-center justify-center text-xs border-2 border-white/70"
+                        className="w-[54px] h-[54px] sm:w-[50px] sm:h-[50px] aspect-square shrink-0 rounded-full bg-indigo-600 text-white font-bold flex items-center justify-center text-sm border-2 border-white/70 shadow-md"
                       >
                         {activeStory.sector?.slice(0, 2).toUpperCase() || 'BT'}
                       </div>
                     )}
                     <div className="min-w-0">
                       <div className="flex items-center gap-1">
-                        <span className="text-xs font-extrabold text-white truncate group-hover:underline">
+                        <span className="text-xs sm:text-[13px] font-extrabold text-white truncate group-hover:underline">
                           {activeStory.sector || 'Bati City'}
                         </span>
-                        <HiCheckBadge className="w-3.5 h-3.5 text-sky-400 shrink-0" />
+                        <HiCheckBadge className="w-4 h-4 text-sky-400 shrink-0" />
                       </div>
                       <p className="text-[10px] text-white/75 font-medium">
                         {formatTimeAgo(activeStory.createdAt)} • Story {activeStoryIndex + 1}/{storiesList.length}

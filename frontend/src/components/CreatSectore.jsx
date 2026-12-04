@@ -669,12 +669,12 @@ const CreatSectore = () => {
                                                             src={resolveMediaUrl(office.profileImage || office.profilePic)}
                                                             alt={office.name}
                                                             style={{ borderRadius: '50%' }}
-                                                            className="w-9 h-9 rounded-full object-cover border border-indigo-500/40 shrink-0"
+                                                            className="w-8 h-8 rounded-full object-cover border border-indigo-500/40 shrink-0"
                                                         />
                                                     ) : (
                                                         <div
                                                             style={{ borderRadius: '50%' }}
-                                                            className="w-9 h-9 rounded-full bg-indigo-500/15 border border-indigo-500/30 text-indigo-300 font-bold text-xs flex items-center justify-center shrink-0"
+                                                            className="w-8 h-8 rounded-full bg-indigo-500/15 border border-indigo-500/30 text-indigo-300 font-bold text-xs flex items-center justify-center shrink-0"
                                                         >
                                                             {office.name ? office.name.charAt(0).toUpperCase() : 'S'}
                                                         </div>

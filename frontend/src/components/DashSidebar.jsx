@@ -637,7 +637,7 @@ const Dash = () => {
   return (
     <div className="w-full min-w-0 bg-slate-950 p-3 sm:p-4 flex flex-col gap-5 text-white select-none pb-16">
       {toastMessage && (
-        <div className="fixed top-5 right-5 z-50 flex items-center gap-2 px-4 py-2.5 bg-indigo-950 border border-indigo-500/40 text-indigo-200 rounded-2xl shadow-2xl text-xs font-semibold">
+        <div className="fixed top-5 right-5 z-50 flex items-center gap-2 px-4 py-2.5 bg-indigo-50/95 dark:bg-indigo-950/95 backdrop-blur-md border border-indigo-200 dark:border-indigo-500/40 text-indigo-900 dark:text-indigo-200 rounded-2xl shadow-2xl text-xs font-semibold">
           <span>{toastMessage}</span>
         </div>
       )}
@@ -1246,10 +1246,10 @@ const Dash = () => {
                     <img
                       src={resolveMediaUrl(sectorImg)}
                       alt={userSector}
-                      className="w-10 h-10 rounded-full object-cover border border-indigo-500/40 shrink-0"
+                      className="w-10 h-10 sm:w-9 sm:h-9 rounded-full object-cover border border-indigo-500/40 shrink-0"
                     />
                   ) : (
-                    <div className="w-10 h-10 rounded-full bg-indigo-500/15 border border-indigo-500/30 text-indigo-300 font-black text-xs flex items-center justify-center shrink-0">
+                    <div className="w-10 h-10 sm:w-9 sm:h-9 rounded-full bg-indigo-500/15 border border-indigo-500/30 text-indigo-300 font-black text-xs flex items-center justify-center shrink-0">
                       {userSector.slice(0, 2).toUpperCase()}
                     </div>
                   )}

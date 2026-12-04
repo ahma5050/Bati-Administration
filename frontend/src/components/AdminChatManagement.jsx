@@ -1503,9 +1503,9 @@ export default function AdminChatManagement() {
             {/* Toast */}
             {toast && (
                 <div
-                    className={`fixed top-5 right-5 z-50 px-4 py-2.5 rounded-xl border text-xs font-semibold shadow-xl ${toast.type === 'error'
-                        ? 'bg-rose-950 border-rose-500/40 text-rose-200'
-                        : 'bg-indigo-950 border-indigo-500/40 text-indigo-200'
+                    className={`fixed top-5 right-5 z-50 px-4 py-2.5 rounded-xl border text-xs font-semibold shadow-xl backdrop-blur-md ${toast.type === 'error'
+                        ? 'bg-rose-50/95 dark:bg-rose-950 border-rose-200 dark:border-rose-500/40 text-rose-800 dark:text-rose-200'
+                        : 'bg-indigo-50/95 dark:bg-indigo-950 border-indigo-200 dark:border-indigo-500/40 text-indigo-900 dark:text-indigo-200'
                         }`}
                 >
                     {toast.text}

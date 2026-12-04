@@ -52,34 +52,34 @@ const ResetPassword = () => {
     };
 
     return (
-        <div className="p-6 max-w-md mx-auto mt-20 bg-slate-900 rounded-2xl text-white shadow-xl border border-slate-800">
+        <div className="p-6 max-w-md w-full mx-auto bg-white dark:bg-slate-900 rounded-2xl text-slate-900 dark:text-white shadow-xl border border-slate-200 dark:border-slate-800">
             <h2 className="text-2xl font-bold mb-2">Reset Password</h2>
-            <p className="text-slate-400 text-sm mb-6">
+            <p className="text-slate-600 dark:text-slate-400 text-sm mb-6">
                 Please enter your new password below.
             </p>
 
             <form onSubmit={handleSubmit} className="space-y-4">
                 <div>
-                    <label className="block text-xs font-medium text-slate-300 mb-1">New Password</label>
+                    <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">New Password</label>
                     <input
                         type="password"
                         placeholder="••••••••"
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
                         required
-                        className="w-full px-4 py-2.5 bg-slate-800 rounded-xl border border-slate-700 focus:outline-none focus:border-indigo-500 text-sm"
+                        className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-800 rounded-xl border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:border-indigo-500 text-sm"
                     />
                 </div>
 
                 <div>
-                    <label className="block text-xs font-medium text-slate-300 mb-1">Confirm New Password</label>
+                    <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Confirm New Password</label>
                     <input
                         type="password"
                         placeholder="••••••••"
                         value={confirmPassword}
                         onChange={(e) => setConfirmPassword(e.target.value)}
                         required
-                        className="w-full px-4 py-2.5 bg-slate-800 rounded-xl border border-slate-700 focus:outline-none focus:border-indigo-500 text-sm"
+                        className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-800 rounded-xl border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:border-indigo-500 text-sm"
                     />
                 </div>
 

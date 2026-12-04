@@ -257,8 +257,8 @@ const ManagAllUser = () => {
     <div className="space-y-6 max-w-7xl mx-auto pb-12 animate-fadeIn">
       {/* Toast Notification */}
       {successToast && (
-        <div className="fixed top-5 right-5 z-50 flex items-center gap-2 px-4 py-3 bg-emerald-950/90 border border-emerald-500/40 text-emerald-300 rounded-2xl shadow-2xl backdrop-blur-md text-xs font-semibold animate-slideDown">
-          <HiCheckCircle className="w-5 h-5 text-emerald-400" />
+        <div className="fixed top-5 right-5 z-50 flex items-center gap-2 px-4 py-3 bg-emerald-50/95 dark:bg-emerald-950/90 border border-emerald-200 dark:border-emerald-500/40 text-emerald-800 dark:text-emerald-300 rounded-2xl shadow-2xl backdrop-blur-md text-xs font-semibold animate-slideDown">
+          <HiCheckCircle className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
           <span>{successToast}</span>
         </div>
       )}
@@ -471,10 +471,10 @@ const ManagAllUser = () => {
                           <img
                             src={resolveMediaUrl(user.profilepic || user.profilePicture)}
                             alt="Avatar"
-                            className="w-9 h-9 rounded-2xl object-cover border border-slate-700 shadow-md group-hover:border-indigo-500/50 transition-colors shrink-0"
+                            className="w-8 h-8 rounded-2xl object-cover border border-slate-700 shadow-md group-hover:border-indigo-500/50 transition-colors shrink-0"
                           />
                         ) : (
-                          <div className="w-9 h-9 rounded-2xl flex items-center justify-center text-xs font-bold text-indigo-300 border border-indigo-500/30 bg-gradient-to-br from-indigo-950 via-slate-900 to-indigo-900 shadow-md uppercase shrink-0">
+                          <div className="w-8 h-8 rounded-2xl flex items-center justify-center text-xs font-bold text-indigo-300 border border-indigo-500/30 bg-gradient-to-br from-indigo-950 via-slate-900 to-indigo-900 shadow-md uppercase shrink-0">
                             {user?.userName ? user.userName.trim().charAt(0).toUpperCase() : 'U'}
                           </div>
                         )}

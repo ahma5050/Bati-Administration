@@ -2946,11 +2946,11 @@
 //                           <img
 //                             src={avatarUrl}
 //                             alt={peer.name}
-//                             className="w-11 h-11 rounded-full object-cover border border-slate-700"
+//                             className="w-11 h-11 sm:w-10 sm:h-10 rounded-full object-cover border border-slate-700"
 //                           />
 //                         ) : (
 //                           <div
-//                             className={`w-11 h-11 rounded-full ${getAvatarColor(
+//                             className={`w-11 h-11 sm:w-10 sm:h-10 rounded-full ${getAvatarColor(
 //                               peer.name
 //                             )} text-white font-bold text-sm flex items-center justify-center`}
 //                           >
@@ -3119,11 +3119,11 @@
 //                       <img
 //                         src={resolveMediaUrl(resolvedSelectedPeer.avatar)}
 //                         alt={peerName}
-//                         className="w-8 h-8 sm:w-9 sm:h-9 rounded-full object-cover border border-slate-700"
+//                         className="w-8 h-8 rounded-full object-cover border border-slate-700"
 //                       />
 //                     ) : (
 //                       <div
-//                         className={`w-8 h-8 sm:w-9 sm:h-9 rounded-full ${getAvatarColor(
+//                         className={`w-8 h-8 rounded-full ${getAvatarColor(
 //                           peerName
 //                         )} text-white font-bold text-xs flex items-center justify-center`}
 //                       >
@@ -7170,7 +7170,7 @@ const ChatPage = () => {
   return (
     <div className="h-[calc(108dvh-3.5rem)] sm:h-[calc(108dvh-3.5rem)] md:h-[calc(107dvh-3.5rem)] w-full max-w-full bg-slate-950 text-slate-100 flex flex-col overflow-hidden overscroll-y-contain">
       {statusNotice && (
-        <div className="fixed top-14 right-4 z-50 px-3.5 py-2 rounded-xl bg-indigo-950 border border-indigo-500/40 text-xs font-semibold text-indigo-200 shadow-xl">
+        <div className="fixed top-14 right-4 z-50 px-3.5 py-2 rounded-xl bg-indigo-50/95 dark:bg-indigo-950/95 backdrop-blur-md border border-indigo-200 dark:border-indigo-500/40 text-xs font-semibold text-indigo-900 dark:text-indigo-200 shadow-xl">
           {statusNotice}
         </div>
       )}
@@ -7368,11 +7368,11 @@ const ChatPage = () => {
                           <img
                             src={avatarUrl}
                             alt={peer.name}
-                            className="w-11 h-11 rounded-full object-cover border border-slate-700"
+                            className="w-11 h-11 sm:w-10 sm:h-10 rounded-full object-cover border border-slate-700"
                           />
                         ) : (
                           <div
-                            className={`w-11 h-11 rounded-full ${getAvatarColor(
+                            className={`w-11 h-11 sm:w-10 sm:h-10 rounded-full ${getAvatarColor(
                               peer.name
                             )} text-white font-bold text-sm flex items-center justify-center`}
                           >
@@ -7560,11 +7560,11 @@ const ChatPage = () => {
                       <img
                         src={resolveMediaUrl(resolvedSelectedPeer.avatar)}
                         alt={peerName}
-                        className="w-8 h-8 sm:w-9 sm:h-9 rounded-full object-cover border border-slate-700"
+                        className="w-8 h-8 rounded-full object-cover border border-slate-700"
                       />
                     ) : (
                       <div
-                        className={`w-8 h-8 sm:w-9 sm:h-9 rounded-full ${getAvatarColor(
+                        className={`w-8 h-8 rounded-full ${getAvatarColor(
                           peerName
                         )} text-white font-bold text-xs flex items-center justify-center`}
                       >

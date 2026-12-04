@@ -17,9 +17,9 @@ import {
   HiMegaphone,
   HiClock,
   HiBuildingOffice2,
-  HiUserCircle,
-  HiBookmarkSquare
+  HiUserCircle
 } from 'react-icons/hi2';
+import { Pin, PinOff } from 'lucide-react';
 
 import { DEFAULT_20_SECTORS } from '@/lib/sectors';
 import { resolveMediaUrl } from '@/utils/media';
@@ -487,7 +487,11 @@ const ManagPost = () => {
                           }`}
                           title={post.isPinned ? 'Unpin Notice' : 'Pin Urgent Notice to Top'}
                         >
-                          <HiBookmarkSquare className="w-4 h-4" />
+                          {post.isPinned ? (
+                            <PinOff className="w-4 h-4" />
+                          ) : (
+                            <Pin className="w-4 h-4 -rotate-12" />
+                          )}
                         </button>
                       )}
                       <button
@@ -569,9 +573,9 @@ const ManagPost = () => {
                     <td className="py-3.5 px-3 min-w-0">
                       <div className="flex items-center gap-2 min-w-0">
                         {post.poster?.avatar ? (
-                          <img src={resolveMediaUrl(post.poster.avatar)} alt="Poster" className="w-6 h-6 rounded-full object-cover border border-indigo-500/40 shrink-0" />
+                          <img src={resolveMediaUrl(post.poster.avatar)} alt="Poster" className="w-5 h-5 rounded-full object-cover border border-indigo-500/40 shrink-0" />
                         ) : (
-                          <HiUserCircle className="w-6 h-6 text-indigo-400 shrink-0" />
+                          <HiUserCircle className="w-5 h-5 text-indigo-400 shrink-0" />
                         )}
                         <div className="flex flex-col min-w-0 flex-1">
                           <span className="font-bold text-white text-[11px] truncate">
@@ -623,7 +627,11 @@ const ManagPost = () => {
                             }`}
                             title={post.isPinned ? 'Unpin Notice' : 'Pin Notice to Top'}
                           >
-                            <HiBookmarkSquare className="w-4 h-4" />
+                            {post.isPinned ? (
+                            <PinOff className="w-4 h-4" />
+                          ) : (
+                            <Pin className="w-4 h-4 -rotate-12" />
+                          )}
                           </button>
                         )}
                         <button
