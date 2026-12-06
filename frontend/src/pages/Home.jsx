@@ -1020,26 +1020,36 @@ const Home = () => {
 
   useEffect(() => clearActiveAvatarLongPress, []);
 
-  // Close open 3-dot menu, hours popover, avatar story menu, or quick hub popover when clicking outside
+  // Close open 3-dot menu, hours popover, avatar story menu, or quick hub popover when clicking outside or scrolling
   useEffect(() => {
     if (!openMenuPostKey && !openHoursPostKey && !isQuickHubOpen && !avatarStoryMenuKey) return;
-    const handleOutsideClick = (e) => {
-      if (openMenuPostKey) {
+    const handleOutsidePress = (e) => {
+      const target = e.target;
+      if (openMenuPostKey && !(target instanceof Element && target.closest('[data-post-menu-root="true"]'))) {
         setOpenMenuPostKey(null);
       }
-      if (openHoursPostKey) {
+      if (openHoursPostKey && !(target instanceof Element && target.closest('[data-hours-popover-root="true"]'))) {
         setOpenHoursPostKey(null);
       }
       if (avatarStoryMenuKey) {
         setAvatarStoryMenuKey(null);
       }
-      if (isQuickHubOpen && quickHubRef.current && !quickHubRef.current.contains(e.target)) {
+      if (isQuickHubOpen && quickHubRef.current && !quickHubRef.current.contains(target)) {
         setIsQuickHubOpen(false);
         setIsHubSectorsExpanded(false);
       }
     };
-    window.addEventListener('click', handleOutsideClick);
-    return () => window.removeEventListener('click', handleOutsideClick);
+    const handleScrollClose = () => {
+      if (openMenuPostKey) setOpenMenuPostKey(null);
+      if (openHoursPostKey) setOpenHoursPostKey(null);
+      if (avatarStoryMenuKey) setAvatarStoryMenuKey(null);
+    };
+    document.addEventListener('pointerdown', handleOutsidePress, true);
+    window.addEventListener('scroll', handleScrollClose, { passive: true, capture: true });
+    return () => {
+      document.removeEventListener('pointerdown', handleOutsidePress, true);
+      window.removeEventListener('scroll', handleScrollClose, true);
+    };
   }, [openMenuPostKey, openHoursPostKey, isQuickHubOpen, avatarStoryMenuKey]);
 
   // Share Modal (Fallback when native device share is unavailable)
@@ -1075,6 +1085,19 @@ const Home = () => {
 
   // My Stories Archive Drawer
   const [isArchiveOpen, setIsArchiveOpen] = useState(false);
+
+  // Prevent background page scrolling/overlap while Archive overlays are open
+  useEffect(() => {
+    if (!activeSectorArchive && !isArchiveOpen) return;
+    const prevBodyOverflow = document.body.style.overflow;
+    const prevHtmlOverflow = document.documentElement.style.overflow;
+    document.body.style.overflow = 'hidden';
+    document.documentElement.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevBodyOverflow;
+      document.documentElement.style.overflow = prevHtmlOverflow;
+    };
+  }, [activeSectorArchive, isArchiveOpen]);
 
   const persistUnreadCount = useCallback(
     (count) => {
@@ -3655,6 +3678,7 @@ const Home = () => {
 
         <div
           className="static sm:relative inline-flex items-center group/hours"
+          data-hours-popover-root={openHoursPostKey === menuKey ? 'true' : undefined}
           onClick={(e) => e.stopPropagation()}
         >
           <button
@@ -4021,7 +4045,11 @@ const Home = () => {
                 )}
               </button>
 
-              <div className="relative" onClick={(e) => e.stopPropagation()}>
+              <div
+                className="relative"
+                data-post-menu-root={isMenuOpen ? 'true' : undefined}
+                onClick={(e) => e.stopPropagation()}
+              >
                 <button
                   type="button"
                   aria-label="Post options"
@@ -4308,7 +4336,10 @@ const Home = () => {
                       )}
 
                       {isLastVisibleWithMore && (
-                        <div className="absolute inset-0 bg-slate-800/75 flex items-center justify-center text-lg font-black text-white font-mono">
+                        <div
+                          style={{ backgroundColor: 'rgba(15, 23, 42, 0.72)' }}
+                          className="force-light-on-dark absolute inset-0 backdrop-blur-[1px] flex items-center justify-center text-xl font-black text-white font-mono drop-shadow-md"
+                        >
                           +{remainingCount}
                         </div>
                       )}
@@ -4909,7 +4940,7 @@ const Home = () => {
   const currentSlideUrl = activeStoryMediaItems[activeSlideIndex] || '';
 
   const isSectorArchiveOpen = Boolean(activeSectorArchive);
-  const shouldBlurMainFeed = isSectorArchiveOpen || Boolean(lightboxMedia);
+  const shouldBlurMainFeed = isSectorArchiveOpen || Boolean(lightboxMedia) || Boolean(sharePostItem);
 
   const activeSharedPost = useMemo(() => {
     if (!activeSharedPostId) return null;
@@ -5416,6 +5447,7 @@ const Home = () => {
             </div>
 
             {/* 3. Circular Stories Tray */}
+            {Boolean(currentUser && (isOfficerOrAdmin || storiesList.length > 0)) && (
             <div className="bg-slate-900 border border-slate-800 p-3 rounded-2xl shadow-lg">
               <div className="flex items-center justify-between mb-1 px-1">
                 <span className="text-xs font-bold text-slate-300 flex items-center gap-1.5">
@@ -5533,6 +5565,7 @@ const Home = () => {
                 })}
               </div>
             </div>
+            )}
 
             {/* 5. Single-Column Post Feed */}
             {loading ? (
@@ -6537,11 +6570,11 @@ const Home = () => {
       {isSectorArchiveOpen && (
         <div
           onClick={handleExitSectorArchive}
-          className="fixed inset-0 z-[55] bg-slate-900/45 dark:bg-slate-950/65 backdrop-blur-sm overflow-y-auto overflow-x-hidden overscroll-contain pt-3 sm:pt-5 pb-24 px-1.5 sm:px-4"
+          className="fixed inset-0 z-[60] bg-slate-900/45 dark:bg-slate-950/65 backdrop-blur-sm overflow-y-auto overflow-x-hidden overscroll-contain pt-3 sm:pt-5 pb-24 px-1.5 sm:px-4"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="max-w-xl mx-auto space-y-3 sm:space-y-4"
+            className="w-full max-w-xl mx-auto space-y-3 sm:space-y-4 overflow-x-hidden"
           >
             <div className="bg-white/95 dark:bg-slate-900/95 backdrop-blur-lg border border-indigo-500/40 rounded-2xl p-3 sm:p-4 shadow-2xl">
               <div className="flex items-center justify-between gap-2.5 sm:gap-3">
@@ -7580,11 +7613,11 @@ const Home = () => {
         return (
           <div
             onClick={() => setSharePostItem(null)}
-            className="fixed inset-0 z-50 bg-black/75 flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-x-hidden overscroll-contain"
+            className="fixed inset-0 z-[60] bg-slate-900/55 dark:bg-slate-950/75 backdrop-blur-md flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-x-hidden overscroll-contain"
           >
             <div
               onClick={(e) => e.stopPropagation()}
-              className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-t-3xl sm:rounded-2xl max-w-md w-full min-w-0 p-4 sm:p-5 space-y-4 shadow-2xl max-h-[92dvh] overflow-y-auto overflow-x-hidden overscroll-contain"
+              className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-t-3xl sm:rounded-2xl max-w-md sm:max-w-xl lg:max-w-2xl w-full min-w-0 p-4 sm:p-6 space-y-4 shadow-2xl max-h-[92dvh] overflow-y-auto overflow-x-hidden overscroll-contain"
             >
               {/* Header */}
               <div className="flex items-center justify-between gap-2 min-w-0">
@@ -8700,7 +8733,7 @@ const Home = () => {
       {isArchiveOpen && (
         <div
           onClick={() => setIsArchiveOpen(false)}
-          className="fixed inset-0 z-50 bg-black/75 flex justify-end overscroll-contain"
+          className="fixed inset-0 z-[60] bg-black/75 flex justify-end overscroll-contain"
         >
           <div
             onClick={(e) => e.stopPropagation()}

@@ -177,6 +177,15 @@ if (spaDir) {
             .replace(/</g, '&lt;')
             .replace(/>/g, '&gt;');
 
+    const sendFreshIndexHtml = (res) => {
+        res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+        return res.sendFile(indexHtmlPath);
+    };
+
+    const assetsDir = path.join(spaDir, 'assets');
+    if (fs.existsSync(assetsDir)) {
+        app.use('/assets', express.static(assetsDir, { maxAge: '1y', immutable: true }));
+    }
     app.use(express.static(spaDir, { index: false, maxAge: '1h' }));
     app.get(/^(?!\/(?:api|baseApi|uploads|healthz)(?:\/|$)).*/, async (req, res) => {
         const pathMatch = req.path.match(/^\/post\/([a-fA-F0-9]{24})\/?$/);
@@ -186,7 +195,7 @@ if (spaDir) {
         const postId = pathMatch?.[1] || queryPost;
 
         if (!postId || mongoose.connection.readyState !== 1) {
-            return res.sendFile(indexHtmlPath);
+            return sendFreshIndexHtml(res);
         }
 
         try {
@@ -194,7 +203,7 @@ if (spaDir) {
                 .select('title sector content mediaUrl mediaUrls')
                 .lean();
             if (!post) {
-                return res.sendFile(indexHtmlPath);
+                return sendFreshIndexHtml(res);
             }
             const ogTitle = escapeHtml(
                 `${post.title || 'Municipal Bulletin'} — ${post.sector || 'Bati City Administration'}`
@@ -261,9 +270,10 @@ if (spaDir) {
                     .replace(/<meta\s+property="og:image"\s+content="[^"]*"\s*\/?>\s*/i, '')
                     .replace(/<meta\s+name="twitter:image"\s+content="[^"]*"\s*\/?>\s*/i, '');
 
+            res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
             return res.type('html').send(html);
         } catch {
-            return res.sendFile(indexHtmlPath);
+            return sendFreshIndexHtml(res);
         }
     });
 }

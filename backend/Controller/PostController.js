@@ -743,13 +743,6 @@ export const replyToComment = async (req, res) => {
         const comment = post.comments.id(commentId);
         if (!comment) return res.status(404).json({ message: 'Comment not found.' });
 
-        const hasOtherReplies =
-            Array.isArray(comment.replies) &&
-            comment.replies.some((r) => String(r.userId) !== String(actorId));
-        if (comment.userId && String(comment.userId) === String(actorId) && !hasOtherReplies) {
-            return res.status(400).json({ message: 'You cannot reply to your own comment.' });
-        }
-
         let resolvedAvatar = typeof userAvatar === 'string' ? userAvatar.trim() : '';
         let resolvedSector = typeof userSector === 'string' ? userSector.trim() : '';
         let resolvedName = userName || req.user?.userName || 'Citizen User';
