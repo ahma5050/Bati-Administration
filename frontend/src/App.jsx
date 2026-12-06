@@ -3,6 +3,7 @@ import { Route, Routes, Navigate, Link, useParams } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import Layout from './components/Layout';
 import ScrollLockManager from './components/ScrollLockManager';
+import OfflineBanner from './components/OfflineBanner';
 
 const lazyWithRetry = (importer) =>
   lazy(async () => {
@@ -126,6 +127,7 @@ const App = () => {
   return (
     <AppErrorBoundary>
       <ScrollLockManager />
+      <OfflineBanner />
       <Suspense fallback={<RouteFallback />}>
         <Routes>
           <Route element={<Layout />}>

@@ -34,6 +34,7 @@ import {
 import { verifyToken } from '../Utils/veriyUser.js';
 import { requireRole } from '../Middleware/rbacMiddleware.js';
 import Post from '../Model/PostModel.js';
+import { ticketAndRepostRateLimiter } from '../config/security.js';
 
 const resolvePostSector = async (req) => {
     const post = await Post.findById(req.params.id).select('sector');
@@ -77,7 +78,7 @@ postrouter.delete(
 );
 
 // Universal Repost & Pinning endpoints
-postrouter.post('/:id/repost', verifyToken, repostPost);
+postrouter.post('/:id/repost', ticketAndRepostRateLimiter, verifyToken, repostPost);
 postrouter.post('/repost/:id', verifyToken, repostPost);
 postrouter.delete('/:id/repost', verifyToken, deleteRepost);
 postrouter.delete('/repost/:id', verifyToken, deleteRepost);

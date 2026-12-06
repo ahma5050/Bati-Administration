@@ -1,0 +1,77 @@
+{
+  "nav": {
+    "portalSubtitle": "ይፋዊ የማዘጋጃ ቤት ፖርታል",
+    "home": "መነሻ",
+    "discoverBati": "ባቲን ይወቁ",
+    "services": "አገልግሎቶች",
+    "civicTickets": "የዜጎች ቲኬቶች",
+    "about": "ስለ እኛ",
+    "contact": "ያግኙን",
+    "signIn": "ግባ",
+    "signup": "ተመዝገብ",
+    "signOut": "ውጣ",
+    "myProfile": "የእኔ መገለጫ",
+    "adminConsole": "የአስተዳዳሪ መቆጣጠሪያ",
+    "staffWorkspace": "የሰራተኛ ቦታ",
+    "installApp": "መተግበሪያውን ጫን",
+    "language": "ቋንቋ",
+    "roles": {
+      "superadmin": "ከንቲባ (ዋና)",
+      "admin": "የዘርፍ አስተዳዳሪ",
+      "sector_staff": "ሰራተኛ",
+      "citizen": "ዜጋ"
+    }
+  },
+  "pwa": {
+    "offlineBanner": "ከመስመር ውጭ ሁነታ — የተቀመጡ ማስታወቂያዎችን በመመልከት ላይ",
+    "dismiss": "ዝጋ",
+    "installApp": "መተግበሪያውን ጫን"
+  },
+  "tickets": {
+    "title": "የዜጎች ቲኬቶች እና የአገልግሎት ጥያቄዎች",
+    "submitNew": "አዲስ ቲኬት አስገባ",
+    "status": {
+      "open": "ክፍት",
+      "inProgress": "በሂደት ላይ",
+      "resolved": "ተፈቷል",
+      "closed": "ተዘግቷል"
+    },
+    "labels": {
+      "subject": "ርዕስ",
+      "sector": "የታለመው ዘርፍ",
+      "category": "ምድብ",
+      "priority": "ቅድሚያ",
+      "description": "ዝርዝር መግለጫ",
+      "resolutionNote": "የመፍትሄ ማስታወሻ"
+    }
+  },
+  "sectorStatus": {
+    "open": "ክፍት",
+    "hours": "ሰዓታት",
+    "active": "ንቁ",
+    "closed": "ዝግ",
+    "institutionalStatus": "የተቋሙ ሁኔታ",
+    "hoursLabel": "ሰዓታት:",
+    "daysLabel": "ቀናት:",
+    "zoneLabel": "የሰዓት ሰቅ:",
+    "openProfile": "ሙሉ የዘርፍ መገለጫ ክፈት"
+  },
+  "home": {
+    "searchPlaceholder": "መረጃዎችን ይፈልጉ...",
+    "allUpdates": "ሁሉም መረጃዎች",
+    "announcements": "ማስታወቂያዎች",
+    "pressReleases": "ጋዜጣዊ መግለጫዎች",
+    "newest": "አዲስ",
+    "topPosts": "ተወዳጅ",
+    "guestCtaTitle": "የባቲ ከተማ ዲጂታል ፖርታልን ይቀላቀሉ",
+    "guestCtaSubtitle": "የዜጎች ቲኬት ለማስገባት፣ አስተያየት ለመስጠት እና ፈጣን ማንቂያዎችን ለማግኘት ይግቡ።",
+    "guestCtaButton": "ግባ / ተመዝገብ"
+  },
+  "auth": {
+    "email": "የኢሜይል አድራሻ",
+    "password": "የይለፍ ቃል",
+    "userName": "ሙሉ ስም",
+    "signInButton": "ግባ",
+    "signUpButton": "መለያ ፍጠር"
+  }
+}

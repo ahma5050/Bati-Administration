@@ -17,6 +17,14 @@ import SectorStaffRoute from './Route/SectorStaffRoute.js';
 import NotificationRoute from './Route/NotificationRoute.js';
 import Post from './Model/PostModel.js';
 import { startAuditRotationScheduler } from './Utils/auditRotation.js';
+import healthRoutes from './Route/healthRoutes.js';
+import {
+    authRateLimiter,
+    createCorsOptions,
+    isOriginAllowed,
+    sanitizeRequestPayloads,
+    securityHelmet,
+} from './config/security.js';
 
 dotenv.config();
 const PORT = process.env.PORT || 5000;
@@ -25,80 +33,14 @@ const app = express();
 app.disable('x-powered-by');
 app.set('trust proxy', 1);
 
-const configuredOrigins = [
-    process.env.FRONTEND_URL,
-    ...(process.env.CORS_ORIGINS || '').split(','),
-    'http://localhost:5173',
-    'http://127.0.0.1:5173',
-]
-    .map((origin) => String(origin || '').trim().replace(/\/$/, ''))
-    .filter(Boolean);
-
-const isDevPrivateNetworkOrigin = (origin) => {
-    if (process.env.NODE_ENV === 'production') return false;
-    return /^https?:\/\/(localhost|127\.0\.0\.1|192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+)(:\d+)?$/i.test(
-        origin
-    );
-};
-
-const isOriginAllowed = (origin) => {
-    if (!origin) return true;
-    const normalized = origin.replace(/\/$/, '');
-    return configuredOrigins.includes(normalized) || isDevPrivateNetworkOrigin(normalized);
-};
-
-// Lightweight security headers (zero external dependencies)
-app.use((req, res, next) => {
-    res.setHeader('X-Content-Type-Options', 'nosniff');
-    res.setHeader('X-Frame-Options', 'SAMEORIGIN');
-    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
-    res.setHeader('Permissions-Policy', 'camera=(), microphone=(self), geolocation=()');
-    next();
-});
-
-// Simple sliding-window in-memory rate limiter for auth endpoints
-const authRateHits = new Map();
-const authRateLimiter = (req, res, next) => {
-    const now = Date.now();
-    const windowMs = 15 * 60 * 1000;
-    const maxAttempts = 40;
-    const ip = req.ip || req.socket?.remoteAddress || 'unknown';
-    const record = authRateHits.get(ip);
-    if (!record || now > record.resetAt) {
-        authRateHits.set(ip, { count: 1, resetAt: now + windowMs });
-        return next();
-    }
-    if (record.count >= maxAttempts) {
-        return res.status(429).json({
-            success: false,
-            message: 'Too many authentication attempts. Please wait a few minutes and try again.',
-        });
-    }
-    record.count += 1;
-    if (authRateHits.size > 2000) {
-        for (const [k, v] of authRateHits.entries()) {
-            if (now > v.resetAt) authRateHits.delete(k);
-        }
-    }
-    return next();
-};
-
 const uploadsDir = path.join(process.cwd(), 'uploads');
 fs.mkdirSync(uploadsDir, { recursive: true });
 
-// 1. CRITICAL: This allows your server to read JSON bodies
+app.use(securityHelmet);
 app.use(express.json({ limit: '10mb' }));
 app.use(cookieParser());
-app.use(cors({
-    origin: (origin, callback) => {
-        if (isOriginAllowed(origin)) {
-            return callback(null, true);
-        }
-        return callback(new Error(`CORS origin denied: ${origin}`));
-    },
-    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-    credentials: true,
-}));
+app.use(sanitizeRequestPayloads);
+app.use(cors(createCorsOptions()));
 app.use(
     '/uploads',
     cors({
@@ -114,14 +56,7 @@ app.use(
     })
 );
 
-app.get(['/healthz', '/api/health'], (req, res) => {
-    res.status(200).json({
-        ok: true,
-        service: 'bati-administration-api',
-        dbConnected: mongoose.connection.readyState === 1,
-        timestamp: new Date().toISOString(),
-    });
-});
+app.use(['/healthz', '/api/health'], healthRoutes);
 
 app.get('/baseApi', (req, res) => {
     res.send('hello from base api');
@@ -132,8 +67,11 @@ app.use('/baseApi/UserRouter/signup', authRateLimiter);
 app.use('/baseApi/UserRouter/googleSignin', authRateLimiter);
 app.use('/baseApi/UserRouter/forgetpassword', authRateLimiter);
 app.use('/baseApi/UserRouter/reset-password', authRateLimiter);
+app.use('/api/auth/login', authRateLimiter);
+app.use('/api/auth/register', authRateLimiter);
 
 app.use('/baseApi/UserRouter', UserRouter);
+app.use('/api/auth', UserRouter);
 app.use('/baseApi/PostRouter', postrouter);
 app.use('/api/posts', postrouter);
 app.use('/baseApi/SectorRouter', SectorRoute);

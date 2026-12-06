@@ -6,6 +6,7 @@ import { requireRole } from '../Middleware/rbacMiddleware.js';
 const UserRouter = express.Router()
 
 UserRouter.post('/signup', signup);
+UserRouter.post('/register', signup);
 UserRouter.post('/login', login);
 UserRouter.post('/logout', logout);
 UserRouter.get('/me', verifyToken, getCurrentUserSession);

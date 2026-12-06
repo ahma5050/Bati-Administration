@@ -7,6 +7,7 @@
 import React, { useEffect, useState, useMemo, useCallback, useRef } from 'react';
 import { useSelector } from 'react-redux';
 import { useNavigate, useLocation } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import {
   HiHeart,
   HiOutlineHeart,
@@ -494,6 +495,7 @@ const Home = () => {
     (isSectorStaff && currentUser?.permissions?.canPublishPosts === true);
   const isOfficerOrAdmin = canCreateBulletin;
   const userSector = currentUser?.sector || 'Office of the Mayor (Kentiba Office)';
+  const { t } = useTranslation();
 
   const [posts, setPosts] = useState([]);
   const [sectorsList, setSectorsList] = useState(DEFAULT_20_SECTORS);
@@ -3695,7 +3697,7 @@ const Home = () => {
             <span
               className={`w-1.5 h-1.5 rounded-full shrink-0 ${sectorOpStatus.isOpen ? 'bg-emerald-400' : 'bg-slate-400'}`}
             />
-            <span>{sectorOpStatus.isOpen ? 'Open' : 'Hours'}</span>
+            <span>{sectorOpStatus.isOpen ? t('sectorStatus.open') : t('sectorStatus.hours')}</span>
           </button>
 
           {/* Hover / Click Institutional Hours Popover */}
@@ -3713,7 +3715,7 @@ const Home = () => {
                 }`}
             >
               <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-400">
-                Institutional Status
+                {t('sectorStatus.institutionalStatus')}
               </span>
               <span
                 className={`px-1.5 py-0.5 rounded-full text-[9px] font-bold ${sectorOpStatus.isOpen
@@ -3723,24 +3725,24 @@ const Home = () => {
                     : 'bg-slate-100 text-slate-700'
                   }`}
               >
-                {sectorOpStatus.isOpen ? 'Active' : 'Closed'}
+                {sectorOpStatus.isOpen ? t('sectorStatus.active') : t('sectorStatus.closed')}
               </span>
             </div>
             <div className="space-y-1 text-[11px]">
               <div className="flex justify-between gap-2">
-                <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>Hours:</span>
+                <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>{t('sectorStatus.hoursLabel')}</span>
                 <span className={`font-semibold ${isDark ? 'text-white' : 'text-slate-900'}`}>
                   {sectorOpStatus.hoursLabel}
                 </span>
               </div>
               <div className="flex justify-between gap-2">
-                <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>Days:</span>
+                <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>{t('sectorStatus.daysLabel')}</span>
                 <span className={`font-medium ${isDark ? 'text-slate-200' : 'text-slate-700'}`}>
                   {sectorOpStatus.daysLabel}
                 </span>
               </div>
               <div className="flex justify-between gap-2">
-                <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>Zone:</span>
+                <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>{t('sectorStatus.zoneLabel')}</span>
                 <span className={`font-mono text-[10px] ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>
                   {sectorOpStatus.timezone}
                 </span>
@@ -3757,7 +3759,7 @@ const Home = () => {
                 className={`w-full pt-1.5 border-t text-left text-[10px] font-bold text-indigo-400 hover:text-indigo-300 transition cursor-pointer ${isDark ? 'border-slate-800' : 'border-slate-200'
                   }`}
               >
-                Open Full Sector Profile &rarr;
+                {t('sectorStatus.openProfile')} &rarr;
               </button>
             )}
           </div>
@@ -5147,7 +5149,7 @@ const Home = () => {
                       type="text"
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
-                      placeholder="Search updates..."
+                      placeholder={t('home.searchPlaceholder')}
                       className="w-full bg-slate-950 border border-slate-800 rounded-full pl-8 pr-6 py-1 text-[11px] text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 transition"
                     />
                     {searchQuery && (
@@ -5430,7 +5432,13 @@ const Home = () => {
                         : 'text-slate-400 hover:text-white'
                         }`}
                     >
-                      {cat.label}
+                      {cat.id === 'all'
+                        ? t('home.allUpdates')
+                        : cat.id === 'announcement'
+                          ? t('home.announcements')
+                          : cat.id === 'press-release'
+                            ? t('home.pressReleases')
+                            : cat.label}
                     </button>
                   ))}
                 </div>
@@ -5440,8 +5448,8 @@ const Home = () => {
                   onChange={(e) => setSortBy(e.target.value)}
                   className="bg-slate-950 border border-slate-800 text-slate-300 text-[11px] rounded-lg px-2 py-0.5 focus:outline-none cursor-pointer flex-shrink-0"
                 >
-                  <option value="latest">Newest</option>
-                  <option value="popular">Top Posts</option>
+                  <option value="latest">{t('home.newest')}</option>
+                  <option value="popular">{t('home.topPosts')}</option>
                 </select>
               </div>
             </div>

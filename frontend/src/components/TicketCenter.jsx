@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useSelector } from 'react-redux';
+import { useTranslation } from 'react-i18next';
 import {
   HiWrenchScrewdriver,
   HiPlus,
@@ -393,10 +394,10 @@ export default function TicketCenter() {
           className="bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-200"
         >
           <option value="ALL">All Statuses</option>
-          <option value="Open">Open</option>
-          <option value="In Progress">In Progress</option>
+          <option value="Open">{t('tickets.status.open')}</option>
+          <option value="In Progress">{t('tickets.status.inProgress')}</option>
           <option value="Escalated">Escalated</option>
-          <option value="Resolved">Resolved</option>
+          <option value="Resolved">{t('tickets.status.resolved')}</option>
         </select>
 
         <select
@@ -465,7 +466,13 @@ export default function TicketCenter() {
                                   STATUS_BADGE[ticket.status] || STATUS_BADGE.Open
                                 }`}
                               >
-                                {ticket.status}
+                                {ticket.status === 'Open'
+                                  ? t('tickets.status.open')
+                                  : ticket.status === 'In Progress'
+                                    ? t('tickets.status.inProgress')
+                                    : ticket.status === 'Resolved'
+                                      ? t('tickets.status.resolved')
+                                      : ticket.status}
                               </span>
                               <span
                                 className={`px-2 py-0.5 rounded-lg border text-[10px] font-semibold ${
@@ -591,7 +598,13 @@ export default function TicketCenter() {
                                       STATUS_BADGE[ticket.status] || STATUS_BADGE.Open
                                     }`}
                                   >
-                                    {ticket.status}
+                                    {ticket.status === 'Open'
+                                  ? t('tickets.status.open')
+                                  : ticket.status === 'In Progress'
+                                    ? t('tickets.status.inProgress')
+                                    : ticket.status === 'Resolved'
+                                      ? t('tickets.status.resolved')
+                                      : ticket.status}
                                   </span>
                                   <span
                                     className={`px-2 py-0.5 rounded-lg border text-[10px] font-semibold ${

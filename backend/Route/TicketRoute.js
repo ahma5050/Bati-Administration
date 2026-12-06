@@ -7,6 +7,7 @@ import {
 } from '../Controller/TicketController.js';
 import { verifyToken } from '../Utils/veriyUser.js';
 import { requireRole } from '../Middleware/rbacMiddleware.js';
+import { ticketAndRepostRateLimiter } from '../config/security.js';
 
 import TicketModel from '../Model/TicketModel.js';
 import mongoose from 'mongoose';
@@ -24,7 +25,7 @@ const resolveTicketSector = async (req) => {
 
 const TicketRouter = express.Router();
 
-TicketRouter.post('/', verifyToken, requireRole(['CITIZEN', 'SECTOR_STAFF', 'SECTOR_ADMIN', 'SUPER_ADMIN'], { enforceSectorMatch: false }), createTicket);
+TicketRouter.post('/', ticketAndRepostRateLimiter, verifyToken, requireRole(['CITIZEN', 'SECTOR_STAFF', 'SECTOR_ADMIN', 'SUPER_ADMIN'], { enforceSectorMatch: false }), createTicket);
 TicketRouter.get('/', verifyToken, requireRole(['CITIZEN', 'SECTOR_STAFF', 'SECTOR_ADMIN', 'SUPER_ADMIN'], { enforceSectorMatch: false }), getTickets);
 TicketRouter.get('/:id', verifyToken, requireRole(['CITIZEN', 'SECTOR_STAFF', 'SECTOR_ADMIN', 'SUPER_ADMIN'], { enforceSectorMatch: false }), getTicketById);
 TicketRouter.patch(

@@ -1,0 +1,77 @@
+{
+  "nav": {
+    "portalSubtitle": "Official Municipal Portal",
+    "home": "Home",
+    "discoverBati": "Discover Bati",
+    "services": "Services",
+    "civicTickets": "Civic Tickets",
+    "about": "About",
+    "contact": "Contact",
+    "signIn": "Sign In",
+    "signup": "Signup",
+    "signOut": "Sign Out",
+    "myProfile": "My Profile",
+    "adminConsole": "Admin Console",
+    "staffWorkspace": "Staff Workspace",
+    "installApp": "Install App",
+    "language": "Language",
+    "roles": {
+      "superadmin": "Kentiba (Super)",
+      "admin": "Sector Admin",
+      "sector_staff": "Staff",
+      "citizen": "Citizen"
+    }
+  },
+  "pwa": {
+    "offlineBanner": "Offline Mode — Viewing cached notices",
+    "dismiss": "Dismiss",
+    "installApp": "Install App"
+  },
+  "tickets": {
+    "title": "Civic Tickets & Service Requests",
+    "submitNew": "Submit New Ticket",
+    "status": {
+      "open": "Open",
+      "inProgress": "In Progress",
+      "resolved": "Resolved",
+      "closed": "Closed"
+    },
+    "labels": {
+      "subject": "Subject",
+      "sector": "Target Sector",
+      "category": "Category",
+      "priority": "Priority",
+      "description": "Description",
+      "resolutionNote": "Resolution Note"
+    }
+  },
+  "sectorStatus": {
+    "open": "Open",
+    "hours": "Hours",
+    "active": "Active",
+    "closed": "Closed",
+    "institutionalStatus": "Institutional Status",
+    "hoursLabel": "Hours:",
+    "daysLabel": "Days:",
+    "zoneLabel": "Zone:",
+    "openProfile": "Open Full Sector Profile"
+  },
+  "home": {
+    "searchPlaceholder": "Search updates...",
+    "allUpdates": "All Updates",
+    "announcements": "Announcements",
+    "pressReleases": "Press Releases",
+    "newest": "Newest",
+    "topPosts": "Top Posts",
+    "guestCtaTitle": "Join the Bati City Digital Portal",
+    "guestCtaSubtitle": "Sign in to submit Civic Tickets, comment on municipal bulletins, and receive real-time alerts.",
+    "guestCtaButton": "Sign In / Register"
+  },
+  "auth": {
+    "email": "Email Address",
+    "password": "Password",
+    "userName": "Full Name / Username",
+    "signInButton": "Sign In",
+    "signUpButton": "Create Account"
+  }
+}

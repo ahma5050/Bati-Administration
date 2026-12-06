@@ -1,0 +1,77 @@
+{
+  "nav": {
+    "portalSubtitle": "Poortaalii Bulchiinsa Magaalaa Baatii",
+    "home": "Fuula Duraa",
+    "discoverBati": "Baatii Beekaa",
+    "services": "Tajaajiloota",
+    "civicTickets": "Tikeetii Hawaasaa",
+    "about": "Waa'ee Keenya",
+    "contact": "Nu Quunnamaa",
+    "signIn": "Seeni",
+    "signup": "Galmaa'i",
+    "signOut": "Ba'i",
+    "myProfile": "Profaayila Koo",
+    "adminConsole": "To'annoo Bulchiinsaa",
+    "staffWorkspace": "Bakka Hojii Hojjetaa",
+    "installApp": "Appii Fe'i",
+    "language": "Afaan",
+    "roles": {
+      "superadmin": "Kantiibaa (Olaanaa)",
+      "admin": "Bulchaa Damee",
+      "sector_staff": "Hojjetaa",
+      "citizen": "Lammii"
+    }
+  },
+  "pwa": {
+    "offlineBanner": "Haala Offline — Beeksisa kuufaman ilaalaa jirtu",
+    "dismiss": "Cufi",
+    "installApp": "Appii Fe'i"
+  },
+  "tickets": {
+    "title": "Tikeetii Hawaasaa fi Gaaffii Tajaajilaa",
+    "submitNew": "Tikeetii Haaraa Galchi",
+    "status": {
+      "open": "Banaa",
+      "inProgress": "Hojii Irra Jira",
+      "resolved": "Furmaata Argateera",
+      "closed": "Cufameera"
+    },
+    "labels": {
+      "subject": "Mata Duree",
+      "sector": "Damee Ilaallatu",
+      "category": "Gosa",
+      "priority": "Dursa",
+      "description": "Ibsa Bal'aa",
+      "resolutionNote": "Yaadannoo Furmaataa"
+    }
+  },
+  "sectorStatus": {
+    "open": "Banaa",
+    "hours": "Sa'aatii",
+    "active": "Hojii Irra",
+    "closed": "Cufaa",
+    "institutionalStatus": "Haala Dhaabbatichaa",
+    "hoursLabel": "Sa'aatii:",
+    "daysLabel": "Guyyoota:",
+    "zoneLabel": "Sa'aatii Naannoo:",
+    "openProfile": "Profaayila Damee Guutuu Bani"
+  },
+  "home": {
+    "searchPlaceholder": "Odeeffannoo barbaadi...",
+    "allUpdates": "Odeeffannoo Hunda",
+    "announcements": "Beeksisa",
+    "pressReleases": "Ibsa Gaazexaa",
+    "newest": "Haaraa",
+    "topPosts": "Filatamaa",
+    "guestCtaTitle": "Poortaalii Diijitaalaa Magaalaa Baatiitti Makamaa",
+    "guestCtaSubtitle": "Tikeetii hawaasaa erguuf, yaada kennuuf fi ergaa hatattamaa argachuuf seenaa.",
+    "guestCtaButton": "Seeni / Galmaa'i"
+  },
+  "auth": {
+    "email": "Teessoo Iimeelii",
+    "password": "Jecha Darbii",
+    "userName": "Maqaa Guutuu",
+    "signInButton": "Seeni",
+    "signUpButton": "Herrega Uumi"
+  }
+}
