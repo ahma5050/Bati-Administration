@@ -174,7 +174,7 @@ const ChatInboxModal = ({
     return (
         <div
             onClick={onClose}
-            className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4"
+            className="fixed inset-0 z-50 bg-white/85 dark:bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-4"
         >
             <div
                 onClick={(e) => e.stopPropagation()}

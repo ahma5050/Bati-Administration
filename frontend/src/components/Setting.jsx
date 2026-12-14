@@ -1,6 +1,7 @@
 import { useState, useMemo } from 'react';
 import { useSelector, useDispatch } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import {
   HiUser,
   HiCog6Tooth,
@@ -79,6 +80,7 @@ function writeLocalAuditEntry(localAuditKey, actor, action, target, severity = '
 }
 
 const Setting = () => {
+  const { t } = useTranslation();
   const { currentUser } = useSelector((state) => state.user);
   const dispatch = useDispatch();
   const navigate = useNavigate();
@@ -301,10 +303,10 @@ const Setting = () => {
   };
 
   const navItems = [
-    { id: 'profile', label: 'Profile & Password', shortLabel: 'Profile', icon: HiUser },
-    { id: 'notifications', label: 'Theme & Alerts', shortLabel: 'Preferences', icon: HiBell },
-    { id: 'sessions', label: 'Active Sessions', shortLabel: 'Sessions', icon: HiComputerDesktop },
-    { id: 'audit', label: 'Audit Logs', shortLabel: 'Audit Logs', icon: HiDocumentText },
+    { id: 'profile', label: t('settings.tabProfile'), shortLabel: t('settings.tabProfile'), icon: HiUser },
+    { id: 'notifications', label: t('settings.tabPreferences'), shortLabel: t('settings.tabPreferences'), icon: HiBell },
+    { id: 'sessions', label: t('settings.tabSessions'), shortLabel: t('settings.tabSessions'), icon: HiComputerDesktop },
+    { id: 'audit', label: t('settings.tabAudit'), shortLabel: t('settings.tabAudit'), icon: HiDocumentText },
   ];
 
   return (
@@ -317,11 +319,11 @@ const Setting = () => {
               <HiCog6Tooth className="w-5 h-5" />
             </span>
             <h1 className="text-lg sm:text-xl md:text-2xl font-extrabold text-white tracking-tight">
-              System Control & Account Settings
+              {t('settings.title')}
             </h1>
           </div>
           <p className="text-xs text-slate-400 max-w-xl leading-relaxed">
-            Manage your profile, password, light/dark appearance, notification preferences, active sessions, and audit logs.
+            {t('settings.subtitle')}
           </p>
         </div>
 
@@ -376,9 +378,9 @@ const Setting = () => {
             <div className="space-y-6">
               <div className="border-b border-slate-800 pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
-                  <h2 className="text-base font-bold text-white">Appearance & Notification Preferences</h2>
+                  <h2 className="text-base font-bold text-white">{t('settings.appearanceHeading')}</h2>
                   <p className="text-xs text-slate-400">
-                    Customize portal theme mode and persistent alert channels for this browser.
+                    {t('settings.appearanceSubtitle')}
                   </p>
                 </div>
                 <button
@@ -386,7 +388,7 @@ const Setting = () => {
                   onClick={handleResetPreferences}
                   className="self-start sm:self-auto px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl text-[11px] font-semibold transition cursor-pointer"
                 >
-                  Reset Defaults
+                  {t('settings.resetDefaults')}
                 </button>
               </div>
 

@@ -332,7 +332,7 @@
 //             {deleteModal && (
 //                 <div
 //                     onClick={() => setDeleteModal(null)}
-//                     className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4"
+//                     className="fixed inset-0 z-50 bg-white/85 dark:bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4"
 //                 >
 //                     <div
 //                         onClick={(e) => e.stopPropagation()}
@@ -409,7 +409,7 @@
 //             {blockModal && (
 //                 <div
 //                     onClick={() => setBlockModal(null)}
-//                     className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4"
+//                     className="fixed inset-0 z-50 bg-white/85 dark:bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4"
 //                 >
 //                     <div
 //                         onClick={(e) => e.stopPropagation()}
@@ -1516,7 +1516,7 @@ export default function AdminChatManagement() {
             {deleteModal && (
                 <div
                     onClick={() => setDeleteModal(null)}
-                    className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4"
+                    className="fixed inset-0 z-50 bg-white/85 dark:bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4"
                 >
                     <div
                         onClick={(e) => e.stopPropagation()}
@@ -1598,7 +1598,7 @@ export default function AdminChatManagement() {
             {blockModal && (
                 <div
                     onClick={() => setBlockModal(null)}
-                    className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4"
+                    className="fixed inset-0 z-50 bg-white/85 dark:bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4"
                 >
                     <div
                         onClick={(e) => e.stopPropagation()}

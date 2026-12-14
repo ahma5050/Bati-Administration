@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import BackButton from '@/components/BackButton';
 import {
   HiBuildingLibrary,
@@ -14,6 +15,7 @@ import {
 } from 'react-icons/hi2';
 
 const Contact = () => {
+  const { t } = useTranslation();
   const [formData, setFormData] = useState({
     name: '',
     email: '',
@@ -67,13 +69,13 @@ const Contact = () => {
           <div className="max-w-3xl space-y-3">
             <p className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-indigo-700 dark:text-indigo-400">
               <HiBuildingLibrary className="w-4 h-4" />
-              <span>Bati City Citizen Support Desk</span>
+              <span>{t('pages.contactTag')}</span>
             </p>
             <h1 className="text-3xl sm:text-5xl font-black tracking-tight text-slate-900 dark:text-white leading-[1.15]">
-              Contact Bati City Municipal Administration
+              {t('pages.contactTitle')}
             </h1>
             <p className="text-slate-600 dark:text-slate-300 text-base leading-relaxed">
-              Reach out for inquiries regarding building permits, Monday market licensing, municipal taxes, land records, or technical portal assistance.
+              {t('pages.contactSubtitle')}
             </p>
           </div>
         </div>

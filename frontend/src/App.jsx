@@ -118,7 +118,7 @@ const NotFoundPage = () => (
 );
 
 const RouteFallback = () => (
-  <div className="min-h-[60vh] w-full flex items-center justify-center p-8">
+  <div className="min-h-screen w-full bg-slate-50 dark:bg-slate-950 flex items-center justify-center p-8">
     <div className="w-7 h-7 border-2 border-indigo-500 border-t-transparent rounded-full animate-spin" />
   </div>
 );
@@ -212,6 +212,7 @@ const App = () => {
           <Route path="/chat" element={<Navigate to="/dashboard?tab=tickets" replace />} />
           <Route path="/chat/:conversationId" element={<Navigate to="/dashboard?tab=tickets" replace />} />
           <Route path="/post/:postId" element={<SharedPostRedirect />} />
+          <Route path="/posts/:postId" element={<SharedPostRedirect />} />
         </Routes>
       </Suspense>
     </AppErrorBoundary>

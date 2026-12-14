@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
 import { useSelector } from 'react-redux';
+import { useTranslation } from 'react-i18next';
 import {
   HiDocumentText,
   HiTrash,
@@ -26,6 +27,7 @@ import { resolveMediaUrl } from '@/utils/media';
 import PaginatedListContainer from './PaginatedListContainer';
 
 const ManagPost = () => {
+  const { t } = useTranslation();
   // 🌟 Pull authenticated user from Redux store
   const { currentUser } = useSelector((state) => state.user);
   const currentUserId = currentUser?._id;
@@ -292,15 +294,15 @@ const ManagPost = () => {
           <div className="space-y-2 min-w-0">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 text-[11px] sm:text-xs font-semibold tracking-wide uppercase">
               <HiMegaphone className="w-3.5 h-3.5 shrink-0" />
-              <span className="truncate">Municipal Communication Hub</span>
+              <span className="truncate">{t('managePosts.badge')}</span>
             </div>
             <h1 className="text-xl sm:text-2xl md:text-3xl font-black text-white tracking-tight">
-              {isSuperAdmin ? 'Super Admin: Manage All Portal Posts' : 'Manage My Department Posts'}
+              {isSuperAdmin ? t('managePosts.superTitle') : t('managePosts.deptTitle')}
             </h1>
             <p className="text-xs md:text-sm text-slate-400 max-w-xl leading-relaxed">
               {isSuperAdmin
-                ? 'Viewing and maintaining all departmental posts and emergency broadcasts across Bati Municipality.'
-                : 'Maintain your official departmental posts and sector updates.'}
+                ? t('managePosts.superSubtitle')
+                : t('managePosts.deptSubtitle')}
             </p>
           </div>
 
@@ -311,7 +313,7 @@ const ManagPost = () => {
             className="w-full sm:w-auto justify-center md:self-auto px-4 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-2xl text-xs font-bold transition shadow-lg shadow-indigo-600/25 flex items-center gap-2 cursor-pointer border border-indigo-400/20 active:scale-95 shrink-0 disabled:opacity-60 disabled:brightness-75"
           >
             <HiArrowPath className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-            <span>{loading ? 'Refreshing...' : 'Refresh'}</span>
+            <span>{loading ? t('tickets.refreshing') : t('common.refresh')}</span>
           </button>
         </div>
       </div>
@@ -337,7 +339,7 @@ const ManagPost = () => {
         pageSize={8}
         filterKey={`${searchQuery}|${sectorFilter}|${categoryFilter}|${priorityFilter}`}
         loading={loading}
-        loadingText="Syncing records with server..."
+        loadingText={t('managePosts.syncing')}
         containerClassName="bg-slate-900/90 border border-slate-800/80 rounded-2xl sm:rounded-3xl shadow-2xl overflow-hidden backdrop-blur-xl"
         toolbar={
           <div className="bg-slate-900/90 border border-slate-800 p-3.5 sm:p-4 rounded-2xl shadow-xl flex flex-col lg:flex-row gap-3 items-stretch lg:items-center justify-between">
@@ -345,7 +347,7 @@ const ManagPost = () => {
               <HiMagnifyingGlass className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
-                placeholder="Search title, content, or publisher..."
+                placeholder={t('managePosts.searchPlaceholder')}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="w-full bg-slate-950 border border-slate-800 rounded-xl pl-10 pr-4 py-2 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/50 transition"
@@ -360,7 +362,7 @@ const ManagPost = () => {
                   onChange={(e) => setSectorFilter(e.target.value)}
                   className="w-full min-w-0 bg-slate-950 text-slate-100 rounded-lg focus:outline-none cursor-pointer font-medium truncate"
                 >
-                  <option value="all" className="bg-slate-900 text-slate-100">All Sectors</option>
+                  <option value="all" className="bg-slate-900 text-slate-100">{t('managePosts.allSectors')}</option>
                   {availableSectors.map((sec) => (
                     <option key={sec._id || sec.code || sec.name} value={sec.name} className="bg-slate-900 text-slate-100">
                       {sec.name}
@@ -376,12 +378,12 @@ const ManagPost = () => {
                   onChange={(e) => setCategoryFilter(e.target.value)}
                   className="w-full min-w-0 bg-slate-950 text-slate-100 rounded-lg focus:outline-none cursor-pointer font-medium truncate"
                 >
-                  <option value="all" className="bg-slate-900 text-slate-100">All Categories</option>
-                  <option value="announcement" className="bg-slate-900 text-slate-100">Announcement</option>
-                  <option value="infrastructure" className="bg-slate-900 text-slate-100">Infrastructure</option>
-                  <option value="bureau" className="bg-slate-900 text-slate-100">Bureau</option>
-                  <option value="community" className="bg-slate-900 text-slate-100">Community</option>
-                  <option value="technology" className="bg-slate-900 text-slate-100">IT &amp; Digital</option>
+                  <option value="all" className="bg-slate-900 text-slate-100">{t('managePosts.allCategories')}</option>
+                  <option value="announcement" className="bg-slate-900 text-slate-100">{t('post.announcement')}</option>
+                  <option value="infrastructure" className="bg-slate-900 text-slate-100">{t('studio.infrastructure')}</option>
+                  <option value="bureau" className="bg-slate-900 text-slate-100">{t('studio.bureau')}</option>
+                  <option value="community" className="bg-slate-900 text-slate-100">{t('studio.community')}</option>
+                  <option value="technology" className="bg-slate-900 text-slate-100">{t('studio.technology')}</option>
                 </select>
               </div>
 
@@ -392,10 +394,10 @@ const ManagPost = () => {
                   onChange={(e) => setPriorityFilter(e.target.value)}
                   className="w-full min-w-0 bg-slate-950 text-slate-100 rounded-lg focus:outline-none cursor-pointer font-medium truncate"
                 >
-                  <option value="all" className="bg-slate-900 text-slate-100">All Priorities</option>
-                  <option value="standard" className="bg-slate-900 text-slate-100">Standard</option>
-                  <option value="urgent" className="bg-slate-900 text-slate-100">Urgent</option>
-                  <option value="featured" className="bg-slate-900 text-slate-100">Featured</option>
+                  <option value="all" className="bg-slate-900 text-slate-100">{t('managePosts.allPriorities')}</option>
+                  <option value="standard" className="bg-slate-900 text-slate-100">{t('studio.standard')}</option>
+                  <option value="urgent" className="bg-slate-900 text-slate-100">{t('post.urgent')}</option>
+                  <option value="featured" className="bg-slate-900 text-slate-100">{t('studio.featured')}</option>
                 </select>
               </div>
             </div>
@@ -406,7 +408,7 @@ const ManagPost = () => {
             <div className="p-4 bg-slate-950 rounded-2xl border border-slate-800 text-slate-500">
               <HiDocumentText className="w-8 h-8" />
             </div>
-            <h3 className="text-sm font-bold text-slate-200">No Matching Posts Found</h3>
+            <h3 className="text-sm font-bold text-slate-200">{t('studio.noMatchingPosts')}</h3>
             <p className="text-xs text-slate-500 max-w-sm">
               Try updating your search terms or clearing your sector/category filters to view published content.
             </p>
@@ -519,13 +521,13 @@ const ManagPost = () => {
           <table className="w-full table-fixed text-left border-collapse text-xs">
             <thead>
               <tr className="bg-slate-950/90 border-b border-slate-800/80 text-[10px] font-extrabold text-slate-400 uppercase tracking-widest">
-                <th className="w-[8%] py-3.5 px-2.5 lg:px-3">Preview</th>
-                <th className="w-[29%] py-3.5 px-2.5 lg:px-3">Post &amp; Sector Info</th>
-                <th className="w-[18%] py-3.5 px-2.5 lg:px-3">Publisher</th>
-                <th className="w-[11%] py-3.5 px-2.5 lg:px-3">Category</th>
-                <th className="w-[11%] py-3.5 px-2.5 lg:px-3">Priority</th>
-                <th className="w-[10%] py-3.5 px-2.5 lg:px-3">Date</th>
-                <th className="w-[13%] py-3.5 px-2.5 lg:px-3 text-right">Actions</th>
+                <th className="w-[8%] py-3.5 px-2.5 lg:px-3">{t('managePosts.preview')}</th>
+                <th className="w-[29%] py-3.5 px-2.5 lg:px-3">{t('managePosts.postSectorInfo')}</th>
+                <th className="w-[18%] py-3.5 px-2.5 lg:px-3">{t('managePosts.publisher')}</th>
+                <th className="w-[11%] py-3.5 px-2.5 lg:px-3">{t('managePosts.category')}</th>
+                <th className="w-[11%] py-3.5 px-2.5 lg:px-3">{t('managePosts.priority')}</th>
+                <th className="w-[10%] py-3.5 px-2.5 lg:px-3">{t('managePosts.date')}</th>
+                <th className="w-[13%] py-3.5 px-2.5 lg:px-3 text-right">{t('managePosts.actions')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-800/50">
@@ -662,7 +664,7 @@ const ManagPost = () => {
 
       {/* --- DELETE CONFIRMATION MODAL --- */}
       {showDeleteModal && (
-        <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-3 sm:p-4 bg-slate-950/80 backdrop-blur-md animate-fadeIn overflow-y-auto">
+        <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-3 sm:p-4 bg-white/85 dark:bg-slate-950/85 backdrop-blur-md animate-fadeIn overflow-y-auto">
           <div className="bg-slate-900 border border-slate-800 rounded-2xl sm:rounded-3xl p-5 sm:p-6 w-full max-w-md shadow-2xl space-y-5 my-auto max-h-[92dvh] overflow-y-auto">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-3 min-w-0">
@@ -708,7 +710,7 @@ const ManagPost = () => {
 
       {/* --- EDIT MODAL --- */}
       {showEditModal && (
-        <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-2.5 sm:p-4 bg-slate-950/80 backdrop-blur-md animate-fadeIn overflow-y-auto">
+        <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-2.5 sm:p-4 bg-white/85 dark:bg-slate-950/85 backdrop-blur-md animate-fadeIn overflow-y-auto">
           <div className="bg-slate-900 border border-slate-800 rounded-2xl sm:rounded-3xl p-4 sm:p-6 md:p-8 w-full max-w-2xl shadow-2xl space-y-5 my-auto max-h-[92dvh] overflow-y-auto">
             <div className="flex items-center justify-between border-b border-slate-800 pb-4">
               <div className="flex items-center gap-3">

@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useSelector } from 'react-redux';
+import { useTranslation } from 'react-i18next';
 import {
   HiPhoto,
   HiVideoCamera,
@@ -312,6 +313,7 @@ const bakeEditedImageFile = async (item, edits, watermarkConfig) => {
 };
 
 const CreatPost = () => {
+  const { t } = useTranslation();
   const { currentUser } = useSelector((state) => state.user);
 
   const [availableSectors, setAvailableSectors] = useState(DEFAULT_20_SECTORS);
@@ -792,11 +794,11 @@ const CreatPost = () => {
         <div className="space-y-0.5 min-w-0">
           <div className="flex items-center gap-2">
             <h1 className="text-base sm:text-lg md:text-xl font-extrabold text-white tracking-tight">
-              Municipal Portal Studio &amp; Publisher
+              {t('studio.title')}
             </h1>
           </div>
           <p className="text-[11px] text-slate-400 leading-relaxed">
-            Edit photos &amp; videos, apply grading, crop, watermark, trim clips, and publish official bulletins.
+            {t('studio.subtitle')}
           </p>
         </div>
 
@@ -811,7 +813,7 @@ const CreatPost = () => {
             ) : (
               <HiEye className="w-4 h-4 text-indigo-400" />
             )}
-            <span>{showLivePreview ? 'Hide Preview' : 'Citizen Preview'}</span>
+            <span>{showLivePreview ? t('studio.hidePreview') : t('studio.citizenPreview')}</span>
           </button>
 
           {currentUser && (
@@ -918,18 +920,18 @@ const CreatPost = () => {
 
               <div className="space-y-1.5">
                 <label className="block text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
-                  Post Category
+                  {t('studio.postCategory')}
                 </label>
                 <select
                   value={formData.category}
                   onChange={(e) => setFormData({ ...formData, category: e.target.value })}
                   className="w-full bg-slate-950 border border-slate-800/80 rounded-xl px-3 py-2.5 text-xs text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/50 transition-all cursor-pointer shadow-inner"
                 >
-                  <option value="announcement">Announcement</option>
-                  <option value="infrastructure">Infrastructure</option>
-                  <option value="bureau">Bureau Report</option>
-                  <option value="community">Community</option>
-                  <option value="technology">IT &amp; Digital</option>
+                  <option value="announcement">{t('post.announcement')}</option>
+                  <option value="infrastructure">{t('studio.infrastructure')}</option>
+                  <option value="bureau">{t('studio.bureau')}</option>
+                  <option value="community">{t('studio.community')}</option>
+                  <option value="technology">{t('studio.technology')}</option>
                 </select>
               </div>
             </div>
@@ -938,16 +940,16 @@ const CreatPost = () => {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               <div className="space-y-1.5">
                 <label className="block text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
-                  Priority Flag
+                  {t('studio.priorityFlag')}
                 </label>
                 <select
                   value={formData.priority}
                   onChange={(e) => setFormData({ ...formData, priority: e.target.value })}
                   className="w-full bg-slate-950 border border-slate-800/80 rounded-xl px-3 py-2.5 text-xs text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/50 transition-all cursor-pointer shadow-inner"
                 >
-                  <option value="standard">Standard</option>
-                  <option value="urgent">Breaking News</option>
-                  <option value="featured">Mayor Spotlight</option>
+                  <option value="standard">{t('studio.standard')}</option>
+                  <option value="urgent">{t('post.urgent')}</option>
+                  <option value="featured">{t('studio.featured')}</option>
                 </select>
               </div>
 

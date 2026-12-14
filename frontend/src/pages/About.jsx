@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import BackButton from '@/components/BackButton';
 import {
   HiBuildingLibrary,
@@ -47,6 +48,7 @@ const GOVERNANCE_STANDARDS = [
 ];
 
 const About = () => {
+  const { t } = useTranslation();
   const [imgSrc, setImgSrc] = useState(
     'https://commons.wikimedia.org/wiki/Special:FilePath/Ethiopian_Highlands_01.jpg'
   );
@@ -64,22 +66,22 @@ const About = () => {
               className="inline-flex items-center gap-1.5 text-xs font-bold text-indigo-700 dark:text-indigo-400 hover:underline"
             >
               <HiGlobeAlt className="w-4 h-4" />
-              <span>View Bati City Map &amp; Encyclopedia &rarr;</span>
+              <span>{t('pages.aboutMapLink')} &rarr;</span>
             </Link>
           </div>
 
           <div className="max-w-4xl space-y-5">
             <p className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-indigo-700 dark:text-indigo-400">
               <HiBuildingLibrary className="w-4 h-4" />
-              <span>About Bati City Municipal Portal</span>
+              <span>{t('pages.aboutTag')}</span>
             </p>
 
             <h1 className="text-4xl sm:text-5xl font-black tracking-tight text-slate-900 dark:text-white leading-[1.13]">
-              Transparent digital governance for Bati City &amp; Bati Woreda.
+              {t('pages.aboutTitle')}
             </h1>
 
             <p className="text-base sm:text-lg text-slate-600 dark:text-slate-300 leading-relaxed max-w-3xl">
-              Built as the official digital gateway of Bati (ባቲ • Baati) in Ethiopia’s Oromia Zone, Amhara Region, this portal connects residents, regional livestock and trade merchants, and 20 municipal bureaus in a unified public-service platform.
+              {t('pages.aboutSubtitle')}
             </p>
           </div>
         </div>

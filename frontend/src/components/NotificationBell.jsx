@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useSelector, useDispatch } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import {
   HiBell,
   HiOutlineBell,
@@ -40,6 +41,7 @@ function NotificationIcon({ type }) {
 }
 
 export default function NotificationBell() {
+  const { t } = useTranslation();
   const { currentUser } = useSelector((state) => state.user);
   const dispatch = useDispatch();
   const navigate = useNavigate();
@@ -304,8 +306,8 @@ export default function NotificationBell() {
             fetchNotifications({ silent: false });
           }
         }}
-        aria-label="In-app notifications"
-        title="Notifications"
+        aria-label={t('notifications.title')}
+        title={t('notifications.title')}
         className="relative w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-900 dark:hover:bg-slate-800 border border-slate-300 dark:border-slate-700/80 flex items-center justify-center transition cursor-pointer shrink-0"
       >
         {unreadCount > 0 ? (
@@ -348,7 +350,7 @@ export default function NotificationBell() {
               <div className="min-w-0 flex-1">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[10px] font-extrabold uppercase tracking-wider text-sky-600 dark:text-sky-400">
-                    Bati Alert
+                    {t('notifications.batiAlert')}
                   </span>
                   <span className="text-[10px] font-mono text-slate-400 dark:text-slate-500">
                     {formatRelativeTime(popupNotif.createdAt)}
@@ -379,10 +381,10 @@ export default function NotificationBell() {
           <div className="px-4 py-3 bg-slate-50 dark:bg-slate-950/80 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
             <div>
               <h3 className="text-xs font-extrabold text-slate-900 dark:text-white uppercase tracking-wider">
-                Municipal Alerts
+                {t('notifications.municipalAlerts')}
               </h3>
               <p className="text-[10px] text-slate-500 dark:text-slate-400">
-                {unreadCount > 0 ? `${unreadCount} unread updates` : 'All caught up'}
+                {unreadCount > 0 ? t('notifications.unreadUpdates', { count: unreadCount }) : t('notifications.allCaughtUp')}
               </p>
             </div>
             {unreadCount > 0 && (
@@ -392,7 +394,7 @@ export default function NotificationBell() {
                 className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-600/20 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-600/30 text-[10px] font-bold transition cursor-pointer"
               >
                 <HiCheck className="w-3 h-3" />
-                <span>Mark all read</span>
+                <span>{t('notifications.markAllRead')}</span>
               </button>
             )}
           </div>
@@ -400,16 +402,16 @@ export default function NotificationBell() {
           <div className="max-h-80 overflow-y-auto divide-y divide-slate-200 dark:divide-slate-800/80">
             {loading && notifications.length === 0 ? (
               <div className="p-6 text-center text-xs text-slate-500 dark:text-slate-400">
-                Loading notifications...
+                {t('notifications.loading')}
               </div>
             ) : notifications.length === 0 ? (
               <div className="p-6 text-center space-y-1">
                 <HiOutlineBell className="w-6 h-6 text-slate-400 mx-auto" />
                 <p className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                  No alerts yet
+                  {t('notifications.noAlerts')}
                 </p>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                  Ticket updates, permission changes, and reposts appear here.
+                  {t('notifications.noAlertsDesc')}
                 </p>
               </div>
             ) : (

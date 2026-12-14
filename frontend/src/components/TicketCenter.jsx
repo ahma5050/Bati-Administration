@@ -41,6 +41,7 @@ const PRIORITY_BADGE = {
 };
 
 export default function TicketCenter() {
+  const { t } = useTranslation();
   const { currentUser } = useSelector((state) => state.user);
   const role = normalizeFrontendRole(currentUser?.role);
   const isStaff =
@@ -227,12 +228,12 @@ export default function TicketCenter() {
           <h1 className="text-xl font-bold text-white">
             {isStaff
               ? role === 'SUPER_ADMIN'
-                ? 'Municipal Grievance & Dispatch Console'
-                : `${currentUser?.sector || 'Sector'} Ticket Queue`
-              : 'My Civic Service Tickets'}
+                ? t('tickets.consoleTitle')
+                : t('tickets.sectorQueue', { sector: currentUser?.sector || 'Sector' })
+              : t('tickets.myTicketsTitle')}
           </h1>
           <p className="text-xs text-slate-400 mt-1">
-            Formal issue-tracking workflow replacing unstructured chat. Sector Admins are isolated to their assigned bureau.
+            {t('tickets.subtitle')}
           </p>
         </div>
 
@@ -244,7 +245,7 @@ export default function TicketCenter() {
             className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold transition cursor-pointer disabled:opacity-60 disabled:brightness-75"
           >
             <HiArrowPath className={`w-4 h-4 ${isFetching ? 'animate-spin' : ''}`} />
-            <span>{isFetching ? 'Refreshing...' : 'Refresh'}</span>
+            <span>{isFetching ? t('tickets.refreshing') : t('common.refresh')}</span>
           </button>
           <button
             type="button"
@@ -252,7 +253,7 @@ export default function TicketCenter() {
             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition shadow-lg shadow-indigo-600/20 cursor-pointer"
           >
             <HiPlus className="w-4 h-4" />
-            <span>New Civic Ticket</span>
+            <span>{t('tickets.submitNew')}</span>
           </button>
         </div>
       </div>
@@ -271,7 +272,7 @@ export default function TicketCenter() {
           className="bg-slate-900/90 border border-indigo-500/30 rounded-2xl p-5 space-y-4 shadow-xl"
         >
           <div className="flex items-center justify-between">
-            <h2 className="text-sm font-bold text-white">Submit Structured Civic Issue</h2>
+            <h2 className="text-sm font-bold text-white">{t('tickets.submitHeading')}</h2>
             <button
               type="button"
               onClick={() => setShowCreateForm(false)}
@@ -284,7 +285,7 @@ export default function TicketCenter() {
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div>
               <label className="block text-[11px] font-semibold text-slate-400 uppercase mb-1">
-                Target Municipal Sector
+                {t('tickets.labels.sector')}
               </label>
               <select
                 value={formState.sectorName}
@@ -379,7 +380,7 @@ export default function TicketCenter() {
                   <span>Saving...</span>
                 </>
               ) : (
-                'Submit Ticket'
+                t('tickets.submitButton')
               )}
             </button>
           </div>
@@ -393,10 +394,10 @@ export default function TicketCenter() {
           onChange={(e) => setStatusFilter(e.target.value)}
           className="bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-200"
         >
-          <option value="ALL">All Statuses</option>
+          <option value="ALL">{t('tickets.allStatuses')}</option>
           <option value="Open">{t('tickets.status.open')}</option>
           <option value="In Progress">{t('tickets.status.inProgress')}</option>
-          <option value="Escalated">Escalated</option>
+          <option value="Escalated">{t('tickets.status.escalated')}</option>
           <option value="Resolved">{t('tickets.status.resolved')}</option>
         </select>
 
@@ -405,11 +406,11 @@ export default function TicketCenter() {
           onChange={(e) => setPriorityFilter(e.target.value)}
           className="bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-200"
         >
-          <option value="ALL">All Priorities</option>
-          <option value="Low">Low</option>
-          <option value="Medium">Medium</option>
-          <option value="High">High</option>
-          <option value="Urgent">Urgent</option>
+          <option value="ALL">{t('tickets.allPriorities')}</option>
+          <option value="Low">{t('tickets.priority.low')}</option>
+          <option value="Medium">{t('tickets.priority.medium')}</option>
+          <option value="High">{t('tickets.priority.high')}</option>
+          <option value="Urgent">{t('tickets.priority.urgent')}</option>
         </select>
       </div>
 
@@ -513,7 +514,7 @@ export default function TicketCenter() {
                                   onClick={() => handleTransition(ticket, 'In Progress')}
                                   className="px-2.5 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-300 text-[11px] font-semibold cursor-pointer"
                                 >
-                                  Start Progress
+                                  {t('tickets.startProgress')}
                                 </button>
                               )}
                               {ticket.status !== 'Escalated' && (
@@ -522,7 +523,7 @@ export default function TicketCenter() {
                                   onClick={() => handleTransition(ticket, 'Escalated')}
                                   className="px-2.5 py-1.5 rounded-lg bg-red-500/15 hover:bg-red-500/25 border border-red-500/30 text-red-300 text-[11px] font-semibold cursor-pointer"
                                 >
-                                  Escalate
+                                  {t('tickets.escalate')}
                                 </button>
                               )}
                               <button
@@ -530,7 +531,7 @@ export default function TicketCenter() {
                                 onClick={() => handleTransition(ticket, 'Resolved')}
                                 className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold cursor-pointer"
                               >
-                                Resolve Ticket
+                                {t('tickets.resolveTicket')}
                               </button>
                             </div>
                           )}
@@ -542,11 +543,11 @@ export default function TicketCenter() {
                     <table className="w-full table-fixed text-left text-xs border-collapse">
                       <thead className="bg-slate-950/90 text-[10px] uppercase tracking-wider text-slate-400 border-b border-slate-800">
                         <tr>
-                          <th className="w-[14%] px-3 py-3">Code &amp; Date</th>
-                          <th className="w-[30%] px-3 py-3">Ticket Issue</th>
-                          <th className="w-[19%] px-3 py-3">Sector &amp; Citizen</th>
-                          <th className="w-[15%] px-3 py-3">Status &amp; Priority</th>
-                          {isStaff && <th className="w-[22%] px-3 py-3 text-right">Actions</th>}
+                          <th className="w-[14%] px-3 py-3">{t('tickets.codeDate')}</th>
+                          <th className="w-[30%] px-3 py-3">{t('tickets.ticketIssue')}</th>
+                          <th className="w-[19%] px-3 py-3">{t('tickets.sectorCitizen')}</th>
+                          <th className="w-[15%] px-3 py-3">{t('tickets.statusPriority')}</th>
+                          {isStaff && <th className="w-[22%] px-3 py-3 text-right">{t('tickets.actions')}</th>}
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-800/70">
@@ -625,7 +626,7 @@ export default function TicketCenter() {
                                         onClick={() => handleTransition(ticket, 'In Progress')}
                                         className="px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-300 text-[10px] font-semibold cursor-pointer"
                                       >
-                                        Start
+                                        {t('tickets.startShort')}
                                       </button>
                                     )}
                                     {ticket.status !== 'Escalated' && (
@@ -634,7 +635,7 @@ export default function TicketCenter() {
                                         onClick={() => handleTransition(ticket, 'Escalated')}
                                         className="px-2.5 py-1 rounded-lg bg-red-500/15 hover:bg-red-500/25 border border-red-500/30 text-red-300 text-[10px] font-semibold cursor-pointer"
                                       >
-                                        Escalate
+                                        {t('tickets.escalate')}
                                       </button>
                                     )}
                                     <button
@@ -642,7 +643,7 @@ export default function TicketCenter() {
                                       onClick={() => handleTransition(ticket, 'Resolved')}
                                       className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] font-bold cursor-pointer"
                                     >
-                                      Resolve
+                                      {t('tickets.resolveShort')}
                                     </button>
                                   </div>
                                 </td>
@@ -730,7 +731,7 @@ export default function TicketCenter() {
 
       {/* MSRI 1-5 Star Rating Modal */}
       {rateTarget && (
-        <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-start sm:items-center justify-center p-2.5 sm:p-4 overflow-y-auto overscroll-contain">
+        <div className="fixed inset-0 z-50 bg-white/85 dark:bg-slate-950/85 backdrop-blur-md flex items-start sm:items-center justify-center p-2.5 sm:p-4 overflow-y-auto overscroll-contain">
           <form
             onSubmit={async (e) => {
               e.preventDefault();
@@ -817,7 +818,7 @@ export default function TicketCenter() {
 
       {/* Mandatory Resolution Summary Modal */}
       {resolveTarget && (
-        <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-start sm:items-center justify-center p-2.5 sm:p-4 overflow-y-auto overscroll-contain">
+        <div className="fixed inset-0 z-50 bg-white/85 dark:bg-slate-950/85 backdrop-blur-md flex items-start sm:items-center justify-center p-2.5 sm:p-4 overflow-y-auto overscroll-contain">
           <form
             onSubmit={handleConfirmResolve}
             className="max-w-lg w-full bg-slate-900 border border-slate-700 rounded-2xl p-4 sm:p-6 space-y-4 shadow-2xl my-auto max-h-[92dvh] overflow-y-auto"

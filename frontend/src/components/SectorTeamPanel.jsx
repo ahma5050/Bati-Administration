@@ -1,6 +1,7 @@
 import PaginatedListContainer from './PaginatedListContainer';
 import { useState, useEffect, useCallback } from 'react';
 import { useSelector } from 'react-redux';
+import { useTranslation } from 'react-i18next';
 import {
   HiUsers,
   HiPlus,
@@ -16,6 +17,7 @@ import {
 } from 'react-icons/hi2';
 
 export default function SectorTeamPanel() {
+  const { t } = useTranslation();
   const { currentUser } = useSelector((state) => state.user);
   const isSuperAdmin = currentUser?.role === 'superadmin';
 
@@ -247,10 +249,10 @@ export default function SectorTeamPanel() {
           <div className="space-y-1.5 min-w-0">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 text-[11px] font-bold uppercase tracking-wider">
               <HiUsers className="w-3.5 h-3.5 shrink-0" />
-              <span>Sector Staff Delegation Center</span>
+              <span>{t('team.badge')}</span>
             </div>
             <h1 className="text-lg sm:text-2xl font-black text-white tracking-tight">
-              Manage Sector Team
+              {t('team.title')}
             </h1>
             <p className="text-xs text-slate-400 max-w-2xl leading-relaxed">
               Register individual <span className="text-indigo-300 font-semibold">sector_staff</span> accounts bound strictly to{' '}
@@ -269,7 +271,7 @@ export default function SectorTeamPanel() {
                 }}
                 className="flex-1 sm:flex-none min-w-[160px] bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-200"
               >
-                <option value="">All / Assigned Sector</option>
+                <option value="">{t('team.allAssigned')}</option>
                 {sectors.map((sec) => (
                   <option key={sec._id} value={sec._id}>
                     {sec.name}
@@ -284,7 +286,7 @@ export default function SectorTeamPanel() {
               className="px-3.5 py-2 bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-200 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer transition disabled:opacity-60 disabled:brightness-75"
             >
               <HiArrowPath className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-              <span>{loading ? 'Syncing...' : 'Refresh'}</span>
+              <span>{loading ? t('team.syncing') : t('common.refresh')}</span>
             </button>
             <button
               type="button"
@@ -292,7 +294,7 @@ export default function SectorTeamPanel() {
               className="flex-1 sm:flex-none justify-center px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-bold shadow-lg shadow-indigo-600/25 flex items-center gap-1.5 cursor-pointer transition"
             >
               <HiPlus className="w-4 h-4" />
-              <span>Register Worker</span>
+              <span>{t('team.registerWorker')}</span>
             </button>
           </div>
         </div>
@@ -330,11 +332,11 @@ export default function SectorTeamPanel() {
         pageSize={8}
         filterKey={selectedSectorId}
         loading={loading}
-        loadingText="Loading sector team roster..."
+        loadingText={t('team.loading')}
         emptyContent={
           <div className="p-12 text-center space-y-2">
             <HiUsers className="w-8 h-8 text-slate-600 mx-auto" />
-            <p className="text-sm font-bold text-slate-200">No Sector Workers Registered Yet</p>
+            <p className="text-sm font-bold text-slate-200">{t('team.emptyTitle')}</p>
             <p className="text-xs text-slate-500 max-w-md mx-auto">
               Use &ldquo;Register Worker&rdquo; above to create individual credentials for staff members inside {sectorInfo.name || currentUser?.sector}.
             </p>
@@ -356,7 +358,7 @@ export default function SectorTeamPanel() {
                             : 'bg-rose-500/10 border-rose-500/30 text-rose-400'
                         }`}
                       >
-                        {isActive ? 'Active' : 'Suspended'}
+                        {isActive ? t('team.active') : t('team.suspended')}
                       </span>
                     </div>
                     <p className="text-[11px] font-mono text-slate-400 truncate">{worker.email}</p>
@@ -398,7 +400,7 @@ export default function SectorTeamPanel() {
                         : 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/20'
                     }`}
                   >
-                    {isActive ? 'Suspend Worker' : 'Reactivate'}
+                    {isActive ? t('team.suspendWorker') : t('team.reactivate')}
                   </button>
                   <button
                     type="button"
@@ -417,11 +419,11 @@ export default function SectorTeamPanel() {
           <table className="w-full table-fixed text-left text-xs border-collapse">
             <thead className="bg-slate-950/90 text-[10px] uppercase tracking-wider text-slate-400 border-b border-slate-800">
               <tr>
-                <th className="w-[21%] px-3 py-3.5">Worker Identity</th>
-                <th className="w-[19%] px-3 py-3.5">Department Badge</th>
-                <th className="w-[10%] px-3 py-3.5">Status</th>
-                <th className="w-[33%] px-3 py-3.5">Delegated Permissions</th>
-                <th className="w-[17%] px-3 py-3.5 text-right">Actions</th>
+                <th className="w-[21%] px-3 py-3.5">{t('team.workerIdentity')}</th>
+                <th className="w-[19%] px-3 py-3.5">{t('team.departmentBadge')}</th>
+                <th className="w-[10%] px-3 py-3.5">{t('team.status')}</th>
+                <th className="w-[33%] px-3 py-3.5">{t('team.delegatedPermissions')}</th>
+                <th className="w-[17%] px-3 py-3.5 text-right">{t('team.actions')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-800/60">
@@ -447,7 +449,7 @@ export default function SectorTeamPanel() {
                             : 'bg-rose-500/10 border-rose-500/30 text-rose-400'
                         }`}
                       >
-                        {isActive ? 'Active' : 'Suspended'}
+                        {isActive ? t('team.active') : t('team.suspended')}
                       </span>
                     </td>
                     <td className="px-3 py-3.5">
@@ -508,7 +510,7 @@ export default function SectorTeamPanel() {
       {showCreateModal && (
         <div
           onClick={() => setShowCreateModal(false)}
-          className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-4 bg-slate-950/80 backdrop-blur-md overscroll-contain"
+          className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-4 bg-white/85 dark:bg-slate-950/85 backdrop-blur-md overscroll-contain"
         >
           <div
             onClick={(e) => e.stopPropagation()}
@@ -669,7 +671,7 @@ export default function SectorTeamPanel() {
           onClick={() => {
             if (!deletingWorker) setWorkerToDelete(null);
           }}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-md p-3 sm:p-4 overscroll-contain animate-fadeIn"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-white/85 dark:bg-slate-950/85 backdrop-blur-md p-3 sm:p-4 overscroll-contain animate-fadeIn"
         >
           <div
             onClick={(e) => e.stopPropagation()}

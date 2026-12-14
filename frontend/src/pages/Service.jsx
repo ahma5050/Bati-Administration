@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useSelector } from 'react-redux';
+import { useTranslation } from 'react-i18next';
 import BackButton from '@/components/BackButton';
 import { DEFAULT_20_SECTORS } from '@/lib/sectors';
 import {
@@ -17,14 +18,6 @@ import {
   HiTrophy,
   HiUsers
 } from 'react-icons/hi2';
-
-const SERVICE_CATEGORIES = [
-  { id: 'all', label: 'All Services' },
-  { id: 'trade', label: 'Trade & Market' },
-  { id: 'citizen', label: 'Citizen & Vital' },
-  { id: 'urban', label: 'Land & Environment' },
-  { id: 'governance', label: 'Civic & Accountability' }
-];
 
 const SERVICES = [
   {
@@ -111,8 +104,17 @@ const SERVICES = [
 ];
 
 const Service = () => {
+  const { t } = useTranslation();
   const { currentUser } = useSelector((state) => state.user);
   const [selectedCategory, setSelectedCategory] = useState('all');
+
+  const serviceCategories = [
+    { id: 'all', label: t('pages.servicesAll') },
+    { id: 'trade', label: t('pages.servicesTrade') },
+    { id: 'citizen', label: t('pages.servicesCitizen') },
+    { id: 'urban', label: t('pages.servicesUrban') },
+    { id: 'governance', label: t('pages.servicesGovernance') },
+  ];
 
   const visibleServices =
     selectedCategory === 'all'
@@ -131,28 +133,28 @@ const Service = () => {
               className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-700 dark:text-slate-300 hover:text-indigo-600 dark:hover:text-indigo-400"
             >
               <HiUsers className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
-              <span>Serving 107,387+ Bati Woreda Residents</span>
+              <span>{t('pages.servicesServing')}</span>
             </Link>
           </div>
 
           <div className="max-w-4xl space-y-5">
             <p className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-indigo-700 dark:text-indigo-400">
               <HiBuildingLibrary className="w-4 h-4" />
-              <span>Bati City E-Government Service Directory</span>
+              <span>{t('pages.servicesTag')}</span>
             </p>
 
             <h1 className="text-4xl sm:text-5xl font-black tracking-tight text-slate-900 dark:text-white leading-[1.13]">
-              Municipal Public Services &amp; Bureau Directory
+              {t('pages.servicesTitle')}
             </h1>
 
             <p className="text-base sm:text-lg text-slate-600 dark:text-slate-300 leading-relaxed max-w-3xl">
-              Direct access to permits, Monday market licensing, civil records, utility billing, and structured civic ticketing across all 20 Bati City departments.
+              {t('pages.servicesSubtitle')}
             </p>
           </div>
 
           {/* Underlined Category Filter Bar */}
           <div className="flex flex-wrap gap-2 pt-2 border-t border-slate-200 dark:border-slate-800">
-            {SERVICE_CATEGORIES.map((cat) => (
+            {serviceCategories.map((cat) => (
               <button
                 key={cat.id}
                 type="button"

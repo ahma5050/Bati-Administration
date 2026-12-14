@@ -5,6 +5,14 @@ import { seedSectorsIfEmpty } from '../Utils/seedSectors.js';
 
 const MAX_ADMIN_SECTORS = 20;
 
+const normalizePersonName = (value) =>
+    String(value || '').trim().replace(/\s+/g, ' ').toLowerCase();
+
+const isPlaceholderHeadName = (value) => {
+    const norm = normalizePersonName(value);
+    return !norm || norm === 'sector director' || norm === 'unassigned';
+};
+
 const DEFAULT_OPERATING_HOURS = {
     start: '08:00',
     end: '17:00',
@@ -76,10 +84,30 @@ export const createSector = async (req, res, next) => {
             });
         }
 
+        const assignedAdmin = await UserModel.findOne({
+            role: 'admin',
+            sector: name,
+        }).lean();
+
+        let resolvedHeadName = headName;
+        let resolvedHeadUserId = null;
+
+        if (assignedAdmin) {
+            if (!isPlaceholderHeadName(headName) && normalizePersonName(headName) !== normalizePersonName(assignedAdmin.userName)) {
+                return res.status(409).json({
+                    success: false,
+                    message: `Sector Head and Sector Admin must be the same person. Assigned Sector Admin for "${name}" is "${assignedAdmin.userName}", which does not match "${headName}".`,
+                });
+            }
+            resolvedHeadName = assignedAdmin.userName;
+            resolvedHeadUserId = assignedAdmin._id;
+        }
+
         const newSector = new SectorModel({
             name,
             code,
-            headName,
+            sectorHeadUserID: resolvedHeadUserId,
+            headName: resolvedHeadName,
             email,
             phone,
             location,
@@ -104,10 +132,33 @@ export const createSector = async (req, res, next) => {
 // Get All Sector Offices
 export const getSectors = async (req, res, next) => {
     try {
-        const sectors = await SectorModel.find().sort({ createdAt: -1 }).lean();
+        const [sectors, sectorAdmins] = await Promise.all([
+            SectorModel.find().sort({ createdAt: -1 }).lean(),
+            UserModel.find({ role: 'admin' })
+                .select('_id userName email sector sectorId sectorID')
+                .lean(),
+        ]);
+
+        const enrichedSectors = sectors.map((sec) => {
+            const secNameNorm = String(sec.name || '').trim().toLowerCase();
+            const matchedAdmin = sectorAdmins.find(
+                (adm) =>
+                    (sec.sectorHeadUserID && String(adm._id) === String(sec.sectorHeadUserID)) ||
+                    (adm.sectorId && String(adm.sectorId) === String(sec._id)) ||
+                    (adm.sectorID && sec.sectorID && String(adm.sectorID) === String(sec.sectorID)) ||
+                    (adm.sector && String(adm.sector).trim().toLowerCase() === secNameNorm)
+            );
+            return {
+                ...sec,
+                assignedAdmin: matchedAdmin
+                    ? { _id: matchedAdmin._id, userName: matchedAdmin.userName, email: matchedAdmin.email }
+                    : null,
+            };
+        });
+
         res.status(200).json({
             success: true,
-            sectors,
+            sectors: enrichedSectors,
         });
     } catch (error) {
         next(error);
@@ -196,6 +247,15 @@ export const updateSector = async (req, res, next) => {
         const { name, code, headName, email, phone, location, description, status } = req.body;
         const updatePayload = {};
 
+        const assignedAdmin = await UserModel.findOne({
+            role: 'admin',
+            $or: [
+                { sectorId: existingSector._id },
+                ...(existingSector.sectorID ? [{ sectorID: existingSector.sectorID }] : []),
+                { sector: existingSector.name },
+            ],
+        }).lean();
+
         // Core bureau name, code, and status can only be mutated by Super Admin
         if (isSuperAdmin) {
             if (name !== undefined && String(name).trim()) updatePayload.name = String(name).trim();
@@ -205,7 +265,25 @@ export const updateSector = async (req, res, next) => {
             }
         }
 
-        if (headName !== undefined) updatePayload.headName = String(headName).trim();
+        if (headName !== undefined) {
+            const trimmedHead = String(headName).trim();
+            if (assignedAdmin) {
+                if (
+                    !trimmedHead ||
+                    isPlaceholderHeadName(trimmedHead) ||
+                    normalizePersonName(trimmedHead) !== normalizePersonName(assignedAdmin.userName)
+                ) {
+                    return res.status(409).json({
+                        success: false,
+                        message: `Sector Head and Sector Admin must be the same person. The assigned Sector Admin for "${existingSector.name}" is "${assignedAdmin.userName}", which does not match "${trimmedHead || 'empty'}".`,
+                    });
+                }
+                updatePayload.headName = assignedAdmin.userName;
+                updatePayload.sectorHeadUserID = assignedAdmin._id;
+            } else {
+                updatePayload.headName = trimmedHead;
+            }
+        }
         if (email !== undefined) updatePayload.email = String(email).trim().toLowerCase();
         if (phone !== undefined) updatePayload.phone = String(phone).trim();
         if (location !== undefined) updatePayload.location = String(location).trim();

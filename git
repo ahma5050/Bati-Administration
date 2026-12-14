@@ -1,3 +1,5 @@
 git add .
-git commit -m "feat: add shared post view and paginated management lists"
+git commit -m "chore(release): prepare Bati City Portal for production deployment" -m "- Add trilingual localization (EN, AM, OM) with persistent switcher
+- Configure installable PWA with offline notice caching
+- Harden Express API with helmet, strict CORS, rate limiting, and /api/health"
 git push origin main

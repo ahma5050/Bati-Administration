@@ -18,6 +18,7 @@ import {
     getPostById,
     getSavedPosts,
     getStoryStats,
+    getUserActivity,
     likeComment,
     likePost,
     likeReply,
@@ -26,6 +27,7 @@ import {
     repostPost,
     sharePost,
     sharePostWithUser,
+    toggleArchivePost,
     togglePinPost,
     toggleSavePost,
     updatePost,
@@ -141,7 +143,14 @@ postrouter.get(
     getStoryStats
 );
 postrouter.get('/saved', getSavedPosts);
+postrouter.get('/activity/me', verifyToken, getUserActivity);
 postrouter.put('/save/:postId', toggleSavePost);
+postrouter.patch(
+    '/:id/archive',
+    verifyToken,
+    requireRole(['SUPER_ADMIN', 'SECTOR_ADMIN'], { resolveResourceSector: resolvePostSector }),
+    toggleArchivePost
+);
 postrouter.delete('/saved/clear', verifyToken, clearSavedPosts);
 
 export default postrouter;

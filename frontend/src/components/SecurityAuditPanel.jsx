@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 import { HiShieldCheck, HiArrowPath, HiQueueList } from 'react-icons/hi2';
 import PaginatedListContainer from './PaginatedListContainer';
 
@@ -11,6 +12,7 @@ const SEVERITY_STYLE = {
 };
 
 export default function SecurityAuditPanel() {
+  const { t } = useTranslation();
   const [severity, setSeverity] = useState('ALL');
 
   const { data, isLoading, isFetching, refetch } = useQuery({
@@ -36,11 +38,11 @@ export default function SecurityAuditPanel() {
         <div className="min-w-0">
           <div className="flex items-center gap-2 text-emerald-400 text-[11px] sm:text-xs font-bold uppercase tracking-wider mb-1">
             <HiShieldCheck className="w-4 h-4 shrink-0" />
-            <span>Asynchronous Security Audit Pipeline</span>
+            <span>{t('audit.badge')}</span>
           </div>
-          <h1 className="text-lg sm:text-xl font-bold text-white">Security & RBAC Audit Logs</h1>
+          <h1 className="text-lg sm:text-xl font-bold text-white">{t('audit.title')}</h1>
           <p className="text-xs text-slate-400 mt-1 leading-relaxed">
-            Non-blocking event-driven audit worker committing auth failures, permission escalations, and ticket transitions out-of-band.
+            {t('audit.subtitle')}
           </p>
         </div>
 
@@ -50,7 +52,7 @@ export default function SecurityAuditPanel() {
             onChange={(e) => setSeverity(e.target.value)}
             className="flex-1 sm:flex-none min-w-[130px] bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/50"
           >
-            <option value="ALL">All Severities</option>
+            <option value="ALL">{t('audit.allSeverities')}</option>
             <option value="INFO">INFO</option>
             <option value="WARN">WARN</option>
             <option value="HIGH">HIGH</option>
@@ -63,7 +65,7 @@ export default function SecurityAuditPanel() {
             className="flex-1 sm:flex-none justify-center inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs text-white font-semibold cursor-pointer transition disabled:opacity-60 disabled:brightness-75"
           >
             <HiArrowPath className={`w-4 h-4 ${isFetching ? 'animate-spin' : ''}`} />
-            <span>{isFetching ? 'Refreshing...' : 'Refresh'}</span>
+            <span>{isFetching ? t('tickets.refreshing') : t('common.refresh')}</span>
           </button>
         </div>
       </div>
@@ -71,19 +73,19 @@ export default function SecurityAuditPanel() {
       {/* Queue Metrics */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3">
         <div className="bg-slate-900/60 border border-slate-800 rounded-xl p-3 sm:p-3.5">
-          <span className="text-[10px] uppercase text-slate-500 font-bold block truncate">Enqueued Events</span>
+          <span className="text-[10px] uppercase text-slate-500 font-bold block truncate">{t('audit.enqueued')}</span>
           <p className="text-base sm:text-lg font-bold text-white mt-0.5">{stats.enqueued ?? 0}</p>
         </div>
         <div className="bg-slate-900/60 border border-slate-800 rounded-xl p-3 sm:p-3.5">
-          <span className="text-[10px] uppercase text-slate-500 font-bold block truncate">Processed</span>
+          <span className="text-[10px] uppercase text-slate-500 font-bold block truncate">{t('audit.processed')}</span>
           <p className="text-base sm:text-lg font-bold text-emerald-400 mt-0.5">{stats.processed ?? 0}</p>
         </div>
         <div className="bg-slate-900/60 border border-slate-800 rounded-xl p-3 sm:p-3.5">
-          <span className="text-[10px] uppercase text-slate-500 font-bold block truncate">Pending Queue</span>
+          <span className="text-[10px] uppercase text-slate-500 font-bold block truncate">{t('audit.pendingQueue')}</span>
           <p className="text-base sm:text-lg font-bold text-amber-400 mt-0.5">{stats.pending ?? 0}</p>
         </div>
         <div className="bg-slate-900/60 border border-slate-800 rounded-xl p-3 sm:p-3.5">
-          <span className="text-[10px] uppercase text-slate-500 font-bold block truncate">Last Flush Latency</span>
+          <span className="text-[10px] uppercase text-slate-500 font-bold block truncate">{t('audit.flushLatency')}</span>
           <p className="text-base sm:text-lg font-bold text-indigo-400 mt-0.5">{stats.lastFlushMs ?? 0} ms</p>
         </div>
       </div>
@@ -94,11 +96,11 @@ export default function SecurityAuditPanel() {
         pageSize={8}
         filterKey={severity}
         loading={isLoading}
-        loadingText="Loading audit stream..."
+        loadingText={t('audit.loading')}
         emptyContent={
           <div className="p-8 text-center text-slate-400 text-xs flex flex-col items-center gap-2">
             <HiQueueList className="w-6 h-6 text-slate-600" />
-            <span>No security audit events recorded yet.</span>
+            <span>{t('audit.empty')}</span>
           </div>
         }
         containerClassName="bg-slate-900/70 border border-slate-800 rounded-2xl overflow-hidden shadow-xl"
@@ -136,11 +138,11 @@ export default function SecurityAuditPanel() {
           <table className="w-full table-fixed text-left text-xs border-collapse">
             <thead className="bg-slate-950/80 text-slate-400 uppercase text-[10px]">
               <tr>
-                <th className="w-[11%] px-3 py-3">Severity</th>
-                <th className="w-[19%] px-3 py-3">Event Type</th>
-                <th className="w-[19%] px-3 py-3">Actor</th>
-                <th className="w-[36%] px-3 py-3">Message</th>
-                <th className="w-[15%] px-3 py-3 text-right">Timestamp</th>
+                <th className="w-[11%] px-3 py-3">{t('audit.severity')}</th>
+                <th className="w-[19%] px-3 py-3">{t('audit.eventType')}</th>
+                <th className="w-[19%] px-3 py-3">{t('audit.actor')}</th>
+                <th className="w-[36%] px-3 py-3">{t('audit.message')}</th>
+                <th className="w-[15%] px-3 py-3 text-right">{t('audit.timestamp')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-800/70">

@@ -23,33 +23,37 @@ import { signOutSuccess } from '@/redux/user/userSlice';
 import VerifiedBadge from './VerifiedBadge';
 import { useTheme } from '@/context/ThemeContext';
 import { resolveMediaUrl } from '@/utils/media';
+import { useTranslation } from 'react-i18next';
+import { SUPPORTED_LANGUAGES } from '@/i18n';
 
 const NAV_ITEMS = [
-    { label: 'Portal Home', tab: 'home', icon: HiHome, roles: ['superadmin', 'admin', 'sector_staff', 'user'], isLink: true, href: '/' },
-    { label: 'Dashboard', tab: 'dash', icon: HiChartPie, roles: ['superadmin', 'admin'] },
-    { label: 'Civic Tickets (Fixes)', tab: 'tickets', icon: HiWrenchScrewdriver, roles: ['superadmin', 'admin', 'sector_staff'], requiredPermission: 'canManageTickets' },
-    { label: 'MSRI Leaderboard', tab: 'msri', icon: HiTrophy, roles: ['superadmin', 'admin'] },
-    { label: 'Create Bulletin', tab: 'create-post', icon: IoCreateOutline, roles: ['superadmin', 'admin', 'sector_staff'], requiredPermission: 'canPublishPosts' },
-    { label: 'Manage Bulletins', tab: 'posts', icon: HiDocumentText, roles: ['superadmin', 'admin', 'sector_staff'], requiredPermission: 'canPublishPosts' },
-    { label: 'Manage Sector Team', tab: 'sector-team', icon: HiUsers, roles: ['superadmin', 'admin'] },
+    { labelKey: 'sidebar.portalHome', label: 'Portal Home', tab: 'home', icon: HiHome, roles: ['superadmin', 'admin', 'sector_staff', 'user'], isLink: true, href: '/' },
+    { labelKey: 'sidebar.dashboard', label: 'Dashboard', tab: 'dash', icon: HiChartPie, roles: ['superadmin', 'admin'] },
+    { labelKey: 'sidebar.civicTickets', label: 'Civic Tickets (Fixes)', tab: 'tickets', icon: HiWrenchScrewdriver, roles: ['superadmin', 'admin', 'sector_staff'], requiredPermission: 'canManageTickets' },
+    { labelKey: 'sidebar.msri', label: 'MSRI Leaderboard', tab: 'msri', icon: HiTrophy, roles: ['superadmin', 'admin'] },
+    { labelKey: 'sidebar.createBulletin', label: 'Create Bulletin', tab: 'create-post', icon: IoCreateOutline, roles: ['superadmin', 'admin', 'sector_staff'], requiredPermission: 'canPublishPosts' },
+    { labelKey: 'sidebar.manageBulletins', label: 'Manage Bulletins', tab: 'posts', icon: HiDocumentText, roles: ['superadmin', 'admin', 'sector_staff'], requiredPermission: 'canPublishPosts' },
+    { labelKey: 'sidebar.manageTeam', label: 'Manage Sector Team', tab: 'sector-team', icon: HiUsers, roles: ['superadmin', 'admin'] },
     // Restricted strictly to Kentiba Super Admin:
-    { label: '20 Sectors Registry', tab: 'CreatSectore', icon: HiBuildingOffice2, roles: ['superadmin'] },
-    { label: 'Citizens & Roles', tab: 'users', icon: HiUsers, roles: ['superadmin'] },
-    { label: 'Security Audit Logs', tab: 'audit-logs', icon: HiShieldCheck, roles: ['superadmin'] },
-    { label: 'My Profile', tab: 'profile', icon: HiUser, roles: ['superadmin', 'admin', 'sector_staff', 'user'] },
-    { label: 'Settings', tab: 'settings', icon: HiCog, roles: ['superadmin', 'admin', 'sector_staff'] },
-    { label: 'Stories', tab: 'Storys', icon: HiFire, roles: ['superadmin', 'admin'] },
+    { labelKey: 'sidebar.sectorsRegistry', label: '20 Sectors Registry', tab: 'CreatSectore', icon: HiBuildingOffice2, roles: ['superadmin'] },
+    { labelKey: 'sidebar.citizensRoles', label: 'Citizens & Roles', tab: 'users', icon: HiUsers, roles: ['superadmin'] },
+    { labelKey: 'sidebar.auditLogs', label: 'Security Audit Logs', tab: 'audit-logs', icon: HiShieldCheck, roles: ['superadmin'] },
+    { labelKey: 'sidebar.myProfile', label: 'My Profile', tab: 'profile', icon: HiUser, roles: ['superadmin', 'admin', 'sector_staff', 'user'] },
+    { labelKey: 'sidebar.settings', label: 'Settings', tab: 'settings', icon: HiCog, roles: ['superadmin', 'admin', 'sector_staff'] },
+    { labelKey: 'sidebar.stories', label: 'Stories', tab: 'Storys', icon: HiFire, roles: ['superadmin', 'admin'] },
 ];
 
 export default function SideBar({ isOpen = false, onClose = () => { } }) {
     const { currentUser } = useSelector((state) => state.user);
     const { theme, toggleTheme } = useTheme();
+    const { t, i18n } = useTranslation();
     const dispatch = useDispatch();
     const navigate = useNavigate();
     const location = useLocation();
-    const tab = new URLSearchParams(location.search).get('tab') || 'dash';
-
     const userRole = currentUser?.role || 'user';
+    const defaultTab = userRole === 'user' || userRole === 'sector_staff' ? 'profile' : 'dash';
+    const tab = new URLSearchParams(location.search).get('tab') || defaultTab;
+    const activeLang = (i18n.resolvedLanguage || i18n.language || 'en').split('-')[0];
     const userSector = currentUser?.sector || (userRole === 'superadmin' ? 'Kentiba Office' : 'Citizen');
 
     const handleSignOut = async () => {
@@ -77,7 +81,7 @@ export default function SideBar({ isOpen = false, onClose = () => { } }) {
                 <div
                     onClick={onClose}
                     onTouchMove={(e) => e.preventDefault()}
-                    className="fixed inset-0 z-40 bg-slate-950/65 backdrop-blur-sm md:hidden touch-none"
+                    className="fixed inset-0 z-40 bg-white/75 dark:bg-slate-950/80 backdrop-blur-sm md:hidden touch-none"
                     aria-hidden="true"
                 />
             )}
@@ -91,7 +95,7 @@ export default function SideBar({ isOpen = false, onClose = () => { } }) {
                     <div className="px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800/80 flex flex-col gap-1.5">
                         <div className="flex items-center justify-between gap-2">
                             <span className="text-[10px] font-bold text-indigo-700 dark:text-indigo-400 uppercase tracking-wider leading-tight">
-                                Bati Administration
+                                {t('sidebar.brand')}
                             </span>
                             <div className="flex items-center gap-2 shrink-0">
                                 <span className="flex h-2 w-2 relative" title="System Online">
@@ -114,10 +118,10 @@ export default function SideBar({ isOpen = false, onClose = () => { } }) {
                             </div>
                             <div className="min-w-0">
                                 <h2 className="text-sm font-bold text-slate-900 dark:text-white leading-tight truncate">
-                                    Civic Portal Terminal
+                                    {t('sidebar.terminal')}
                                 </h2>
                                 <p className="text-[10px] text-slate-500 dark:text-slate-400 font-mono truncate">
-                                    Official Municipal System
+                                    {t('sidebar.subtitle')}
                                 </p>
                             </div>
                         </div>
@@ -129,12 +133,12 @@ export default function SideBar({ isOpen = false, onClose = () => { } }) {
                     <div className="flex flex-col gap-2 min-w-0">
                         <div className="px-2 text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider truncate">
                             {userRole === 'superadmin'
-                                ? 'Kentiba Executive Navigation'
+                                ? t('sidebar.kentibaExecNav')
                                 : userRole === 'admin'
-                                    ? `${userSector} Terminal`
+                                    ? t('sidebar.sectorTerminal', { sector: userSector })
                                     : userRole === 'sector_staff'
-                                        ? `Staff • ${userSector}`
-                                        : 'Citizen Navigation'}
+                                        ? t('sidebar.staffRoleLabel', { sector: userSector })
+                                        : t('sidebar.citizenNav')}
                         </div>
 
                         <nav className="flex flex-col gap-1 min-w-0">
@@ -155,7 +159,7 @@ export default function SideBar({ isOpen = false, onClose = () => { } }) {
                                             className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all duration-200 text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/60 hover:text-slate-900 dark:hover:text-slate-200 border border-transparent min-w-0"
                                         >
                                             <Icon className="w-5 h-5 flex-shrink-0 text-slate-500 dark:text-slate-400" />
-                                            <span className="truncate">{item.label}</span>
+                                            <span className="truncate">{t(item.labelKey, item.label)}</span>
                                         </Link>
                                     );
                                 }
@@ -175,7 +179,7 @@ export default function SideBar({ isOpen = false, onClose = () => { } }) {
                                             className={`w-5 h-5 flex-shrink-0 ${isActive ? 'text-indigo-700 dark:text-indigo-400' : 'text-slate-500 dark:text-slate-400'
                                                 }`}
                                         />
-                                        <span className="truncate">{item.label}</span>
+                                        <span className="truncate">{t(item.labelKey, item.label)}</span>
                                     </Link>
                                 );
                             })}
@@ -216,27 +220,52 @@ export default function SideBar({ isOpen = false, onClose = () => { } }) {
                         <div className="bg-slate-50 dark:bg-slate-900/80 rounded-xl p-3 border border-slate-200 dark:border-slate-800/80 flex items-center justify-between shadow-inner min-w-0">
                             <div className="flex flex-col gap-0.5 overflow-hidden pr-1 min-w-0">
                                 <span className="text-[9px] uppercase tracking-widest text-slate-500 dark:text-slate-400 font-bold">
-                                    Authority &amp; Sector
+                                    {t('sidebar.authoritySector')}
                                 </span>
                                 <span className="text-xs font-bold text-indigo-700 dark:text-indigo-400 leading-tight truncate">
                                     {userRole === 'superadmin'
-                                        ? 'Kentiba (Super Admin)'
+                                        ? t('sidebar.kentibaSuperAdmin')
                                         : userRole === 'admin'
-                                            ? `Admin - ${userSector}`
+                                            ? t('sidebar.adminSectorLabel', { sector: userSector })
                                             : userRole === 'sector_staff'
-                                                ? `Staff • ${userSector}`
-                                                : 'Registered Citizen'}
+                                                ? t('sidebar.staffRoleLabel', { sector: userSector })
+                                                : t('sidebar.registeredCitizen')}
                                 </span>
                             </div>
 
                             <Link
                                 to="/dashboard?tab=profile"
                                 onClick={onClose}
-                                title="Edit Profile"
+                                title={t('sidebar.editProfile')}
                                 className="inline-flex items-center justify-center p-2 rounded-lg bg-indigo-50 dark:bg-indigo-600/20 hover:bg-indigo-600 border border-indigo-200 dark:border-indigo-500/30 text-indigo-700 dark:text-indigo-400 hover:text-white transition-all duration-200 shadow-sm active:scale-95 cursor-pointer flex-shrink-0"
                             >
                                 <HiPencilSquare className="w-4 h-4" />
                             </Link>
+                        </div>
+
+                        {/* Language Switcher inside Sidebar (Mobile & Desktop) */}
+                        <div className="flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800">
+                            <span className="text-[11px] font-bold text-slate-600 dark:text-slate-400">{t('nav.language')}</span>
+                            <div role="group" aria-label={t('nav.language')} className="inline-flex items-center rounded-lg bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 p-0.5">
+                                {SUPPORTED_LANGUAGES.map((lang) => {
+                                    const isSelected = activeLang === lang.code;
+                                    return (
+                                        <button
+                                            key={lang.code}
+                                            type="button"
+                                            onClick={() => i18n.changeLanguage(lang.code)}
+                                            aria-pressed={isSelected}
+                                            className={`px-2 py-0.5 rounded-md text-[10px] font-extrabold transition cursor-pointer ${
+                                                isSelected
+                                                    ? 'bg-indigo-600 text-white shadow-sm'
+                                                    : 'text-slate-600 dark:text-slate-300'
+                                            }`}
+                                        >
+                                            {lang.shortLabel}
+                                        </button>
+                                    );
+                                })}
+                            </div>
                         </div>
 
                         <button
@@ -247,12 +276,12 @@ export default function SideBar({ isOpen = false, onClose = () => { } }) {
                             {theme === 'dark' ? (
                                 <>
                                     <HiSun className="w-4 h-4 text-amber-400" />
-                                    <span>Light Mode</span>
+                                    <span>{t('sidebar.lightMode')}</span>
                                 </>
                             ) : (
                                 <>
                                     <HiMoon className="w-4 h-4 text-indigo-600" />
-                                    <span>Dark Mode</span>
+                                    <span>{t('sidebar.darkMode')}</span>
                                 </>
                             )}
                         </button>
@@ -263,7 +292,7 @@ export default function SideBar({ isOpen = false, onClose = () => { } }) {
                             className="flex items-center justify-center gap-2 w-full py-2.5 px-3 rounded-xl bg-rose-50 hover:bg-rose-100 dark:bg-red-950/30 dark:hover:bg-red-900/40 border border-rose-200 dark:border-red-900/40 text-rose-700 dark:text-red-400 text-xs font-medium transition cursor-pointer shadow-sm active:scale-95"
                         >
                             <HiArrowRightOnRectangle className="w-4 h-4" />
-                            <span>Sign Out</span>
+                            <span>{t('sidebar.signOut')}</span>
                         </button>
                     </div>
                 </div>

@@ -184,9 +184,11 @@ import ForgotPassword from '@/components/ForgotPassword';
 import GoogleAuth from '@/components/GoogleAuth';
 import BackButton from '@/components/BackButton';
 import { useTheme } from '@/context/ThemeContext';
+import { useTranslation } from 'react-i18next';
 
 
 const Login = () => {
+  const { t } = useTranslation();
   const { loading, signInError } = useSelector((state) => state.user);
   const { theme, toggleTheme } = useTheme();
   const dispatch = useDispatch();
@@ -222,7 +224,7 @@ const Login = () => {
 
     // Fixed validation logic
     if (!formData.email || !formData.password) {
-      return setErrorMessage('Please fill all inputs.');
+      return setErrorMessage(t('auth.fillAllInputs'));
     }
 
     try {
@@ -278,14 +280,14 @@ const Login = () => {
           <div className='flex items-center justify-center w-12 h-12 rounded-xl bg-indigo-600/20 border border-indigo-500/30 text-indigo-400 mb-3 shadow-inner'>
             <Building2 className='w-6 h-6' />
           </div>
-          <h1 className='text-xl font-bold text-white tracking-wide'>Welcome Back</h1>
+          <h1 className='text-xl font-bold text-white tracking-wide'>{t('auth.signInTitle')}</h1>
 
-          <p className='text-xs text-slate-400 mt-1'>{!showPasswordForget ? "Sign in to continue to Bati City Administration Portal" : 'Verify Your self For unForget Password'}</p>
+          <p className='text-xs text-slate-400 mt-1'>{!showPasswordForget ? t('auth.signInSubtitle') : t('auth.verifyForgotSubtitle')}</p>
         </div>
 
         {!showPasswordForget && redirectTarget !== '/' && (
           <div className='w-full px-3.5 py-2.5 rounded-xl bg-indigo-500/10 border border-indigo-500/30 text-[11px] text-indigo-200 text-center'>
-            Sign in to like, comment, save, or return directly to the shared bulletin.
+            {t('auth.redirectHint')}
           </div>
         )}
 
@@ -295,7 +297,7 @@ const Login = () => {
 
             {/* Email */}
             <div className='flex flex-col gap-1.5'>
-              <label className='text-xs font-semibold text-slate-300'>Email</label>
+              <label className='text-xs font-semibold text-slate-300'>{t('auth.email')}</label>
               <div className='relative flex items-center'>
                 <Mail className='absolute left-3 w-4 h-4 text-slate-500' />
                 <input
@@ -313,13 +315,13 @@ const Login = () => {
             {/* Password */}
             <div className='flex flex-col gap-1.5'>
               <div className='flex justify-between items-center'>
-                <label className='text-xs font-semibold text-slate-300'>Password</label>
+                <label className='text-xs font-semibold text-slate-300'>{t('auth.password')}</label>
                 <button
                   type="button"
                   onClick={() => setshowPasswordForget(!showPasswordForget)}
                   className='text-xs text-indigo-400 hover:underline cursor-pointer'
                 >
-                  Forgot password?
+                  {t('auth.forgotPassword')}
                 </button>
               </div>
               <div className='relative flex items-center'>
@@ -345,7 +347,7 @@ const Login = () => {
               type="submit"
               disabled={loading}
             >
-              {loading ? 'Loading...' : 'Sign In'}
+              {loading ? t('common.loading') : t('auth.signInButton')}
             </button>
 
             <GoogleAuth redirectTo={redirectTarget} />
@@ -358,7 +360,7 @@ const Login = () => {
             )}
 
             <div className='text-center text-xs text-slate-400 mt-1'>
-              Don&apos;t have an account?{' '}
+              {t('auth.noAccount')}{' '}
               <Link
                 to={
                   redirectTarget !== '/'
@@ -368,7 +370,7 @@ const Login = () => {
                 className='text-indigo-400 font-medium hover:underline'
                 onClick={() => dispatch(clearErrors())}
               >
-                Create an account
+                {t('auth.createAccountLink')}
               </Link>
             </div>
           </div>

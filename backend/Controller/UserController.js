@@ -663,9 +663,17 @@ export const updateUserRole = async (req, res, next) => {
 
         let resolvedSectorName = '';
         let resolvedSectorID = null;
+        let sectorDoc = null;
+
+        const normalizePersonName = (value) =>
+            String(value || '').trim().replace(/\s+/g, ' ').toLowerCase();
+        const isPlaceholderHeadName = (value) => {
+            const norm = normalizePersonName(value);
+            return !norm || norm === 'sector director' || norm === 'unassigned';
+        };
 
         if (role === 'admin') {
-            const sectorDoc = await SectorModel.findOne(
+            sectorDoc = await SectorModel.findOne(
                 sectorID ? { $or: [{ sectorID }, { name: sector }] } : { name: sector },
                 null,
                 opts
@@ -715,6 +723,16 @@ export const updateUserRole = async (req, res, next) => {
             }
 
             if (sectorDoc) {
+                if (
+                    !isPlaceholderHeadName(sectorDoc.headName) &&
+                    normalizePersonName(sectorDoc.headName) !== normalizePersonName(targetUser.userName)
+                ) {
+                    if (session) await session.abortTransaction();
+                    return res.status(409).json({
+                        success: false,
+                        message: `Sector Admin and Sector Head must be the same person. "${resolvedSectorName}" has Sector Head "${sectorDoc.headName}", which does not match "${targetUser.userName}". Update the Sector Head or assign the matching user.`,
+                    });
+                }
                 sectorDoc.sectorHeadUserID = targetUser._id;
                 sectorDoc.headName = targetUser.userName;
                 await sectorDoc.save(opts);
@@ -966,11 +984,44 @@ export const provisionPersonnel = async (req, res, next) => {
         const isSuperAdmin = req.user?.role === 'superadmin';
         const assignedSector = isSuperAdmin ? (sector || req.user?.sector) : req.user?.sector;
         const sectorDoc = assignedSector ? await SectorModel.findOne({ name: assignedSector }) : null;
+        const assignedRole = isSuperAdmin && ['admin', 'user'].includes(role) ? role : 'user';
+
+        if (assignedRole === 'admin' && assignedSector) {
+            const normalizePersonName = (value) =>
+                String(value || '').trim().replace(/\s+/g, ' ').toLowerCase();
+            const isPlaceholderHeadName = (value) => {
+                const norm = normalizePersonName(value);
+                return !norm || norm === 'sector director' || norm === 'unassigned';
+            };
+            const existingHead = await UserModel.findOne({
+                role: 'admin',
+                $or: [
+                    ...(sectorDoc?._id ? [{ sectorId: sectorDoc._id }] : []),
+                    ...(sectorDoc?.sectorID ? [{ sectorID: sectorDoc.sectorID }] : []),
+                    { sector: assignedSector },
+                ],
+            });
+            if (existingHead) {
+                return res.status(409).json({
+                    success: false,
+                    message: `Sector "${assignedSector}" already has an assigned Sector Admin (${existingHead.userName}).`,
+                });
+            }
+            if (
+                sectorDoc &&
+                !isPlaceholderHeadName(sectorDoc.headName) &&
+                normalizePersonName(sectorDoc.headName) !== normalizePersonName(userName)
+            ) {
+                return res.status(409).json({
+                    success: false,
+                    message: `Sector Admin and Sector Head must be the same person. "${assignedSector}" has Sector Head "${sectorDoc.headName}", which does not match "${userName}".`,
+                });
+            }
+        }
 
         const salt = await bcryptjs.genSalt(10);
         const hashedPassword = await bcryptjs.hash(password, salt);
 
-        const assignedRole = isSuperAdmin && ['admin', 'user'].includes(role) ? role : 'user';
         const userID = crypto.randomUUID();
         const verificationHash = signUserVerification({
             userID,
@@ -988,11 +1039,18 @@ export const provisionPersonnel = async (req, res, next) => {
             role: assignedRole,
             accountClass: 'MUNICIPAL_PERSONNEL',
             sector: assignedSector || '',
+            sectorId: assignedRole === 'admin' && sectorDoc?._id ? sectorDoc._id : null,
             sectorID: sectorDoc?.sectorID || null,
             isVerified: true,
             verificationHash,
             termsAccepted: true,
         });
+
+        if (assignedRole === 'admin' && sectorDoc) {
+            sectorDoc.sectorHeadUserID = personnel._id;
+            sectorDoc.headName = personnel.userName;
+            await sectorDoc.save();
+        }
 
         emitSecurityAudit({
             eventType: 'ROLE_CHANGE',

@@ -4,6 +4,18 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+html.dark,
+html.dark body {
+  background-color: #020617;
+  color: #f1f5f9;
+}
+
+html.light,
+html.light body {
+  background-color: #f8fafc;
+  color: #0f172a;
+}
+
 /* Disable CSS transitions during theme switch for instant <1 frame repaint */
 html.theme-switching,
 html.theme-switching *,
@@ -496,10 +508,23 @@ html.light .bg-amber-500 * {
   color: #0f172a !important;
 }
 
-/* Preserve white/bright foreground colors over dark photo/video gradient overlays in Light mode */
+/* Preserve white/bright foreground colors & dark glass buttons over dark photo/video overlays in Light mode */
 html.light .force-light-on-dark,
 html.light .force-light-on-dark .text-white {
   color: #ffffff !important;
+}
+
+html.light .force-light-on-dark .bg-slate-950\/75,
+html.light .force-light-on-dark .bg-slate-950\/80,
+html.light .force-light-on-dark .bg-slate-950\/85,
+html.light .force-light-on-dark .bg-slate-900\/90 {
+  background-color: rgba(2, 6, 23, 0.82) !important;
+  color: #ffffff !important;
+}
+
+html.light .force-light-on-dark .bg-white {
+  background-color: #ffffff !important;
+  color: #020617 !important;
 }
 
 html.light .force-light-on-dark .text-white\/80 {
@@ -625,10 +650,26 @@ html.light .MuiChartsGrid-line {
   will-change: transform;
 }
 
+@keyframes batiSlideUp {
+  0% {
+    opacity: 0;
+    transform: translateY(36px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-slideUp {
+  animation: batiSlideUp 0.26s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-telegram-in,
   .animate-telegram-out,
-  .animate-telegram-progress {
+  .animate-telegram-progress,
+  .animate-slideUp {
     animation-duration: 0.01ms !important;
   }
 }

@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { useSelector } from 'react-redux';
+import { useTranslation } from 'react-i18next';
 import { resolveMediaUrl } from '@/utils/media';
 import PaginatedListContainer from './PaginatedListContainer';
 import {
@@ -21,6 +22,7 @@ import {
 } from 'react-icons/hi2';
 
 const CreatSectore = () => {
+    const { t } = useTranslation();
     // 🌟 Pull authenticated user from Redux store to verify Super Admin privileges
     const { currentUser } = useSelector((state) => state.user);
     const isSuperAdmin = currentUser?.isSuperAdmin || currentUser?.role === 'superadmin';
@@ -28,6 +30,7 @@ const CreatSectore = () => {
     const [offices, setOffices] = useState([]);
     const [loading, setLoading] = useState(() => Boolean(isSuperAdmin));
     const [errorMessage, setErrorMessage] = useState(null);
+    const [modalError, setModalError] = useState(null);
     const [successMessage, setSuccessMessage] = useState(null);
 
     // Search & Filter State
@@ -196,6 +199,7 @@ const CreatSectore = () => {
             }
 
             setOffices([data.sector || data, ...offices]);
+            setModalError(null);
             setShowAddModal(false);
             setFormData({
                 name: '',
@@ -214,6 +218,7 @@ const CreatSectore = () => {
             setSuccessMessage('Sector office created successfully.');
             setTimeout(() => setSuccessMessage(null), 3000);
         } catch (err) {
+            setModalError(err.message);
             setErrorMessage(err.message);
             setTimeout(() => setErrorMessage(null), 4000);
         } finally {
@@ -224,6 +229,7 @@ const CreatSectore = () => {
     // Open Edit Modal
     const openEditModal = (office) => {
         if (!isSuperAdmin) return;
+        setModalError(null);
         setEditingOffice(office);
         setFormData({
             name: office.name || '',
@@ -249,6 +255,19 @@ const CreatSectore = () => {
     const handleUpdateOffice = async (e) => {
         e.preventDefault();
         if (!editingOffice || !isSuperAdmin) return;
+        setModalError(null);
+
+        const assignedAdminName = editingOffice?.assignedAdmin?.userName || '';
+        if (assignedAdminName) {
+            const normHead = String(formData.headName || '').trim().replace(/\s+/g, ' ').toLowerCase();
+            const normAdmin = String(assignedAdminName).trim().replace(/\s+/g, ' ').toLowerCase();
+            if (!normHead || normHead !== normAdmin) {
+                setModalError(
+                    `Sector Head and Sector Admin must be the same person. Assigned Sector Admin for "${editingOffice.name}" is "${assignedAdminName}".`
+                );
+                return;
+            }
+        }
 
         try {
             setActionLoading(true);
@@ -286,11 +305,13 @@ const CreatSectore = () => {
             }
 
             setOffices(offices.map((o) => (o._id === editingOffice._id ? (data.sector || data) : o)));
+            setModalError(null);
             setShowEditModal(false);
             setEditingOffice(null);
             setSuccessMessage('Sector office updated successfully.');
             setTimeout(() => setSuccessMessage(null), 3000);
         } catch (err) {
+            setModalError(err.message);
             setErrorMessage(err.message);
             setTimeout(() => setErrorMessage(null), 4000);
         } finally {
@@ -402,13 +423,13 @@ const CreatSectore = () => {
                         <div className="space-y-1.5 min-w-0">
                             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 text-[11px] sm:text-xs font-semibold tracking-wide uppercase">
                                 <HiBuildingOffice2 className="w-3.5 h-3.5 shrink-0" />
-                                <span className="truncate">Super Admin Control Center</span>
+                                <span className="truncate">{t('sectors.badge')}</span>
                             </div>
                             <h1 className="text-lg sm:text-xl md:text-2xl font-black text-white tracking-tight">
-                                Manage Sectors & Municipal Offices
+                                {t('sectors.title')}
                             </h1>
                             <p className="text-xs text-slate-400 max-w-xl leading-relaxed">
-                                Create municipal departments, bureau offices, sector heads, contact information, and administrative units.
+                                {t('sectors.subtitle')}
                             </p>
                         </div>
 
@@ -421,7 +442,7 @@ const CreatSectore = () => {
                                     className="flex-1 sm:flex-none justify-center px-3.5 py-2.5 sm:py-2 bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 text-emerald-300 rounded-2xl text-xs font-bold transition shadow-lg flex items-center gap-2 cursor-pointer disabled:opacity-50"
                                 >
                                     <HiBuildingOffice2 className="w-4 h-4 shrink-0" />
-                                    <span>Seed 20 Sectors</span>
+                                    <span>{t('sectors.seedSectors')}</span>
                                 </button>
                             )}
                             <button
@@ -431,7 +452,7 @@ const CreatSectore = () => {
                                 className="flex-1 sm:flex-none justify-center px-3.5 py-2.5 sm:py-2 bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-200 rounded-2xl text-xs font-bold transition shadow-lg flex items-center gap-2 cursor-pointer disabled:opacity-60 disabled:brightness-75"
                             >
                                 <HiArrowPath className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-                                <span>{loading ? 'Refreshing...' : 'Refresh'}</span>
+                                <span>{loading ? t('tickets.refreshing') : t('common.refresh')}</span>
                             </button>
                             <button
                                 type="button"
@@ -455,7 +476,7 @@ const CreatSectore = () => {
                                 className="flex-1 sm:flex-none justify-center px-4 py-2.5 sm:py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-2xl text-xs font-bold transition shadow-lg shadow-indigo-600/25 flex items-center gap-2 cursor-pointer border border-indigo-400/20 active:scale-95 whitespace-nowrap"
                             >
                                 <HiPlus className="w-4 h-4 shrink-0" />
-                                <span>Add Sector Office</span>
+                                <span>{t('sectors.addOffice')}</span>
                             </button>
                         </div>
                     </div>
@@ -483,7 +504,7 @@ const CreatSectore = () => {
                 pageSize={itemsPerPage === 'all' ? Math.max(filteredOffices.length, 1) : itemsPerPage}
                 filterKey={`${searchTerm}|${itemsPerPage}`}
                 loading={loading}
-                loadingText="Loading municipal sector offices..."
+                loadingText={t('sectors.loading')}
                 containerClassName="bg-slate-900/90 border border-slate-800/80 rounded-2xl sm:rounded-3xl shadow-2xl overflow-hidden backdrop-blur-xl"
                 toolbar={
                     <div className="bg-slate-900/90 border border-slate-800 p-3.5 rounded-2xl shadow-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -493,7 +514,7 @@ const CreatSectore = () => {
                                 type="search"
                                 name="sector-filter-search"
                                 autoComplete="off"
-                                placeholder="Search by name, code, or head..."
+                                placeholder={t('sectors.searchPlaceholder')}
                                 value={searchTerm}
                                 onChange={(e) => setSearchTerm(e.target.value)}
                                 className="w-full bg-slate-950 border border-slate-800 rounded-xl pl-10 pr-8 py-2 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/50 transition"
@@ -511,7 +532,7 @@ const CreatSectore = () => {
                         </div>
                         <div className="flex items-center justify-between sm:justify-end gap-3 text-xs text-slate-400 font-semibold">
                             <span>
-                                Total Matching: <span className="text-indigo-400 font-bold">{filteredOffices.length}</span>
+                                {t('sectors.totalMatching')} <span className="text-indigo-400 font-bold">{filteredOffices.length}</span>
                             </span>
                             <select
                                 value={itemsPerPage}
@@ -652,11 +673,11 @@ const CreatSectore = () => {
                     <table className="w-full table-fixed text-left border-collapse text-xs">
                         <thead className="bg-slate-950">
                             <tr className="border-b border-slate-800/80 text-[10px] font-extrabold text-slate-400 uppercase tracking-widest">
-                                <th className="w-[29%] py-3.5 px-2.5 lg:px-3">Department &amp; Code</th>
-                                <th className="w-[15%] py-3.5 px-2.5 lg:px-3">Sector Head</th>
-                                <th className="w-[24%] py-3.5 px-2.5 lg:px-3">Contact Details</th>
-                                <th className="w-[14%] py-3.5 px-2.5 lg:px-3">Location</th>
-                                <th className="w-[18%] py-3.5 px-2.5 lg:px-3 text-right">Actions</th>
+                                <th className="w-[29%] py-3.5 px-2.5 lg:px-3">{t('sectors.deptCode')}</th>
+                                <th className="w-[15%] py-3.5 px-2.5 lg:px-3">{t('sectors.sectorHead')}</th>
+                                <th className="w-[24%] py-3.5 px-2.5 lg:px-3">{t('sectors.contactDetails')}</th>
+                                <th className="w-[14%] py-3.5 px-2.5 lg:px-3">{t('sectors.location')}</th>
+                                <th className="w-[18%] py-3.5 px-2.5 lg:px-3 text-right">{t('sectors.actions')}</th>
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-800/50">
@@ -764,7 +785,7 @@ const CreatSectore = () => {
 
             {/* --- ADD / EDIT MODAL --- */}
             {(showAddModal || showEditModal) && (
-                <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-2.5 sm:p-4 bg-slate-950/80 backdrop-blur-md animate-fadeIn overflow-y-auto">
+                <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-2.5 sm:p-4 bg-white/85 dark:bg-slate-950/85 backdrop-blur-md animate-fadeIn overflow-y-auto">
                     <div className="bg-slate-900 border border-slate-800 rounded-2xl sm:rounded-3xl p-4 sm:p-6 md:p-8 w-full max-w-xl shadow-2xl space-y-5 my-auto max-h-[92dvh] overflow-y-auto">
                         <div className="flex items-center justify-between border-b border-slate-800">
                             <div className="flex items-center gap-3">
@@ -790,6 +811,11 @@ const CreatSectore = () => {
                             onSubmit={showAddModal ? handleCreateOffice : handleUpdateOffice}
                             className="w-full max-w-2xl mx-auto min-w-0 overflow-x-hidden space-y-4 sm:space-y-5 text-sm sm:text-xs"
                         >
+                            {modalError && (
+                                <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs font-medium leading-relaxed">
+                                    {modalError}
+                                </div>
+                            )}
                             {/* Sector Profile / Emblem Upload */}
                             <div className="flex flex-col sm:flex-row items-center gap-3.5 sm:gap-4 p-3.5 sm:p-4 rounded-2xl bg-slate-950/70 border border-slate-800 min-w-0">
                                 {profilePreview ? (
@@ -868,10 +894,18 @@ const CreatSectore = () => {
                                     <input
                                         type="text"
                                         value={formData.headName}
-                                        onChange={(e) => setFormData({ ...formData, headName: e.target.value })}
+                                        onChange={(e) => {
+                                            setModalError(null);
+                                            setFormData({ ...formData, headName: e.target.value });
+                                        }}
                                         placeholder="e.g. Ahmed Omer"
                                         className="w-full min-w-0 bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm sm:text-xs text-slate-200 placeholder:text-slate-600 focus:outline-none focus:ring-2 focus:ring-indigo-500/50"
                                     />
+                                    {showEditModal && editingOffice?.assignedAdmin?.userName && (
+                                        <p className="text-[10px] text-amber-300/90 leading-snug">
+                                            Must match assigned Sector Admin: <span className="font-bold">{editingOffice.assignedAdmin.userName}</span>
+                                        </p>
+                                    )}
                                 </div>
                                 <div className="space-y-1.5 min-w-0">
                                     <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider">
@@ -1004,7 +1038,7 @@ const CreatSectore = () => {
 
             {/* --- DELETE CONFIRMATION MODAL --- */}
             {showDeleteModal && (
-                <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-3 sm:p-4 bg-slate-950/80 backdrop-blur-md animate-fadeIn overflow-y-auto">
+                <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-3 sm:p-4 bg-white/85 dark:bg-slate-950/85 backdrop-blur-md animate-fadeIn overflow-y-auto">
                     <div className="bg-slate-900 border border-slate-800 rounded-2xl sm:rounded-3xl p-5 sm:p-6 w-full max-w-md shadow-2xl space-y-5 my-auto max-h-[92dvh] overflow-y-auto">
                         <div className="flex items-center justify-between gap-2">
                             <div className="flex items-center gap-3 min-w-0">

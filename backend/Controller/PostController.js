@@ -39,17 +39,38 @@ const hydratePostsCommentAvatars = async (postsList = []) => {
     const userIdSet = new Set();
 
     items.forEach((post) => {
-        if (!post || !Array.isArray(post.comments)) return;
-        post.comments.forEach((comment) => {
-            const uid = comment?.userId ? String(comment.userId) : '';
-            if (uid && mongoose.isValidObjectId(uid)) {
-                userIdSet.add(uid);
+        if (!post) return;
+        const targets = [post, post.originalPostId && typeof post.originalPostId === 'object' ? post.originalPostId : null].filter(Boolean);
+        targets.forEach((target) => {
+            if (Array.isArray(target.repostedBy)) {
+                target.repostedBy.forEach((rid) => {
+                    const idStr = rid ? String(rid) : '';
+                    if (idStr && mongoose.isValidObjectId(idStr)) {
+                        userIdSet.add(idStr);
+                    }
+                });
             }
-            if (Array.isArray(comment?.replies)) {
-                comment.replies.forEach((reply) => {
-                    const rid = reply?.userId ? String(reply.userId) : '';
-                    if (rid && mongoose.isValidObjectId(rid)) {
-                        userIdSet.add(rid);
+            if (Array.isArray(target.repostEntries)) {
+                target.repostEntries.forEach((entry) => {
+                    const idStr = entry?.user ? String(entry.user) : '';
+                    if (idStr && mongoose.isValidObjectId(idStr)) {
+                        userIdSet.add(idStr);
+                    }
+                });
+            }
+            if (Array.isArray(target.comments)) {
+                target.comments.forEach((comment) => {
+                    const uid = comment?.userId ? String(comment.userId) : '';
+                    if (uid && mongoose.isValidObjectId(uid)) {
+                        userIdSet.add(uid);
+                    }
+                    if (Array.isArray(comment?.replies)) {
+                        comment.replies.forEach((reply) => {
+                            const rid = reply?.userId ? String(reply.userId) : '';
+                            if (rid && mongoose.isValidObjectId(rid)) {
+                                userIdSet.add(rid);
+                            }
+                        });
                     }
                 });
             }
@@ -59,31 +80,91 @@ const hydratePostsCommentAvatars = async (postsList = []) => {
     if (userIdSet.size === 0) return postsList;
 
     const users = await UserModel.find({ _id: { $in: Array.from(userIdSet) } })
-        .select('_id profilepic sector')
+        .select('_id userName name profilepic sector role')
         .lean();
     const userMetaMap = new Map(
-        users.map((u) => [String(u._id), { avatar: u.profilepic || '', sector: u.sector || '' }])
+        users.map((u) => [
+            String(u._id),
+            {
+                _id: String(u._id),
+                name: u.userName || u.name || 'Citizen',
+                avatar: u.profilepic || '',
+                sector: u.sector || '',
+                role: u.role || 'user',
+            },
+        ])
     );
 
     items.forEach((post) => {
-        if (!post || !Array.isArray(post.comments)) return;
-        post.comments.forEach((comment) => {
-            const uid = comment?.userId ? String(comment.userId) : '';
-            if (uid && userMetaMap.has(uid)) {
-                const meta = userMetaMap.get(uid);
-                if (meta.avatar || !comment.userAvatar) comment.userAvatar = meta.avatar;
-                if (meta.sector && !comment.userSector) comment.userSector = meta.sector;
+        if (!post) return;
+        const targets = [post, post.originalPostId && typeof post.originalPostId === 'object' ? post.originalPostId : null].filter(Boolean);
+        targets.forEach((target) => {
+            const entryByUser = new Map();
+            if (Array.isArray(target.repostEntries)) {
+                target.repostEntries.forEach((entry) => {
+                    const uid = entry?.user ? String(entry.user) : '';
+                    if (!uid) return;
+                    const meta = userMetaMap.get(uid);
+                    entryByUser.set(uid, {
+                        _id: uid,
+                        user: uid,
+                        name: meta?.name || entry.name || 'Citizen',
+                        avatar: meta?.avatar || entry.avatar || '',
+                        sector: meta?.sector || entry.sector || '',
+                        role: meta?.role || entry.role || 'user',
+                        comment: entry.comment || '',
+                        createdAt: entry.createdAt || target.lastActivityAt || target.createdAt,
+                    });
+                });
             }
-            if (Array.isArray(comment?.replies)) {
-                comment.replies.forEach((reply) => {
-                    const rid = reply?.userId ? String(reply.userId) : '';
-                    if (rid && userMetaMap.has(rid)) {
-                        const rMeta = userMetaMap.get(rid);
-                        if (rMeta.avatar || !reply.userAvatar) reply.userAvatar = rMeta.avatar;
-                        if (rMeta.sector && !reply.userSector) reply.userSector = rMeta.sector;
+            if (Array.isArray(target.repostedBy) && target.repostedBy.length > 0) {
+                target.repostedBy.forEach((rid) => {
+                    const uid = String(rid);
+                    if (!entryByUser.has(uid) && userMetaMap.has(uid)) {
+                        const meta = userMetaMap.get(uid);
+                        entryByUser.set(uid, {
+                            _id: uid,
+                            user: uid,
+                            name: meta.name,
+                            avatar: meta.avatar,
+                            sector: meta.sector,
+                            role: meta.role,
+                            comment: '',
+                            createdAt: target.lastActivityAt || target.createdAt,
+                        });
                     }
                 });
             }
+            const mergedReposters = Array.from(entryByUser.values());
+            if (mergedReposters.length > 0) {
+                target.reposters = mergedReposters;
+                target.firstThreeReposters = mergedReposters.slice(0, 3);
+                target.lastReposter = mergedReposters[mergedReposters.length - 1];
+                target.repostCount = Math.max(Number(target.repostCount || 0), mergedReposters.length);
+            } else {
+                target.reposters = [];
+                target.firstThreeReposters = [];
+                target.lastReposter = null;
+            }
+            if (!Array.isArray(target.comments)) return;
+            target.comments.forEach((comment) => {
+                const uid = comment?.userId ? String(comment.userId) : '';
+                if (uid && userMetaMap.has(uid)) {
+                    const meta = userMetaMap.get(uid);
+                    if (meta.avatar || !comment.userAvatar) comment.userAvatar = meta.avatar;
+                    if (meta.sector && !comment.userSector) comment.userSector = meta.sector;
+                }
+                if (Array.isArray(comment?.replies)) {
+                    comment.replies.forEach((reply) => {
+                        const rid = reply?.userId ? String(reply.userId) : '';
+                        if (rid && userMetaMap.has(rid)) {
+                            const rMeta = userMetaMap.get(rid);
+                            if (rMeta.avatar || !reply.userAvatar) reply.userAvatar = rMeta.avatar;
+                            if (rMeta.sector && !reply.userSector) reply.userSector = rMeta.sector;
+                        }
+                    });
+                }
+            });
         });
     });
 
@@ -240,7 +321,12 @@ export const createPost = async (req, res) => {
 export const getAllPosts = async (req, res, next) => {
     try {
         const { sector, category, priority, search } = req.query;
-        let query = {};
+        let query = {
+            isRepost: { $ne: true },
+        };
+        if (req.query.includeArchived !== 'true') {
+            query.isArchived = { $ne: true };
+        }
 
         if (sector && sector !== 'all') {
             query.sector = sector;
@@ -264,7 +350,7 @@ export const getAllPosts = async (req, res, next) => {
 
         const posts = await Post.find(query)
             .populate('originalPostId')
-            .sort({ isPinned: -1, pinnedAt: -1, createdAt: -1 })
+            .sort({ isPinned: -1, pinnedAt: -1, lastActivityAt: -1, createdAt: -1 })
             .lean();
         await hydratePostsCommentAvatars(posts);
         res.status(200).json({ success: true, count: posts.length, posts });
@@ -1253,13 +1339,39 @@ export const repostPost = async (req, res) => {
             ? rootPost.repostedBy.some((id) => String(id) === String(userId))
             : false;
 
-        const existingRepost = await Post.findOne({
-            isRepost: true,
-            originalPostId: rootPost._id,
-            userId: String(userId),
-        });
+        const alreadyInEntries = Array.isArray(rootPost.repostEntries)
+            ? rootPost.repostEntries.some((entry) => String(entry?.user) === String(userId))
+            : false;
 
-        if (alreadyInArray || existingRepost) {
+        if (alreadyInArray || alreadyInEntries) {
+            if (req.body?.toggle === true) {
+                rootPost.repostedBy = (rootPost.repostedBy || []).filter(
+                    (id) => String(id) !== String(userId)
+                );
+                rootPost.repostEntries = (rootPost.repostEntries || []).filter(
+                    (entry) => String(entry?.user) !== String(userId)
+                );
+                rootPost.repostCount = Math.max(
+                    rootPost.repostEntries.length,
+                    rootPost.repostedBy.length
+                );
+                await rootPost.save();
+                await Post.deleteMany({
+                    isRepost: true,
+                    originalPostId: rootPost._id,
+                    userId: String(userId),
+                });
+                const hydrated = rootPost.toObject ? rootPost.toObject() : rootPost;
+                await hydratePostsCommentAvatars(hydrated);
+                return res.status(200).json({
+                    success: true,
+                    removed: true,
+                    message: 'Repost removed.',
+                    rootPostId: String(rootPost._id),
+                    repostCount: hydrated.repostCount,
+                    post: hydrated,
+                });
+            }
             return res.status(409).json({
                 success: false,
                 message: 'You have already reposted this bulletin.',
@@ -1283,55 +1395,37 @@ export const repostPost = async (req, res) => {
                 ? `${req.user?.userName || 'Sector Worker'} (${reposterSector})`
                 : req.user?.userName || 'Verified Citizen';
 
-        const [createdRepost, updatedRoot] = await Promise.all([
-            Post.create({
-                userId: String(userId),
-                title: rootPost.title,
-                slug: `${generateSlug(rootPost.title)}-repost`,
-                sector: isSectorAdmin || isStaff ? reposterSector || rootPost.sector : rootPost.sector,
-                poster: {
-                    name: attributionLabel,
-                    role: isStaff
-                        ? `Staff • ${reposterSector}`
-                        : isSectorAdmin
-                          ? `${reposterSector} Manager`
-                          : isSuperAdmin
-                            ? 'Mayor Executive Office'
-                            : 'Verified Citizen',
-                    avatar: req.user?.profilepic || '',
-                },
-                category: rootPost.category || 'announcement',
-                priority: rootPost.priority || 'standard',
-                content: repostNote || rootPost.content,
-                isRepost: true,
-                originalPostId: rootPost._id,
-                repostNote,
-                reposter: {
-                    userId: String(userId),
-                    name: req.user?.userName || attributionLabel,
-                    role: req.user?.role || 'user',
-                    avatar: req.user?.profilepic || '',
-                    sector: reposterSector,
-                    sectorId:
-                        req.user?.sectorId && mongoose.isValidObjectId(req.user.sectorId)
-                            ? req.user.sectorId
-                            : null,
-                },
-            }),
-            Post.findByIdAndUpdate(
-                rootPost._id,
-                {
-                    $addToSet: { repostedBy: userId },
-                    $inc: { repostCount: 1 },
-                },
-                { returnDocument: 'after' }
-            ),
-        ]);
-
-        const populatedRepost = {
-            ...(createdRepost.toObject ? createdRepost.toObject() : createdRepost),
-            originalPostId: updatedRoot?.toObject ? updatedRoot.toObject() : updatedRoot || rootPost,
+        const now = new Date();
+        const nextEntry = {
+            user: userId,
+            name: req.user?.userName || attributionLabel,
+            avatar: req.user?.profilepic || '',
+            sector: reposterSector,
+            role: req.user?.role || 'user',
+            comment: repostNote,
+            createdAt: now,
         };
+
+        const updatedRoot = await Post.findByIdAndUpdate(
+            rootPost._id,
+            {
+                $addToSet: { repostedBy: userId },
+                $push: { repostEntries: nextEntry },
+                $set: { lastActivityAt: now },
+            },
+            { returnDocument: 'after' }
+        );
+
+        if (updatedRoot) {
+            updatedRoot.repostCount = Math.max(
+                updatedRoot.repostEntries?.length || 0,
+                updatedRoot.repostedBy?.length || 0
+            );
+            await updatedRoot.save();
+        }
+
+        const hydratedRoot = updatedRoot?.toObject ? updatedRoot.toObject() : updatedRoot || rootPost;
+        await hydratePostsCommentAvatars(hydratedRoot);
 
         emitSecurityAudit({
             eventType: 'POST_REPOSTED',
@@ -1384,9 +1478,9 @@ export const repostPost = async (req, res) => {
         return res.status(201).json({
             success: true,
             message: 'Bulletin reposted successfully.',
-            repost: populatedRepost,
+            post: hydratedRoot,
             rootPostId: String(rootPost._id),
-            repostCount: updatedRoot?.repostCount ?? (rootPost.repostCount || 0) + 1,
+            repostCount: hydratedRoot?.repostCount ?? 1,
         });
     } catch (err) {
         return res.status(500).json({ success: false, message: err.message });
@@ -1455,11 +1549,18 @@ export const deleteRepost = async (req, res) => {
                 rootPost.repostedBy = (rootPost.repostedBy || []).filter(
                     (id) => String(id) !== ownerToPull
                 );
+                rootPost.repostEntries = (rootPost.repostEntries || []).filter(
+                    (entry) => String(entry?.user) !== ownerToPull
+                );
                 const remainingReposts = await Post.countDocuments({
                     isRepost: true,
                     originalPostId: rootPost._id,
                 });
-                rootPost.repostCount = Math.max(remainingReposts, rootPost.repostedBy.length);
+                rootPost.repostCount = Math.max(
+                    remainingReposts,
+                    rootPost.repostEntries.length,
+                    rootPost.repostedBy.length
+                );
                 updatedRoot = await rootPost.save();
             }
         }
@@ -1561,6 +1662,96 @@ export const togglePinPost = async (req, res) => {
             success: true,
             message: nextPinned ? 'Notice pinned to top of municipal feed.' : 'Notice unpinned.',
             post,
+        });
+    } catch (err) {
+        return res.status(500).json({ success: false, message: err.message });
+    }
+};
+
+/**
+ * PATCH /api/posts/:id/archive (and /baseApi/PostRouter/:id/archive)
+ * Archives or restores an official bulletin while preserving it for institutional records.
+ */
+export const toggleArchivePost = async (req, res) => {
+    try {
+        const post = await Post.findById(req.params.id);
+        if (!post) {
+            return res.status(404).json({ success: false, message: 'Bulletin not found.' });
+        }
+
+        const nextArchived =
+            typeof req.body?.isArchived === 'boolean' ? req.body.isArchived : !post.isArchived;
+
+        post.isArchived = nextArchived;
+        post.archivedAt = nextArchived ? new Date() : null;
+        if (nextArchived) {
+            post.isPinned = false;
+            post.pinnedAt = null;
+        }
+        await post.save();
+
+        return res.status(200).json({
+            success: true,
+            message: nextArchived ? 'Bulletin moved to Official Archive.' : 'Bulletin restored to active feed.',
+            post,
+        });
+    } catch (err) {
+        return res.status(500).json({ success: false, message: err.message });
+    }
+};
+
+/**
+ * GET /api/posts/activity/me (and /baseApi/PostRouter/activity/me)
+ * Returns the authenticated user's authored posts, saved bulletins, reposts, likes, and sector archive.
+ */
+export const getUserActivity = async (req, res) => {
+    try {
+        const userId = req.user?.id || req.user?._id;
+        if (!userId) {
+            return res.status(401).json({ success: false, message: 'Authentication required.' });
+        }
+        const userIdStr = String(userId);
+        const userDoc = await UserModel.findById(userId).select('savedPosts role sector').lean();
+        const savedIds = Array.isArray(userDoc?.savedPosts) ? userDoc.savedPosts : [];
+
+        const isSuperAdmin = req.user?.role === 'superadmin';
+        const isSectorAdmin = req.user?.role === 'admin';
+        const userSector = req.user?.sector || userDoc?.sector || '';
+
+        const archiveFilter = isSuperAdmin
+            ? { isArchived: true, isRepost: { $ne: true } }
+            : isSectorAdmin && userSector
+                ? { isArchived: true, isRepost: { $ne: true }, sector: userSector }
+                : null;
+
+        const [myPosts, savedPosts, repostedPosts, likedPosts, archivedPosts] = await Promise.all([
+            Post.find({ userId: userIdStr, isRepost: { $ne: true }, isArchived: { $ne: true } })
+                .sort({ createdAt: -1 })
+                .lean(),
+            savedIds.length > 0
+                ? Post.find({ _id: { $in: savedIds }, isRepost: { $ne: true } }).sort({ createdAt: -1 }).lean()
+                : Promise.resolve([]),
+            Post.find({
+                isRepost: { $ne: true },
+                $or: [{ repostedBy: userId }, { 'repostEntries.user': userId }],
+            })
+                .sort({ lastActivityAt: -1, createdAt: -1 })
+                .lean(),
+            Post.find({ likes: userIdStr, isRepost: { $ne: true } })
+                .sort({ createdAt: -1 })
+                .lean(),
+            archiveFilter ? Post.find(archiveFilter).sort({ archivedAt: -1, createdAt: -1 }).lean() : Promise.resolve([]),
+        ]);
+
+        await hydratePostsCommentAvatars([...myPosts, ...savedPosts, ...repostedPosts, ...likedPosts, ...archivedPosts]);
+
+        return res.status(200).json({
+            success: true,
+            posts: myPosts,
+            saved: savedPosts,
+            reposts: repostedPosts,
+            likes: likedPosts,
+            archived: archivedPosts,
         });
     } catch (err) {
         return res.status(500).json({ success: false, message: err.message });

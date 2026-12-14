@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
 import {
   HiTrophy,
   HiStar,
@@ -18,6 +19,7 @@ import { useRBAC } from './withRBAC';
 import PaginatedListContainer from './PaginatedListContainer';
 
 export default function MSRIPanel() {
+  const { t } = useTranslation();
   const { isSuperAdmin } = useRBAC();
   const { data: boardData, isLoading, isFetching, refetch } = useLeaderboardQuery();
   const { data: ratings = [], isFetching: ratingsFetching, refetch: refetchRatings } = useRatingsQuery();
@@ -62,11 +64,11 @@ export default function MSRIPanel() {
         <div>
           <div className="flex items-center gap-2 text-amber-400 text-xs font-bold uppercase tracking-wider mb-1">
             <HiTrophy className="w-4 h-4" />
-            <span>Municipal Sector Rating Index (MSRI)</span>
+            <span>{t('msri.badge')}</span>
           </div>
-          <h1 className="text-xl font-bold text-white">Sector Performance Leaderboard</h1>
+          <h1 className="text-xl font-bold text-white">{t('msri.title')}</h1>
           <p className="text-xs text-slate-400 mt-1">
-            Public accountability engine ranking sectors by verified citizen star ratings, ticket resolution velocity, and AI sentiment indexing.
+            {t('msri.subtitle')}
           </p>
         </div>
 
@@ -81,7 +83,7 @@ export default function MSRIPanel() {
           className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-white cursor-pointer self-start sm:self-auto disabled:opacity-60 disabled:brightness-75 transition"
         >
           <HiArrowPath className={`w-4 h-4 ${isFetching || ratingsFetching ? 'animate-spin' : ''}`} />
-          <span>{isFetching || ratingsFetching ? 'Refreshing...' : 'Refresh Index'}</span>
+          <span>{isFetching || ratingsFetching ? t('tickets.refreshing') : t('msri.refreshIndex')}</span>
         </button>
       </div>
 
@@ -96,8 +98,8 @@ export default function MSRIPanel() {
         items={leaderboard}
         pageSize={10}
         loading={isLoading}
-        loadingText="Computing MSRI sector rankings..."
-        emptyTitle="No MSRI sector metrics recorded yet."
+        loadingText={t('msri.loading')}
+        emptyTitle={t('msri.empty')}
         containerClassName="bg-slate-900/70 border border-slate-800 rounded-2xl overflow-hidden shadow-xl"
         renderMobile={(pageRows, { startIndex }) =>
           pageRows.map((row, idx) => (
@@ -136,12 +138,12 @@ export default function MSRIPanel() {
           <table className="w-full table-fixed text-left text-xs border-collapse">
             <thead className="bg-slate-950/80 text-slate-400 uppercase text-[10px]">
               <tr>
-                <th className="w-[8%] px-3 py-3">Rank</th>
-                <th className="w-[30%] px-3 py-3">Sector</th>
-                <th className="w-[14%] px-3 py-3">MSRI Score</th>
-                <th className="w-[15%] px-3 py-3">Citizen Stars</th>
-                <th className="w-[21%] px-3 py-3">Resolution Velocity</th>
-                <th className="w-[12%] px-3 py-3 text-right">AI Sentiment</th>
+                <th className="w-[8%] px-3 py-3">{t('msri.rank')}</th>
+                <th className="w-[30%] px-3 py-3">{t('msri.sector')}</th>
+                <th className="w-[14%] px-3 py-3">{t('msri.msriScore')}</th>
+                <th className="w-[15%] px-3 py-3">{t('msri.citizenStars')}</th>
+                <th className="w-[21%] px-3 py-3">{t('msri.resolutionVelocity')}</th>
+                <th className="w-[12%] px-3 py-3 text-right">{t('msri.aiSentiment')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-800/70">

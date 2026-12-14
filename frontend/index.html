@@ -35,11 +35,12 @@
           root.classList.remove('dark', 'light');
           root.classList.add(theme);
           root.setAttribute('data-theme', theme);
+          root.style.backgroundColor = theme === 'dark' ? '#020617' : '#f8fafc';
         } catch (e) {}
       })();
     </script>
   </head>
-  <body>
+  <body class="bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100">
     <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>

@@ -1,13 +1,91 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useSelector, useDispatch } from 'react-redux';
-import { User, Mail, Shield, Calendar, Edit3, Lock, X, Upload, CheckCircle2, AlertCircle } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+import { User, Mail, Shield, Calendar, Edit3, Lock, X, Upload, CheckCircle2, AlertCircle, Bookmark, Repeat2, Heart, Archive, FileText, RotateCcw } from 'lucide-react';
 import { clearErrors, updateFail, updateSuccess } from '@/redux/user/userSlice';
 import BackButton from '@/components/BackButton';
 import { resolveMediaUrl } from '@/utils/media';
 
 const Profile = ({ embedded = false } = {}) => {
+    const { t } = useTranslation();
+    const navigate = useNavigate();
     const { currentUser, updateError } = useSelector((state) => state.user);
     const dispatch = useDispatch();
+    const activitySectionRef = useRef(null);
+
+    const canViewArchive = currentUser?.role === 'superadmin' || currentUser?.role === 'admin';
+    const [activityTab, setActivityTab] = useState('posts');
+    const [activityData, setActivityData] = useState({
+        posts: [],
+        saved: [],
+        reposts: [],
+        likes: [],
+        archived: [],
+    });
+    const [activityLoading, setActivityLoading] = useState(false);
+
+    const fetchActivity = useCallback(async () => {
+        if (!currentUser?._id && !currentUser?.id) return;
+        setActivityLoading(true);
+        try {
+            const res = await fetch('/api/posts/activity/me', { credentials: 'include' });
+            const data = await res.json();
+            if (res.ok && data.success) {
+                setActivityData({
+                    posts: Array.isArray(data.posts) ? data.posts : [],
+                    saved: Array.isArray(data.saved) ? data.saved : [],
+                    reposts: Array.isArray(data.reposts) ? data.reposts : [],
+                    likes: Array.isArray(data.likes) ? data.likes : [],
+                    archived: Array.isArray(data.archived) ? data.archived : [],
+                });
+            }
+        } catch {
+            // ignore network errors
+        } finally {
+            setActivityLoading(false);
+        }
+    }, [currentUser?._id, currentUser?.id]);
+
+    useEffect(() => {
+        fetchActivity();
+    }, [fetchActivity]);
+
+    const handleUndoRepost = async (postId) => {
+        try {
+            const res = await fetch(`/api/posts/${postId}/repost`, {
+                method: 'DELETE',
+                credentials: 'include',
+            });
+            if (res.ok) {
+                setActivityData((prev) => ({
+                    ...prev,
+                    reposts: prev.reposts.filter((p) => String(p._id) !== String(postId)),
+                }));
+            }
+        } catch {
+            // ignore errors
+        }
+    };
+
+    const handleRestoreArchived = async (postId) => {
+        try {
+            const res = await fetch(`/api/posts/${postId}/archive`, {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                credentials: 'include',
+                body: JSON.stringify({ isArchived: false }),
+            });
+            if (res.ok) {
+                setActivityData((prev) => ({
+                    ...prev,
+                    archived: prev.archived.filter((p) => String(p._id) !== String(postId)),
+                }));
+            }
+        } catch {
+            // ignore errors
+        }
+    };
 
     const [editeProfile, setEditeProfile] = useState(false);
     const [changePassword, setChangePassword] = useState(false);
@@ -51,7 +129,7 @@ const Profile = ({ embedded = false } = {}) => {
     if (!currentUser) {
         return (
             <div className="bg-slate-50 dark:bg-slate-950 w-full min-h-screen flex justify-center items-center text-slate-900 dark:text-slate-100">
-                <div className="text-sm text-slate-500 dark:text-slate-400">Loading profile...</div>
+                <div className="text-sm text-slate-500 dark:text-slate-400">{t('profile.loading')}</div>
             </div>
         );
     }
@@ -166,7 +244,7 @@ const Profile = ({ embedded = false } = {}) => {
                                 className="w-[72px] h-[72px] sm:w-19 sm:h-19 rounded-2xl object-cover border-2 border-indigo-500/50 shadow-lg bg-slate-950"
                             />
                         ) : (
-                            <div className="w-[72px] h-[72px] sm:w-19 sm:h-19 rounded-2xl flex items-center justify-center text-xl sm:text-2xl font-bold text-indigo-400 border-2 border-indigo-500/50 shadow-lg bg-slate-950">
+                            <div className="w-[72px] h-[72px] sm:w-19 sm:h-19 rounded-2xl flex items-center justify-center text-center leading-none select-none text-xl sm:text-2xl font-bold text-indigo-400 border-2 border-indigo-500/50 shadow-lg bg-slate-950">
                                 {currentUser.userName ? currentUser.userName.charAt(0).toUpperCase() : '?'}
                             </div>
                         )}
@@ -177,7 +255,7 @@ const Profile = ({ embedded = false } = {}) => {
                         <div className="flex flex-wrap items-center justify-center md:justify-start gap-1.5 sm:gap-2 max-w-full">
                             <h1 className="text-lg sm:text-xl font-bold text-white tracking-wide break-words max-w-full">{currentUser.userName}</h1>
                             <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">
-                                {currentUser.role === 'user' ? 'Verified Citizen' : 'Municipal Personnel'}
+                                {currentUser.role === 'user' ? t('profile.verifiedCitizen') : t('profile.municipalPersonnel')}
                             </span>
                             <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider border ${currentUser.status === 'approved'
                                     ? 'bg-emerald-950/90 text-emerald-300 border-emerald-500/40'
@@ -188,7 +266,15 @@ const Profile = ({ embedded = false } = {}) => {
                                 <span className={`w-1.5 h-1.5 rounded-full ${currentUser.status === 'approved' ? 'bg-emerald-400' :
                                         currentUser.status === 'pending' ? 'bg-amber-400' : 'bg-rose-400'
                                     }`} />
-                                <span>{currentUser.status}</span>
+                                <span>
+                                    {currentUser.status === 'pending'
+                                        ? t('settings.statusPending')
+                                        : currentUser.status === 'approved'
+                                            ? t('settings.statusApproved')
+                                            : currentUser.status === 'rejected'
+                                                ? t('settings.statusRejected')
+                                                : currentUser.status}
+                                </span>
                             </span>
                         </div>
                         <p className="text-xs text-slate-400 break-all max-w-full">{currentUser.email}</p>
@@ -210,7 +296,7 @@ const Profile = ({ embedded = false } = {}) => {
                             className="w-full sm:w-auto px-4 py-2.5 sm:py-2 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold rounded-xl transition shadow-md cursor-pointer flex items-center justify-center gap-2"
                         >
                             <Edit3 className="w-3.5 h-3.5 shrink-0" />
-                            <span>{editeProfile ? 'Close Edit' : 'Edit Profile'}</span>
+                            <span>{editeProfile ? t('profile.closeEdit') : t('profile.editProfile')}</span>
                         </button>
 
                         <button
@@ -224,8 +310,22 @@ const Profile = ({ embedded = false } = {}) => {
                             className="w-full sm:w-auto px-4 py-2.5 sm:py-2 bg-slate-950 hover:bg-slate-800 text-slate-300 text-xs font-semibold rounded-xl border border-slate-800 transition cursor-pointer flex items-center justify-center gap-2"
                         >
                             <Lock className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                            <span>{changePassword ? 'Close Password' : 'Change Password'}</span>
+                            <span>{changePassword ? t('profile.closePassword') : t('profile.changePassword')}</span>
                         </button>
+
+                        {canViewArchive && (
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    setActivityTab('archived');
+                                    activitySectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                                }}
+                                className="w-full sm:w-auto px-4 py-2.5 sm:py-2 bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 text-xs font-semibold rounded-xl border border-amber-500/30 transition cursor-pointer flex items-center justify-center gap-2"
+                            >
+                                <Archive className="w-3.5 h-3.5 shrink-0" />
+                                <span>{t('profile.viewArchive')}</span>
+                            </button>
+                        )}
                     </div>
                 </div>
 
@@ -234,7 +334,7 @@ const Profile = ({ embedded = false } = {}) => {
                     <div className="flex flex-col gap-1 p-3.5 rounded-xl bg-slate-950/60 border border-slate-800/70">
                         <div className="flex items-center gap-1.5 text-[11px] text-slate-400 font-medium">
                             <Shield className="w-3.5 h-3.5 text-indigo-400" />
-                            <span>Authority Tier</span>
+                            <span>{t('profile.authorityTier')}</span>
                         </div>
                         <p className="text-sm font-semibold text-slate-200 capitalize">{currentUser.role}</p>
                     </div>
@@ -242,19 +342,19 @@ const Profile = ({ embedded = false } = {}) => {
                     <div className="flex flex-col gap-1 p-3.5 rounded-xl bg-slate-950/60 border border-slate-800/70">
                         <div className="flex items-center gap-1.5 text-[11px] text-slate-400 font-medium">
                             <Mail className="w-3.5 h-3.5 text-indigo-400" />
-                            <span>Account Class</span>
+                            <span>{t('profile.accountClass')}</span>
                         </div>
                         <p className="text-sm font-semibold text-slate-200">
                             {currentUser.accountClass === 'MUNICIPAL_PERSONNEL' || currentUser.role !== 'user'
-                                ? 'Municipal Personnel'
-                                : 'Verified Citizen'}
+                                ? t('profile.municipalPersonnel')
+                                : t('profile.verifiedCitizen')}
                         </p>
                     </div>
 
                     <div className="flex flex-col gap-1 p-3.5 rounded-xl bg-slate-950/60 border border-slate-800/70">
                         <div className="flex items-center gap-1.5 text-[11px] text-slate-400 font-medium">
                             <Calendar className="w-3.5 h-3.5 text-indigo-400" />
-                            <span>Member Since</span>
+                            <span>{t('profile.memberSince')}</span>
                         </div>
                         <p className="text-sm font-semibold text-slate-200">
                             {currentUser.createdAt ? new Date(currentUser.createdAt).toLocaleDateString() : 'N/A'}
@@ -266,7 +366,7 @@ const Profile = ({ embedded = false } = {}) => {
                 {editeProfile && (
                     <form onSubmit={handleUpdateProfile} className="w-full bg-slate-950/80 border border-slate-800 p-4 rounded-xl space-y-4">
                         <div className="flex justify-between items-center">
-                            <h2 className="text-sm font-semibold text-white">Edit Profile Details</h2>
+                            <h2 className="text-sm font-semibold text-white">{t('profile.editDetails')}</h2>
                             <button type="button" onClick={() => setEditeProfile(false)} className="text-slate-400 hover:text-white">
                                 <X className="w-4 h-4" />
                             </button>
@@ -274,7 +374,7 @@ const Profile = ({ embedded = false } = {}) => {
 
                         {/* Username Input */}
                         <div className="flex flex-col gap-1.5">
-                            <label className="text-xs text-slate-400 font-medium">Username</label>
+                            <label className="text-xs text-slate-400 font-medium">{t('profile.username')}</label>
                             <input
                                 type="text"
                                 name="userName"
@@ -287,7 +387,7 @@ const Profile = ({ embedded = false } = {}) => {
 
                         {/* Email Input */}
                         <div className="flex flex-col gap-1.5">
-                            <label className="text-xs text-slate-400 font-medium">Email Address</label>
+                            <label className="text-xs text-slate-400 font-medium">{t('profile.emailAddress')}</label>
                             <input
                                 type="email"
                                 name="email"
@@ -300,11 +400,11 @@ const Profile = ({ embedded = false } = {}) => {
 
                         {/* File Manager Upload Input */}
                         <div className="flex flex-col gap-1.5">
-                            <label className="text-xs text-slate-400 font-medium">Profile Picture (From Device)</label>
+                            <label className="text-xs text-slate-400 font-medium">{t('profile.profilePicture')}</label>
                             <div className="flex items-center gap-2">
                                 <label className="w-full flex items-center justify-center gap-2 bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-sm text-slate-300 hover:bg-slate-800 cursor-pointer transition">
                                     <Upload className="w-4 h-4 text-indigo-400" />
-                                    <span className="truncate">{profileImageFile ? profileImageFile.name : "Choose file..."}</span>
+                                    <span className="truncate">{profileImageFile ? profileImageFile.name : t('profile.chooseFile')}</span>
                                     <input
                                         type="file"
                                         accept="image/*"
@@ -411,6 +511,114 @@ const Profile = ({ embedded = false } = {}) => {
                         )}
                     </form>
                 )}
+
+                {/* Activity & Archive Horizontal Icon Tabs */}
+                <div ref={activitySectionRef} className="pt-2 border-t border-slate-800 space-y-4">
+                    <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar border-b border-slate-800 pb-2">
+                        {[
+                            { id: 'posts', label: t('profile.tabPosts'), icon: FileText, count: activityData.posts.length },
+                            { id: 'saved', label: t('profile.tabSaved'), icon: Bookmark, count: activityData.saved.length },
+                            { id: 'reposts', label: t('profile.tabReposts'), icon: Repeat2, count: activityData.reposts.length },
+                            { id: 'likes', label: t('profile.tabLikes'), icon: Heart, count: activityData.likes.length },
+                            ...(canViewArchive
+                                ? [{ id: 'archived', label: t('profile.tabArchived'), icon: Archive, count: activityData.archived.length }]
+                                : []),
+                        ].map((tabItem) => {
+                            const TabIcon = tabItem.icon;
+                            const isActive = activityTab === tabItem.id;
+                            return (
+                                <button
+                                    key={tabItem.id}
+                                    type="button"
+                                    onClick={() => setActivityTab(tabItem.id)}
+                                    className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold transition whitespace-nowrap cursor-pointer shrink-0 ${
+                                        isActive
+                                            ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/20'
+                                            : 'bg-slate-950/60 text-slate-400 hover:text-white border border-slate-800'
+                                    }`}
+                                >
+                                    <TabIcon className="w-3.5 h-3.5 shrink-0" />
+                                    <span>{tabItem.label}</span>
+                                    <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-mono ${isActive ? 'bg-white/20 text-white' : 'bg-slate-800 text-slate-300'}`}>
+                                        {tabItem.count}
+                                    </span>
+                                </button>
+                            );
+                        })}
+                    </div>
+
+                    {activityLoading ? (
+                        <div className="py-8 text-center text-xs text-slate-400">{t('common.loading')}</div>
+                    ) : (() => {
+                        const items = activityData[activityTab] || [];
+                        if (items.length === 0) {
+                            const emptyKey =
+                                activityTab === 'saved'
+                                    ? 'profile.emptySaved'
+                                    : activityTab === 'reposts'
+                                        ? 'profile.emptyReposts'
+                                        : activityTab === 'likes'
+                                            ? 'profile.emptyLikes'
+                                            : activityTab === 'archived'
+                                                ? 'profile.emptyArchived'
+                                                : 'profile.emptyPosts';
+                            return (
+                                <div className="py-8 text-center text-xs text-slate-500 italic bg-slate-950/50 rounded-xl border border-slate-800/70">
+                                    {t(emptyKey)}
+                                </div>
+                            );
+                        }
+                        return (
+                            <div className="space-y-2.5 max-h-96 overflow-y-auto pr-1">
+                                {items.map((item) => (
+                                    <div
+                                        key={item._id}
+                                        className="p-3.5 rounded-xl bg-slate-950/70 border border-slate-800 hover:border-indigo-500/40 transition flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                                    >
+                                        <button
+                                            type="button"
+                                            onClick={() => navigate(`/posts/${item._id}`)}
+                                            className="text-left min-w-0 flex-1 space-y-1 cursor-pointer"
+                                        >
+                                            <div className="flex items-center gap-2 flex-wrap">
+                                                <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-400">
+                                                    {item.sector}
+                                                </span>
+                                                <span className="text-[10px] text-slate-500 font-mono">
+                                                    {item.createdAt ? new Date(item.createdAt).toLocaleDateString() : ''}
+                                                </span>
+                                            </div>
+                                            <p className="text-xs font-bold text-white truncate">{item.title}</p>
+                                            <p className="text-[11px] text-slate-400 line-clamp-1">{item.content}</p>
+                                        </button>
+
+                                        {activityTab === 'reposts' && (
+                                            <button
+                                                type="button"
+                                                onClick={() => handleUndoRepost(item._id)}
+                                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-300 text-[11px] font-semibold cursor-pointer shrink-0"
+                                            >
+                                                <RotateCcw className="w-3.5 h-3.5" />
+                                                <span>{t('profile.undoRepost')}</span>
+                                            </button>
+                                        )}
+
+                                        {activityTab === 'archived' && canViewArchive && (
+                                            <button
+                                                type="button"
+                                                onClick={() => handleRestoreArchived(item._id)}
+                                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 text-emerald-300 text-[11px] font-semibold cursor-pointer shrink-0"
+                                            >
+                                                <RotateCcw className="w-3.5 h-3.5" />
+                                                <span>{t('post.restorePost')}</span>
+                                            </button>
+                                        )}
+                                    </div>
+                                ))}
+                            </div>
+                        );
+                    })()}
+                </div>
 
             </div>
         </div>

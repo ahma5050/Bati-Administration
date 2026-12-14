@@ -103,6 +103,31 @@ const postSchema = new mongoose.Schema(
                 ref: 'UserModel',
             },
         ],
+        repostEntries: [
+            {
+                user: { type: mongoose.Schema.Types.ObjectId, ref: 'UserModel', required: true },
+                name: { type: String, default: '' },
+                avatar: { type: String, default: '' },
+                sector: { type: String, default: '' },
+                role: { type: String, default: 'user' },
+                comment: { type: String, default: '', trim: true },
+                createdAt: { type: Date, default: Date.now },
+            },
+        ],
+        lastActivityAt: {
+            type: Date,
+            default: Date.now,
+            index: true,
+        },
+        isArchived: {
+            type: Boolean,
+            default: false,
+            index: true,
+        },
+        archivedAt: {
+            type: Date,
+            default: null,
+        },
         reposter: {
             userId: { type: String, default: '' },
             name: { type: String, default: '' },
@@ -198,7 +223,7 @@ const postSchema = new mongoose.Schema(
 );
 
 postSchema.index({ createdAt: -1 });
-postSchema.index({ isPinned: -1, createdAt: -1 });
+postSchema.index({ isPinned: -1, pinnedAt: -1, lastActivityAt: -1, createdAt: -1 });
 postSchema.index({ sector: 1, createdAt: -1 });
 postSchema.index({ sectorId: 1, createdAt: -1 });
 

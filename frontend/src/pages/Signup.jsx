@@ -236,8 +236,10 @@ import { clearErrors, signupStart, signupFail, signupSuccess } from '@/redux/use
 import GoogleAuth from '@/components/GoogleAuth';
 import BackButton from '@/components/BackButton';
 import { useTheme } from '@/context/ThemeContext';
+import { useTranslation } from 'react-i18next';
 
 const Signup = () => {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const location = useLocation();
   const { theme, toggleTheme } = useTheme();
@@ -275,13 +277,13 @@ const Signup = () => {
     setErrorMessage(null);
 
     if (formData.password !== formData.ConfirPassword) {
-      return setErrorMessage('The passwords do not match.');
+      return setErrorMessage(t('auth.passwordsMismatch'));
     }
     if (!formData.termsAccepted) {
-      return setErrorMessage('You should accept the agreement.');
+      return setErrorMessage(t('auth.acceptAgreement'));
     }
     if (!formData.userName || !formData.email || !formData.password || !formData.ConfirPassword) {
-      return setErrorMessage('All fields are required.');
+      return setErrorMessage(t('auth.allFieldsRequired'));
     }
 
     try {
@@ -345,13 +347,13 @@ const Signup = () => {
           <div className='flex items-center justify-center w-12 h-12 rounded-xl bg-indigo-600/20 border border-indigo-500/30 text-indigo-400 mb-3 shadow-inner'>
             <Building2 className='w-6 h-6' />
           </div>
-          <h1 className='text-xl font-bold text-white tracking-wide'>Create an Account</h1>
-          <p className='text-xs text-slate-400 mt-1'>Create a citizen account for Bati City Administration Portal</p>
+          <h1 className='text-xl font-bold text-white tracking-wide'>{t('auth.signUpTitle')}</h1>
+          <p className='text-xs text-slate-400 mt-1'>{t('auth.signUpSubtitle')}</p>
         </div>
 
         {redirectTarget !== '/' && (
           <div className='w-full px-3.5 py-2.5 rounded-xl bg-indigo-500/10 border border-indigo-500/30 text-[11px] text-indigo-200 text-center'>
-            Create your account to react, comment, save, and return directly to the shared bulletin.
+            {t('auth.redirectHint')}
           </div>
         )}
 
@@ -362,7 +364,7 @@ const Signup = () => {
 
             {/* UserName Field */}
             <div className='flex flex-col gap-1'>
-              <label className='text-xs font-semibold text-slate-300'>UserName</label>
+              <label className='text-xs font-semibold text-slate-300'>{t('auth.userName')}</label>
               <div className='relative flex items-center'>
                 <User className='absolute left-3 w-4 h-4 text-slate-500' />
                 <input
@@ -371,7 +373,7 @@ const Signup = () => {
                   name='userName'
                   value={formData.userName}
                   onChange={ChangeHandller}
-                  placeholder='Enter your full name'
+                  placeholder={t('auth.enterFullName')}
                   className='w-full bg-slate-900 border border-slate-700 rounded-lg pl-10 pr-3 py-2 text-sm text-white focus:outline-none focus:border-indigo-500'
                 />
               </div>
@@ -379,7 +381,7 @@ const Signup = () => {
 
             {/* Email Field */}
             <div className='flex flex-col gap-1'>
-              <label className='text-xs font-semibold text-slate-300'>Email</label>
+              <label className='text-xs font-semibold text-slate-300'>{t('auth.email')}</label>
               <div className='relative flex items-center'>
                 <Mail className='absolute left-3 w-4 h-4 text-slate-500' />
                 <input
@@ -396,7 +398,7 @@ const Signup = () => {
 
             {/* Password Field */}
             <div className='flex flex-col gap-1'>
-              <label className='text-xs font-semibold text-slate-300'>Password</label>
+              <label className='text-xs font-semibold text-slate-300'>{t('auth.password')}</label>
               <div className='relative flex items-center'>
                 <Lock className='absolute left-3 w-4 h-4 text-slate-500' />
                 <input
@@ -413,14 +415,14 @@ const Signup = () => {
                   onClick={() => setShowPassword(!showPassword)}
                   className='absolute right-3 text-xs text-indigo-400 hover:text-indigo-300 font-medium focus:outline-none cursor-pointer'
                 >
-                  {showPassword ? 'Hide' : 'Show'}
+                  {showPassword ? t('auth.hide') : t('auth.show')}
                 </button>
               </div>
             </div>
 
             {/* Confirm Password Field */}
             <div className='flex flex-col gap-1'>
-              <label className='text-xs font-semibold text-slate-300'>Confirm Password</label>
+              <label className='text-xs font-semibold text-slate-300'>{t('auth.confirmPassword')}</label>
               <div className='relative flex items-center'>
                 <Lock className='absolute left-3 w-4 h-4 text-slate-500' />
                 <input
@@ -448,7 +450,7 @@ const Signup = () => {
                 onChange={ChangeHandller}
                 className='rounded bg-slate-900 border-slate-700 accent-indigo-600 cursor-pointer'
               />
-              <label htmlFor='checkbox' className='cursor-pointer'>I agree to the Terms of Service and Privacy Policy.</label>
+              <label htmlFor='checkbox' className='cursor-pointer'>{t('auth.agreeTerms')}</label>
             </div>
 
             <button
@@ -456,7 +458,7 @@ const Signup = () => {
               type="submit"
               disabled={loading}
             >
-              {loading ? 'Loading...' : 'Create Account'}
+              {loading ? t('common.loading') : t('auth.signUpButton')}
             </button>
             <GoogleAuth redirectTo={redirectTarget} />
 
@@ -467,7 +469,7 @@ const Signup = () => {
             )}
 
             <div className='text-center text-xs text-slate-400 mt-2'>
-              Already have an account?{' '}
+              {t('auth.haveAccount')}{' '}
               <Link
                 to={
                   redirectTarget !== '/'
@@ -477,7 +479,7 @@ const Signup = () => {
                 onClick={() => dispatch(clearErrors())}
                 className='text-indigo-400 font-medium hover:underline'
               >
-                Sign In
+                {t('auth.signInButton')}
               </Link>
             </div>
           </div>

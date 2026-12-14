@@ -4,6 +4,7 @@ import { useSelector } from 'react-redux';
 import { useTheme } from '@/context/ThemeContext';
 import { getSectorOperatingStatus } from '@/lib/sectors';
 import { resolveMediaUrl } from '@/utils/media';
+import { useTranslation } from 'react-i18next';
 import Box from '@mui/material/Box';
 import { BarChart } from '@mui/x-charts/BarChart';
 import { LineChart } from '@mui/x-charts/LineChart';
@@ -30,16 +31,17 @@ import {
   HiTrophy
 } from 'react-icons/hi2';
 
-const GRAPH_TABS = [
-  { id: 'engagement', label: 'Civic Engagement', chartType: 'Horizontal Bar' },
-  { id: 'tickets', label: 'Civic Tickets', chartType: 'Line Graph' },
-  { id: 'msri', label: 'MSRI Leaderboard', chartType: 'Grouped Comparison' },
-  { id: 'stories', label: 'Stories & Media', chartType: 'Donut Chart' },
-  { id: 'sectors', label: 'Sectors & Reach', chartType: 'Vertical Bar' }
-];
-
 const Dash = () => {
+  const { t } = useTranslation();
   const navigate = useNavigate();
+
+  const GRAPH_TABS = [
+    { id: 'engagement', label: t('sidebar.dashboard'), chartType: 'Horizontal Bar' },
+    { id: 'tickets', label: t('nav.civicTickets'), chartType: 'Line Graph' },
+    { id: 'msri', label: t('sidebar.msri'), chartType: 'Grouped Comparison' },
+    { id: 'stories', label: t('sidebar.stories'), chartType: 'Donut Chart' },
+    { id: 'sectors', label: t('sidebar.sectorsRegistry'), chartType: 'Vertical Bar' }
+  ];
   const { isDark } = useTheme();
   const axisPrimaryFill = isDark ? '#cbd5e1' : '#334155';
   const axisSecondaryFill = isDark ? '#94a3b8' : '#475569';
@@ -148,8 +150,8 @@ const Dash = () => {
 
       const sectorStaffPromise = isAdmin
         ? fetch('/api/sector-staff', { credentials: 'include' })
-            .then((res) => (res.ok ? res.json() : null))
-            .catch(() => null)
+          .then((res) => (res.ok ? res.json() : null))
+          .catch(() => null)
         : Promise.resolve(null);
 
       const [
@@ -181,10 +183,10 @@ const Dash = () => {
       const rawTicketsList = ticketsData?.tickets || [];
       const ticketsList = isSectorScoped
         ? rawTicketsList.filter(
-            (t) =>
-              (currentUser?.sectorID && String(t.targetSectorID) === String(currentUser.sectorID)) ||
-              String(t.sectorName || '').trim().toLowerCase() === normalizedUserSector
-          )
+          (t) =>
+            (currentUser?.sectorID && String(t.targetSectorID) === String(currentUser.sectorID)) ||
+            String(t.sectorName || '').trim().toLowerCase() === normalizedUserSector
+        )
         : rawTicketsList;
 
       const openTicketsCount = ticketsList.filter((t) => t.status === 'Open' || t.status === 'Escalated').length;
@@ -200,16 +202,16 @@ const Dash = () => {
 
       const mySectorPosts = isSectorScoped
         ? postsList.filter(
-            (p) => String(p.sector || '').trim().toLowerCase() === normalizedUserSector
-          )
+          (p) => String(p.sector || '').trim().toLowerCase() === normalizedUserSector
+        )
         : postsList;
       const scopedPosts = isSectorScoped ? mySectorPosts : postsList;
 
       const rawStoriesStats = storyStatsData?.stories || [];
       const storiesListStats = isSectorScoped
         ? rawStoriesStats.filter(
-            (s) => String(s.sector || '').trim().toLowerCase() === normalizedUserSector
-          )
+          (s) => String(s.sector || '').trim().toLowerCase() === normalizedUserSector
+        )
         : rawStoriesStats;
 
       const activeStoriesCount = isSectorScoped
@@ -253,18 +255,18 @@ const Dash = () => {
 
       const mySectorMeta = isSectorScoped
         ? rawSectors.find(
-            (s) =>
-              (currentUser?.sectorID && String(s.sectorID) === String(currentUser.sectorID)) ||
-              String(s.name || '').trim().toLowerCase() === normalizedUserSector
-          ) || null
+          (s) =>
+            (currentUser?.sectorID && String(s.sectorID) === String(currentUser.sectorID)) ||
+            String(s.name || '').trim().toLowerCase() === normalizedUserSector
+        ) || null
         : null;
 
       const mySectorRankIdx = isSectorScoped
         ? msriLeaderboard.findIndex(
-            (r) =>
-              (currentUser?.sectorID && String(r.sectorID) === String(currentUser.sectorID)) ||
-              String(r.sectorName || '').trim().toLowerCase() === normalizedUserSector
-          )
+          (r) =>
+            (currentUser?.sectorID && String(r.sectorID) === String(currentUser.sectorID)) ||
+            String(r.sectorName || '').trim().toLowerCase() === normalizedUserSector
+        )
         : -1;
       const mySectorMsri = mySectorRankIdx >= 0 ? msriLeaderboard[mySectorRankIdx] : null;
       const mySectorRank = mySectorRankIdx >= 0 ? mySectorRankIdx + 1 : null;
@@ -441,11 +443,11 @@ const Dash = () => {
       case 'tickets':
         return {
           kind: 'line',
-          badge: 'Line Graph',
-          title: 'Civic Tickets Resolution Trend',
-          subtitle: 'Aggregated distribution across Open, Active (In Progress), and Resolved tickets',
+          badge: t('dashboard.lineGraph'),
+          title: t('dashboard.ticketsTrendTitle'),
+          subtitle: t('dashboard.ticketsTrendSubtitle'),
           color: '#38bdf8',
-          labels: ['Open Tickets', 'In Progress', 'Resolved', 'Total Tickets'],
+          labels: [t('tickets.status.open'), t('tickets.status.inProgress'), t('tickets.status.resolved'), t('dashboard.ticketsBtn')],
           values: [
             metrics.openTickets,
             metrics.inProgressTickets,
@@ -453,10 +455,10 @@ const Dash = () => {
             metrics.openTickets + metrics.inProgressTickets + metrics.resolvedTickets
           ],
           strip: [
-            { label: 'Open', value: metrics.openTickets, tone: 'text-sky-400' },
-            { label: 'In Progress', value: metrics.inProgressTickets, tone: 'text-amber-300' },
-            { label: 'Resolved', value: metrics.resolvedTickets, tone: 'text-emerald-400' },
-            { label: 'Total', value: metrics.openTickets + metrics.inProgressTickets + metrics.resolvedTickets, tone: 'text-indigo-300' }
+            { label: t('tickets.status.open'), value: metrics.openTickets, tone: 'text-sky-400' },
+            { label: t('tickets.status.inProgress'), value: metrics.inProgressTickets, tone: 'text-amber-300' },
+            { label: t('tickets.status.resolved'), value: metrics.resolvedTickets, tone: 'text-emerald-400' },
+            { label: t('dashboard.ticketsBtn'), value: metrics.openTickets + metrics.inProgressTickets + metrics.resolvedTickets, tone: 'text-indigo-300' }
           ]
         };
       case 'msri': {
@@ -471,16 +473,16 @@ const Dash = () => {
         const avgStars =
           allSectors.length > 0
             ? (
-                allSectors.reduce((acc, s) => acc + (Number(s.avgStars) || 0), 0) /
-                allSectors.length
-              ).toFixed(1)
+              allSectors.reduce((acc, s) => acc + (Number(s.avgStars) || 0), 0) /
+              allSectors.length
+            ).toFixed(1)
             : '0.0';
         const avgVelocity =
           allSectors.length > 0
             ? Math.round(
-                allSectors.reduce((acc, s) => acc + (Number(s.velocityScore) || 0), 0) /
-                  allSectors.length
-              )
+              allSectors.reduce((acc, s) => acc + (Number(s.velocityScore) || 0), 0) /
+              allSectors.length
+            )
             : 0;
         return {
           kind: 'grouped-comparison',
@@ -584,13 +586,13 @@ const Dash = () => {
       default:
         return {
           kind: 'horizontal-bar',
-          badge: 'Horizontal Bar',
+          badge: t('dashboard.horizontalBar'),
           title: isSuperAdmin
-            ? 'Civic Engagement & Comment Dynamics'
-            : 'My Sector Engagement Dynamics',
-          subtitle: 'Horizontal bars comparing post likes, dislikes, comments, comment likes & shares',
+            ? t('dashboard.engagementTitle')
+            : t('dashboard.sectorEngagementTitle'),
+          subtitle: t('dashboard.engagementSubtitle'),
           color: '#6366f1',
-          labels: ['Post Likes', 'Dislikes', 'Comments', 'Comment Likes', 'Shares'],
+          labels: [t('dashboard.postLikes'), t('dashboard.dislikes'), t('dashboard.comments'), t('dashboard.commentLikes'), t('dashboard.shares')],
           values: [
             metrics.totalLikes,
             metrics.totalDislikes,
@@ -600,22 +602,22 @@ const Dash = () => {
           ],
           strip: [
             {
-              label: 'Approval Index',
+              label: t('dashboard.approvalIndex'),
               value: `${measurements.approvalRate}%`,
               tone: 'text-emerald-400'
             },
             {
-              label: 'Comments / Post',
+              label: t('dashboard.commentsPerPost'),
               value: measurements.avgCommentsPerPost,
               tone: 'text-indigo-300'
             },
             {
-              label: 'Likes / Comment',
+              label: t('dashboard.likesPerComment'),
               value: measurements.avgCommentLikesPerComment,
               tone: 'text-pink-300'
             },
             {
-              label: 'Story Like Rate',
+              label: t('dashboard.storyLikeRate'),
               value: `${measurements.storyEngagementRate}%`,
               tone: 'text-amber-300'
             }
@@ -635,7 +637,147 @@ const Dash = () => {
   };
 
   return (
-    <div className="w-full min-w-0 bg-slate-950 p-3 sm:p-4 flex flex-col gap-5 text-white select-none pb-16">
+    <div className="bati-dashboard-motion w-full min-w-0 bg-slate-950 p-3 sm:p-4 flex flex-col gap-5 text-white select-none pb-16">
+      <style>{`
+        /* Bati dashboard entrance: visual-only, scoped, and played once per mount */
+        .bati-dashboard-motion > header,
+        .bati-dashboard-motion > header + div,
+        .bati-dashboard-motion > header + div + div,
+        .bati-dashboard-motion > footer {
+          opacity: 0;
+          animation: bati-rise-in 850ms cubic-bezier(.2,.75,.25,1) forwards;
+          will-change: transform, opacity;
+        }
+
+        .bati-dashboard-motion > header {
+          animation-delay: 80ms;
+        }
+
+        .bati-dashboard-motion > header + div {
+          animation-delay: 190ms;
+        }
+
+        .bati-dashboard-motion > header + div + div {
+          animation-delay: 340ms;
+        }
+
+        .bati-dashboard-motion > footer {
+          animation-delay: 520ms;
+        }
+
+        .bati-dashboard-motion > header::after {
+          content: "";
+          position: absolute;
+          inset: 0;
+          pointer-events: none;
+          border-radius: inherit;
+          background: linear-gradient(105deg, transparent 25%, rgba(129,140,248,.10) 48%, rgba(56,189,248,.08) 54%, transparent 72%);
+          transform: translateX(-120%);
+          animation: bati-sheen 1450ms cubic-bezier(.2,.65,.25,1) 550ms both;
+        }
+
+        .bati-dashboard-motion > header svg path {
+          stroke-dasharray: 1600;
+          stroke-dashoffset: 1600;
+          animation: bati-line-draw 1900ms cubic-bezier(.4,0,.2,1) 350ms forwards;
+        }
+
+        .bati-dashboard-motion > header + div > div {
+          opacity: 0;
+          animation: bati-card-pop 680ms cubic-bezier(.18,.85,.25,1.15) forwards;
+        }
+
+        .bati-dashboard-motion > header + div > div:nth-child(1) { animation-delay: 300ms; }
+        .bati-dashboard-motion > header + div > div:nth-child(2) { animation-delay: 390ms; }
+        .bati-dashboard-motion > header + div > div:nth-child(3) { animation-delay: 480ms; }
+        .bati-dashboard-motion > header + div > div:nth-child(4) { animation-delay: 570ms; }
+        .bati-dashboard-motion > header + div > div:nth-child(5) { animation-delay: 660ms; }
+        .bati-dashboard-motion > header + div > div:nth-child(6) { animation-delay: 750ms; }
+        .bati-dashboard-motion > header + div > div:nth-child(7) { animation-delay: 840ms; }
+
+        .bati-dashboard-motion > header + div > div:hover {
+          transition: transform 240ms ease, border-color 240ms ease, box-shadow 240ms ease;
+          transform: translateY(-4px);
+          box-shadow: 0 12px 28px rgba(15,23,42,.34), 0 0 0 1px rgba(99,102,241,.10);
+        }
+
+        .bati-dashboard-motion > header + div + div > div {
+          animation: bati-panel-arrive 850ms cubic-bezier(.2,.75,.25,1) both;
+          animation-delay: 480ms;
+        }
+
+        .bati-dashboard-motion > header + div + div > div:nth-child(2) {
+          animation-delay: 620ms;
+        }
+
+        .bati-dashboard-motion > header + div + div > div > div[style*="conic-gradient"] {
+          animation: bati-ring-reveal 1250ms cubic-bezier(.2,.7,.25,1) 800ms both;
+        }
+
+        .bati-dashboard-motion button {
+          transition: transform 220ms ease, filter 220ms ease, box-shadow 220ms ease;
+        }
+
+        .bati-dashboard-motion button:hover {
+          filter: brightness(1.12);
+        }
+
+        .bati-dashboard-motion button:active {
+          transform: scale(.97);
+        }
+
+        @keyframes bati-rise-in {
+          from { opacity: 0; transform: translate3d(0, 22px, 0); }
+          to { opacity: 1; transform: translate3d(0, 0, 0); }
+        }
+
+        @keyframes bati-card-pop {
+          0% { opacity: 0; transform: translate3d(0, 24px, 0) scale(.965); }
+          70% { opacity: 1; transform: translate3d(0, -3px, 0) scale(1.008); }
+          100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+        }
+
+        @keyframes bati-panel-arrive {
+          from { opacity: 0; transform: translate3d(0, 18px, 0); }
+          to { opacity: 1; transform: translate3d(0, 0, 0); }
+        }
+
+        @keyframes bati-line-draw {
+          to { stroke-dashoffset: 0; }
+        }
+
+        @keyframes bati-sheen {
+          0% { transform: translateX(-120%); opacity: 0; }
+          15% { opacity: 1; }
+          100% { transform: translateX(120%); opacity: 0; }
+        }
+
+        @keyframes bati-ring-reveal {
+          from { opacity: .45; transform: rotate(-90deg) scale(.78); }
+          to { opacity: 1; transform: rotate(0) scale(1); }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+          .bati-dashboard-motion *,
+          .bati-dashboard-motion *::before,
+          .bati-dashboard-motion *::after {
+            animation-duration: .01ms !important;
+            animation-delay: 0ms !important;
+            animation-iteration-count: 1 !important;
+            scroll-behavior: auto !important;
+            transition-duration: .01ms !important;
+          }
+
+          .bati-dashboard-motion > header,
+          .bati-dashboard-motion > header + div,
+          .bati-dashboard-motion > header + div + div,
+          .bati-dashboard-motion > footer,
+          .bati-dashboard-motion > header + div > div {
+            opacity: 1 !important;
+            transform: none !important;
+          }
+        }
+      `}</style>
       {toastMessage && (
         <div className="fixed top-5 right-5 z-50 flex items-center gap-2 px-4 py-2.5 bg-indigo-50/95 dark:bg-indigo-950/95 backdrop-blur-md border border-indigo-200 dark:border-indigo-500/40 text-indigo-900 dark:text-indigo-200 rounded-2xl shadow-2xl text-xs font-semibold">
           <span>{toastMessage}</span>
@@ -645,7 +787,7 @@ const Dash = () => {
       {storyToDelete && (
         <div
           onClick={() => setStoryToDelete(null)}
-          className="fixed inset-0 z-50 bg-black/80 flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto overscroll-contain"
+          className="fixed inset-0 z-50 bg-white/85 dark:bg-slate-950/85 backdrop-blur-md flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto overscroll-contain"
         >
           <div
             onClick={(e) => e.stopPropagation()}
@@ -683,50 +825,50 @@ const Dash = () => {
       )}
 
 
-{/* Compact Header with Full-Height Full-Width Graph */}
-<header className="relative isolate overflow-hidden min-h-[76px] rounded-xl bg-slate-900 border border-slate-800 shadow-lg">
+      {/* Compact Header with Full-Height Full-Width Graph */}
+      <header className="relative isolate overflow-hidden min-h-[76px] rounded-xl bg-slate-900 border border-slate-800 shadow-lg">
 
-  {/* FULL BACKGROUND GRAPH: starts after identity, fills remaining area */}
-  <div className="absolute inset-y-0 left-[200px] right-0 z-0 pointer-events-none overflow-hidden">
+        {/* FULL BACKGROUND GRAPH: starts after identity, fills remaining area */}
+        <div className="absolute inset-y-0 left-[200px] right-0 z-0 pointer-events-none overflow-hidden">
 
 
-<svg
-  viewBox="0 0 1000 100"
-  preserveAspectRatio="none"
-  className="w-full h-full"
->
-  <defs>
-    {/* Soft gradient line */}
-    <linearGradient id="executiveGraphLine" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0%" stopColor="#6366f1" stopOpacity="0" />
-      <stop offset="25%" stopColor="#818cf8" stopOpacity=".22" />
-      <stop offset="65%" stopColor="#818cf8" stopOpacity=".38" />
-      <stop offset="100%" stopColor="#38bdf8" stopOpacity=".48" />
-    </linearGradient>
+          <svg
+            viewBox="0 0 1000 100"
+            preserveAspectRatio="none"
+            className="w-full h-full"
+          >
+            <defs>
+              {/* Soft gradient line */}
+              <linearGradient id="executiveGraphLine" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0%" stopColor="#6366f1" stopOpacity="0" />
+                <stop offset="25%" stopColor="#818cf8" stopOpacity=".22" />
+                <stop offset="65%" stopColor="#818cf8" stopOpacity=".38" />
+                <stop offset="100%" stopColor="#38bdf8" stopOpacity=".48" />
+              </linearGradient>
 
-    {/* Very subtle area fill */}
-    <linearGradient id="executiveGraphArea" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stopColor="#6366f1" stopOpacity=".10" />
-      <stop offset="100%" stopColor="#6366f1" stopOpacity="0" />
-    </linearGradient>
+              {/* Very subtle area fill */}
+              <linearGradient id="executiveGraphArea" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="#6366f1" stopOpacity=".10" />
+                <stop offset="100%" stopColor="#6366f1" stopOpacity="0" />
+              </linearGradient>
 
-    {/* Fade graph from left to right */}
-    <linearGradient id="graphFade" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0%" stopColor="white" stopOpacity="0" />
-      <stop offset="20%" stopColor="white" stopOpacity=".5" />
-      <stop offset="45%" stopColor="white" stopOpacity="1" />
-    </linearGradient>
+              {/* Fade graph from left to right */}
+              <linearGradient id="graphFade" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0%" stopColor="white" stopOpacity="0" />
+                <stop offset="20%" stopColor="white" stopOpacity=".5" />
+                <stop offset="45%" stopColor="white" stopOpacity="1" />
+              </linearGradient>
 
-    <mask id="executiveGraphMask">
-      <rect width="1000" height="100" fill="url(#graphFade)" />
-    </mask>
-  </defs>
+              <mask id="executiveGraphMask">
+                <rect width="1000" height="100" fill="url(#graphFade)" />
+              </mask>
+            </defs>
 
-  <g mask="url(#executiveGraphMask)">
+            <g mask="url(#executiveGraphMask)">
 
-    {/* Area emerging from the bottom */}
-    <path
-      d="M0 100
+              {/* Area emerging from the bottom */}
+              <path
+                d="M0 100
          L65 96 L115 98
          L185 65 L245 79
          L315 42 L380 65
@@ -736,12 +878,12 @@ const Dash = () => {
          L865 29 L930 48
          L1000 20
          L1000 100 Z"
-      fill="url(#executiveGraphArea)"
-    />
+                fill="url(#executiveGraphArea)"
+              />
 
-    {/* Smooth zigzag line */}
-    <path
-      d="M0 100
+              {/* Smooth zigzag line */}
+              <path
+                d="M0 100
          L65 96 L115 98
          L185 65 L245 79
          L315 42 L380 65
@@ -750,77 +892,77 @@ const Dash = () => {
          L730 24 L800 50
          L865 29 L930 48
          L1000 20"
-      fill="none"
-      stroke="url(#executiveGraphLine)"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    />
+                fill="none"
+                stroke="url(#executiveGraphLine)"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
 
-  </g>
-</svg>
+            </g>
+          </svg>
 
-  </div>
-
-  {/* LEFT IDENTITY */}
-  <div className="relative z-10 flex items-center min-h-[76px] px-3.5 sm:px-4">
-
-    <div className="flex items-center gap-2.5 min-w-0">
-
-      <div className="w-10 h-10 shrink-0 rounded-xl bg-indigo-500/15 border border-indigo-400/20 flex items-center justify-center">
-        {isSuperAdmin ? '🏛️' : '🏢'}
-      </div>
-
-      <div className="min-w-0">
-        <div className="flex items-center flex-wrap gap-2">
-          <h1 className="text-sm sm:text-base font-extrabold text-white">
-            {isSuperAdmin ? 'Municipal Overview' : userSector}
-          </h1>
-
-          <span className="flex items-center gap-1.5 text-[9px] font-bold uppercase text-emerald-400">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-            Operational
-          </span>
         </div>
 
-        <p className="text-[11px] text-slate-400 mt-0.5 truncate">
-          {isSuperAdmin
-            ? 'Welcome back, Kentiba · Executive Administration'
-            : `Welcome back, ${currentUser?.userName || 'Manager'} · Sector Administration`}
-        </p>
-      </div>
+        {/* LEFT IDENTITY */}
+        <div className="relative z-10 flex items-center min-h-[76px] px-3.5 sm:px-4">
 
-    </div>
+          <div className="flex items-center gap-2.5 min-w-0">
 
-    {/* BUTTONS FLOAT ABOVE GRAPH */}
-    <div className="relative z-20 ml-auto flex items-center gap-2 pl-3 shrink-0">
+            <div className="w-10 h-10 shrink-0 rounded-xl bg-indigo-500/15 border border-indigo-400/20 flex items-center justify-center">
+              {isSuperAdmin ? '🏛️' : '🏢'}
+            </div>
 
-      <button
-        type="button"
-        onClick={() => navigate('/dashboard?tab=tickets')}
-        className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-slate-900/80 backdrop-blur-md border border-slate-600/60 text-slate-200 hover:bg-slate-800 transition text-[11px] font-semibold shadow-lg cursor-pointer"
-      >
-        <HiChatBubbleLeftRight className="w-4 h-4 text-sky-400" />
-        Tickets
-      </button>
+            <div className="min-w-0">
+              <div className="flex items-center flex-wrap gap-2">
+                <h1 className="text-sm sm:text-base font-extrabold text-white">
+                  {isSuperAdmin ? t('dashboard.municipalOverview') : userSector}
+                </h1>
 
-      <button
-        type="button"
-        onClick={() => navigate('/dashboard?tab=create-post')}
-        className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-indigo-600/95 hover:bg-indigo-500 text-white transition text-[11px] font-bold shadow-lg shadow-indigo-950/40 cursor-pointer"
-      >
-        <HiPlus className="w-4 h-4" />
-        Publish
-      </button>
+                <span className="flex items-center gap-1.5 text-[9px] font-bold uppercase text-emerald-400">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+                  {t('dashboard.operational')}
+                </span>
+              </div>
 
-    </div>
+              <p className="text-[11px] text-slate-400 mt-0.5 truncate">
+                {isSuperAdmin
+                  ? t('dashboard.welcomeSuper')
+                  : t('dashboard.welcomeSector', { name: currentUser?.userName || 'Manager' })}
+              </p>
+            </div>
 
-  </div>
+          </div>
 
-  {/* Bottom accent */}
-  <div className="absolute bottom-0 left-0 right-0 h-px bg-gradient-to-r from-indigo-500/50 via-blue-400/40 to-transparent" />
+          {/* BUTTONS FLOAT ABOVE GRAPH */}
+          <div className="relative z-20 ml-auto flex items-center gap-2 pl-3 shrink-0">
 
-</header>
+            <button
+              type="button"
+              onClick={() => navigate('/dashboard?tab=tickets')}
+              className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-slate-900/80 backdrop-blur-md border border-slate-600/60 text-slate-200 hover:bg-slate-800 transition text-[11px] font-semibold shadow-lg cursor-pointer"
+            >
+              <HiChatBubbleLeftRight className="w-4 h-4 text-sky-400" />
+              {t('dashboard.ticketsBtn')}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => navigate('/dashboard?tab=create-post')}
+              className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-indigo-600/95 hover:bg-indigo-500 text-white transition text-[11px] font-bold shadow-lg shadow-indigo-950/40 cursor-pointer"
+            >
+              <HiPlus className="w-4 h-4" />
+              {t('dashboard.publishBtn')}
+            </button>
+
+          </div>
+
+        </div>
+
+        {/* Bottom accent */}
+        <div className="absolute bottom-0 left-0 right-0 h-px bg-gradient-to-r from-indigo-500/50 via-blue-400/40 to-transparent" />
+
+      </header>
 
 
       {/* 2. Top Metric Cards */}
@@ -829,10 +971,10 @@ const Dash = () => {
           onClick={() =>
             navigate(isSuperAdmin ? '/dashboard?tab=users' : '/dashboard?tab=sector-team')
           }
-          className="bg-slate-900 border border-slate-800 rounded-2xl p-4 cursor-pointer hover:border-indigo-500/60 transition-all shadow-xl min-w-0"
+          className="bg-slate-900 border border-slate-800 rounded-2xl p-4 cursor-pointer hover:border-indigo-500/60 transition-all shadow-xl shadow-black/20 dark:shadow-black/20  min-w-0"
         >
           <div className="flex items-center justify-between text-slate-400 text-xs font-semibold mb-2">
-            <span className="truncate">{isSuperAdmin ? 'Citizens' : 'Sector Team'}</span>
+            <span className="truncate">{isSuperAdmin ? t('dashboard.citizens') : t('dashboard.sectorTeam')}</span>
             <HiUsers className="w-5 h-5 text-indigo-400 shrink-0" />
           </div>
           <h2 className="text-2xl font-black text-white font-mono">
@@ -840,33 +982,33 @@ const Dash = () => {
           </h2>
           <p className="text-[11px] text-slate-400 mt-1 truncate">
             {isSuperAdmin
-              ? 'Verified civic accounts'
-              : `${metrics.sectorStaffActiveCount} active workers`}
+              ? t('dashboard.verifiedAccounts')
+              : t('dashboard.activeWorkers', { count: metrics.sectorStaffActiveCount })}
           </p>
         </div>
 
         <div
           onClick={() => navigate('/dashboard?tab=posts')}
-          className="bg-slate-900 border border-slate-800 rounded-2xl p-4 cursor-pointer hover:border-blue-500/60 transition-all shadow-xl min-w-0"
+          className="bg-slate-900 border border-slate-800 rounded-2xl p-4 cursor-pointer hover:border-blue-500/60 transition-all shadow-xl shadow-black/20 dark:shadow-black/20 min-w-0"
         >
           <div className="flex items-center justify-between text-slate-400 text-xs font-semibold mb-2">
-            <span className="truncate">{isSuperAdmin ? 'Bulletins' : 'Sector Posts'}</span>
+            <span className="truncate">{isSuperAdmin ? t('dashboard.bulletins') : t('dashboard.sectorPosts')}</span>
             <HiDocumentText className="w-5 h-5 text-blue-400 shrink-0" />
           </div>
           <h2 className="text-2xl font-black text-white font-mono">
             {metrics.loading ? '...' : isSuperAdmin ? metrics.totalPosts : metrics.sectorPosts}
           </h2>
           <p className="text-[11px] text-slate-400 mt-1 truncate">
-            Avg {measurements.avgLikesPerPost} likes/post
+            {t('dashboard.avgLikesPost', { avg: measurements.avgLikesPerPost })}
           </p>
         </div>
 
         <div
           onClick={() => navigate('/dashboard?tab=tickets')}
-          className="bg-slate-900 border border-slate-800 rounded-2xl p-4 cursor-pointer hover:border-sky-500/60 transition-all shadow-xl min-w-0"
+          className="bg-slate-900 border border-slate-800 rounded-2xl p-4 cursor-pointer hover:border-sky-500/60 transition-all shadow-xl shadow-black/20 dark:shadow-black/20 min-w-0"
         >
           <div className="flex items-center justify-between text-slate-400 text-xs font-semibold mb-2">
-            <span className="truncate">Civic Tickets Overview</span>
+            <span className="truncate">{t('dashboard.ticketsOverview')}</span>
             <HiChatBubbleLeftRight className="w-5 h-5 text-sky-400 shrink-0" />
           </div>
           <h2 className="text-2xl font-black text-white font-mono">
@@ -875,36 +1017,36 @@ const Dash = () => {
               : metrics.openTickets + metrics.inProgressTickets + metrics.resolvedTickets}
           </h2>
           <p className="text-[11px] font-normal text-sky-300/80 mt-1 truncate">
-            {metrics.openTickets} open • {metrics.inProgressTickets} active • {metrics.resolvedTickets} resolved
+            {t('dashboard.ticketsBreakdown', { open: metrics.openTickets, active: metrics.inProgressTickets, resolved: metrics.resolvedTickets })}
           </p>
         </div>
 
         <div
           onClick={() => isSuperAdmin && navigate('/dashboard?tab=Storys')}
-          className="bg-slate-900 border border-slate-800 rounded-2xl p-4 cursor-pointer hover:border-amber-500/60 transition-all shadow-xl min-w-0"
+          className="bg-slate-900 border border-slate-800 rounded-2xl p-4 cursor-pointer hover:border-amber-500/60 transition-all shadow-xl shadow-black/20 dark:shadow-black/20 min-w-0"
         >
           <div className="flex items-center justify-between text-slate-400 text-xs font-semibold mb-2">
-            <span className="truncate">24h Stories</span>
+            <span className="truncate">{t('dashboard.stories24h')}</span>
             <HiFire className="w-5 h-5 text-amber-400 shrink-0" />
           </div>
           <h2 className="text-2xl font-black text-white font-mono">
             {metrics.loading ? '...' : metrics.totalActiveStories}
           </h2>
           <p className="text-[11px] text-amber-400/80 mt-1 truncate">
-            {metrics.totalStoryViews} Views • {metrics.totalStoryLikes} Likes
+            {t('dashboard.viewsLikes', { views: metrics.totalStoryViews, likes: metrics.totalStoryLikes })}
           </p>
         </div>
 
-        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-xl min-w-0">
+        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-xl shadow-black/20 dark:shadow-black/20 min-w-0">
           <div className="flex items-center justify-between text-slate-400 text-xs font-semibold mb-2">
-            <span className="truncate">Comment Likes</span>
+            <span className="truncate">{t('dashboard.commentLikes')}</span>
             <HiChatBubbleOvalLeftEllipsis className="w-5 h-5 text-pink-400 shrink-0" />
           </div>
           <h2 className="text-2xl font-black text-white font-mono">
             {metrics.loading ? '...' : metrics.totalCommentLikes}
           </h2>
           <p className="text-[11px] text-pink-300/80 mt-1 truncate">
-            {measurements.avgCommentLikesPerComment} / comment • {metrics.totalComments} total
+            {t('dashboard.perCommentTotal', { avg: measurements.avgCommentLikesPerComment, total: metrics.totalComments })}
           </p>
         </div>
 
@@ -912,10 +1054,10 @@ const Dash = () => {
           onClick={() =>
             navigate(isSuperAdmin ? '/dashboard?tab=CreatSectore' : '/dashboard?tab=msri')
           }
-          className="bg-slate-900 border border-slate-800 rounded-2xl p-4 cursor-pointer hover:border-emerald-500/60 transition-all shadow-xl min-w-0"
+          className="bg-slate-900 border border-slate-800 rounded-2xl p-4 cursor-pointer hover:border-emerald-500/60 transition-all shadow-xl shadow-black/20 dark:shadow-black/20 min-w-0"
         >
           <div className="flex items-center justify-between text-slate-400 text-xs font-semibold mb-2">
-            <span className="truncate">{isSuperAdmin ? 'Sectors' : 'MSRI Rank'}</span>
+            <span className="truncate">{isSuperAdmin ? t('dashboard.sectors') : t('dashboard.msriRank')}</span>
             {isSuperAdmin ? (
               <HiBuildingOffice2 className="w-5 h-5 text-emerald-400 shrink-0" />
             ) : (
@@ -924,37 +1066,37 @@ const Dash = () => {
           </div>
           <h2 className="text-2xl font-black text-white font-mono truncate">
             {isSuperAdmin
-              ? `${metrics.totalSectors} Active`
+              ? t('dashboard.activeSectorsCount', { count: metrics.totalSectors })
               : metrics.mySectorRank
                 ? `#${metrics.mySectorRank} / ${metrics.msriLeaderboard?.length || 20}`
                 : 'N/A'}
           </h2>
           <p className="text-[11px] text-emerald-400/80 mt-1 truncate">
             {isSuperAdmin
-              ? '20 Bureau Divisions'
+              ? t('dashboard.bureauDivisions')
               : metrics.mySectorMsri
-                ? `Score: ${metrics.mySectorMsri.msriScore}/100 (${metrics.mySectorMsri.avgStars}★)`
+                ? `${t('msri.msriScore')}: ${metrics.mySectorMsri.msriScore}/100 (${metrics.mySectorMsri.avgStars}★)`
                 : userSector}
           </p>
         </div>
 
-        <div className="col-span-2 sm:col-span-1 bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-xl min-w-0">
+        <div className="col-span-2 sm:col-span-1 bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-xl shadow-black/20 dark:shadow-black/20 min-w-0">
           <div className="flex items-center justify-between text-slate-400 text-xs font-semibold mb-2">
-            <span className="truncate">Interactions</span>
+            <span className="truncate">{t('dashboard.interactions')}</span>
             <HiHeart className="w-5 h-5 text-rose-400 shrink-0" />
           </div>
           <h2 className="text-2xl font-black text-white font-mono">
             {metrics.loading ? '...' : measurements.totalInteractions}
           </h2>
           <p className="text-[11px] text-slate-400 mt-1 truncate">
-            {measurements.approvalRate}% post approval
+            {t('dashboard.postApproval', { rate: measurements.approvalRate })}
           </p>
         </div>
       </div>
 
       {/* 3. Multi-Chart Switcher Panel */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-        <div className="lg:col-span-2 bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-xl space-y-4 min-w-0">
+        <div className="lg:col-span-2 bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-xl shadow-black/20 dark:shadow-black/20 space-y-4 min-w-0">
           <div className="flex flex-col gap-3 border-b border-slate-800 pb-3.5">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
@@ -1007,8 +1149,8 @@ const Dash = () => {
                     aria-selected={isSelected}
                     onClick={() => setActiveGraphTab(tab.id)}
                     className={`px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer border ${isSelected
-                        ? 'bg-indigo-600 text-white border-indigo-400/50 shadow-lg shadow-indigo-600/30'
-                        : 'bg-slate-950 text-slate-400 border-slate-800 hover:bg-slate-800 hover:text-slate-100'
+                      ? 'bg-indigo-600 text-white border-indigo-400/50 shadow-lg shadow-indigo-600/30'
+                      : 'bg-slate-950 text-slate-400 border-slate-800 hover:bg-slate-800 hover:text-slate-100'
                       }`}
                   >
                     {tab.label}
@@ -1057,11 +1199,10 @@ const Dash = () => {
                       key={mode.id}
                       type="button"
                       onClick={() => setMsriViewMode(mode.id)}
-                      className={`px-2.5 py-1 rounded-lg text-[10px] font-bold border transition cursor-pointer ${
-                        msriViewMode === mode.id
-                          ? 'bg-amber-500/20 text-amber-300 border-amber-500/40'
-                          : 'bg-slate-950 text-slate-400 border-slate-800 hover:text-slate-200'
-                      }`}
+                      className={`px-2.5 py-1 rounded-lg text-[10px] font-bold border transition cursor-pointer ${msriViewMode === mode.id
+                        ? 'bg-amber-500/20 text-amber-300 border-amber-500/40'
+                        : 'bg-slate-950 text-slate-400 border-slate-800 hover:text-slate-200'
+                        }`}
                     >
                       {mode.label}
                     </button>
@@ -1182,13 +1323,13 @@ const Dash = () => {
         </div>
 
         {isSuperAdmin ? (
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-xl flex flex-col justify-between space-y-4 min-w-0">
+          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-xl shadow-black/20 dark:shadow-black/20 flex flex-col justify-between space-y-4 min-w-0">
             <div className="border-b border-slate-800 pb-3">
               <h3 className="text-sm font-bold text-white flex items-center gap-2">
                 <HiChartBar className="w-4 h-4 text-emerald-400" />
-                Bati Portal Utilization
+                {t('dashboard.utilizationTitle')}
               </h3>
-              <p className="text-xs text-slate-400 font-mono">Civic infrastructure target</p>
+              <p className="text-xs text-slate-400 font-mono">{t('dashboard.utilizationSubtitle')}</p>
             </div>
 
             <div className="flex flex-col items-center justify-center py-3">
@@ -1200,26 +1341,26 @@ const Dash = () => {
                   <span className="text-2xl font-black text-white font-mono">
                     {systemYieldPercentage}%
                   </span>
-                  <span className="text-[10px] text-emerald-400 font-mono">Yield</span>
+                  <span className="text-[10px] text-emerald-400 font-mono">{t('dashboard.yield')}</span>
                 </div>
               </div>
             </div>
 
             <div className="p-3.5 bg-slate-950 rounded-xl border border-slate-800 space-y-2 text-xs">
               <div className="flex justify-between text-slate-400">
-                <span>Target Benchmark:</span>
-                <span className="text-white font-mono font-bold">50 Active Citizens</span>
+                <span>{t('dashboard.targetBenchmark')}</span>
+                <span className="text-white font-mono font-bold">{t('dashboard.activeCitizensBenchmark')}</span>
               </div>
               <div className="flex justify-between text-slate-400">
-                <span>Current Status:</span>
+                <span>{t('dashboard.currentStatus')}</span>
                 <span className="text-emerald-400 font-mono font-bold">
-                  {metrics.totalUsers} Registered
+                  {t('dashboard.registeredCount', { count: metrics.totalUsers })}
                 </span>
               </div>
               <div className="flex justify-between text-slate-400 pt-1.5 border-t border-slate-900">
                 <span className="flex items-center gap-1">
                   <HiCheckCircle className="w-3.5 h-3.5 text-sky-400" />
-                  Civic Tickets:
+                  {t('dashboard.civicTicketsLabel')}
                 </span>
                 <span className="text-sky-300 font-mono font-bold">
                   {metrics.openTickets + metrics.inProgressTickets + metrics.resolvedTickets}
@@ -1239,7 +1380,7 @@ const Dash = () => {
               : 100;
 
           return (
-            <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-xl flex flex-col justify-between space-y-4 min-w-0">
+            <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-xl shadow-black/20 dark:shadow-black/20 flex flex-col justify-between space-y-4 min-w-0">
               <div className="border-b border-slate-800 pb-3 flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2.5 min-w-0">
                   {sectorImg ? (
@@ -1262,13 +1403,12 @@ const Dash = () => {
                         </span>
                       )}
                       <span
-                        className={`text-[10px] font-bold ${
-                          metrics.mySectorMeta?.status === 'inactive'
-                            ? 'text-rose-400'
-                            : opStatus.isOpen
-                              ? 'text-emerald-400'
-                              : 'text-slate-400'
-                        }`}
+                        className={`text-[10px] font-bold ${metrics.mySectorMeta?.status === 'inactive'
+                          ? 'text-rose-400'
+                          : opStatus.isOpen
+                            ? 'text-emerald-400'
+                            : 'text-slate-400'
+                          }`}
                       >
                         •{' '}
                         {metrics.mySectorMeta?.status === 'inactive'
@@ -1369,7 +1509,7 @@ const Dash = () => {
             onClick={() => navigate('/dashboard?tab=create-post')}
             className="p-2.5 bg-slate-950 hover:bg-slate-800 border border-slate-800 rounded-xl text-xs font-medium text-slate-200 transition flex items-center justify-between cursor-pointer"
           >
-            <span>+ Create Bulletin</span>
+            <span>+ {t('sidebar.createBulletin')}</span>
             <HiArrowRight className="w-3.5 h-3.5 text-indigo-400" />
           </button>
 
@@ -1378,7 +1518,7 @@ const Dash = () => {
             onClick={() => navigate('/dashboard?tab=tickets')}
             className="p-2.5 bg-slate-950 hover:bg-slate-800 border border-slate-800 rounded-xl text-xs font-medium text-slate-200 transition flex items-center justify-between cursor-pointer"
           >
-            <span>Civic Tickets Console</span>
+            <span>{t('dashboard.ticketsConsole')}</span>
             <HiArrowRight className="w-3.5 h-3.5 text-sky-400" />
           </button>
 
@@ -1389,7 +1529,7 @@ const Dash = () => {
                 onClick={() => navigate('/dashboard?tab=sector-team')}
                 className="p-2.5 bg-slate-950 hover:bg-slate-800 border border-slate-800 rounded-xl text-xs font-medium text-slate-200 transition flex items-center justify-between cursor-pointer"
               >
-                <span>Manage Sector Team</span>
+                <span>{t('sidebar.manageTeam')}</span>
                 <HiArrowRight className="w-3.5 h-3.5 text-emerald-400" />
               </button>
 
@@ -1398,7 +1538,7 @@ const Dash = () => {
                 onClick={() => navigate('/dashboard?tab=posts')}
                 className="p-2.5 bg-slate-950 hover:bg-slate-800 border border-slate-800 rounded-xl text-xs font-medium text-slate-200 transition flex items-center justify-between cursor-pointer"
               >
-                <span>Manage Bulletins</span>
+                <span>{t('sidebar.manageBulletins')}</span>
                 <HiArrowRight className="w-3.5 h-3.5 text-amber-400" />
               </button>
             </>
@@ -1411,7 +1551,7 @@ const Dash = () => {
                 onClick={() => navigate('/dashboard?tab=CreatSectore')}
                 className="p-2.5 bg-slate-950 hover:bg-slate-800 border border-slate-800 rounded-xl text-xs font-medium text-slate-200 transition flex items-center justify-between cursor-pointer"
               >
-                <span>20 Sectors Registry</span>
+                <span>{t('sidebar.sectorsRegistry')}</span>
                 <HiArrowRight className="w-3.5 h-3.5 text-emerald-400" />
               </button>
 
@@ -1420,7 +1560,7 @@ const Dash = () => {
                 onClick={() => navigate('/dashboard?tab=users')}
                 className="p-2.5 bg-slate-950 hover:bg-slate-800 border border-slate-800 rounded-xl text-xs font-medium text-slate-200 transition flex items-center justify-between cursor-pointer"
               >
-                <span>Appoint Roles</span>
+                <span>{t('dashboard.appointRoles')}</span>
                 <HiArrowRight className="w-3.5 h-3.5 text-amber-400" />
               </button>
             </>
@@ -1432,3 +1572,5 @@ const Dash = () => {
 };
 
 export default Dash;
+
+

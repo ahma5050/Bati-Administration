@@ -852,6 +852,7 @@
 
 import { useEffect, useState, useMemo, useRef, useCallback } from 'react';
 import { useSelector } from 'react-redux';
+import { useTranslation } from 'react-i18next';
 import { resolveMediaUrl } from '@/utils/media';
 import PaginatedListContainer from './PaginatedListContainer';
 import { TrendingUp } from 'lucide-react';
@@ -941,6 +942,7 @@ const StorySlideProgressFill = ({ duration, paused, onComplete }) => {
 };
 
 const Storys = () => {
+  const { t } = useTranslation();
   const { currentUser } = useSelector((state) => state.user || {});
   const currentUserId = currentUser?._id;
   const currentUserRole = currentUser?.role || 'user';
@@ -1376,7 +1378,7 @@ const Storys = () => {
         return (
           <div
             onClick={() => setSelectedStoryId(null)}
-            className="fixed inset-0 z-50 bg-black/90 backdrop-blur-md flex items-center justify-center p-0 sm:p-4 overscroll-contain"
+            className="fixed inset-0 z-50 bg-white/95 dark:bg-slate-950/95 backdrop-blur-md flex items-center justify-center p-0 sm:p-4 overscroll-contain"
           >
             <div
               onClick={(e) => e.stopPropagation()}
@@ -1400,12 +1402,12 @@ const Storys = () => {
                   else handleViewerPrevSlideOrStory();
                 }
               }}
-              className="force-light-on-dark relative w-full h-[100dvh] sm:h-[min(86dvh,690px)] sm:max-w-[390px] sm:rounded-3xl bg-black border-0 sm:border sm:border-slate-800 shadow-2xl overflow-hidden flex flex-col justify-between select-none"
+              className="force-light-on-dark relative w-full h-[100dvh] sm:h-[min(86dvh,690px)] sm:max-w-[390px] sm:rounded-3xl bg-white dark:bg-slate-950 border-0 sm:border sm:border-slate-200 dark:sm:border-slate-800 shadow-2xl overflow-hidden flex flex-col justify-between select-none"
             >
               {/* Full-Bleed Vertical Media Canvas */}
               <div
                 onClick={toggleViewerPlayState}
-                className="absolute inset-0 bg-black flex items-center justify-center cursor-pointer"
+                className="absolute inset-0 bg-slate-100 dark:bg-slate-950 flex items-center justify-center cursor-pointer"
               >
                 {currentMedia ? (
                   isVid ? (
@@ -1698,7 +1700,7 @@ const Storys = () => {
 
       {/* Delete confirmation */}
       {storyToDelete && (
-        <div onClick={() => setStoryToDelete(null)} className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-md">
+        <div onClick={() => setStoryToDelete(null)} className="fixed inset-0 z-[70] flex items-center justify-center bg-white/85 dark:bg-slate-950/85 p-4 backdrop-blur-md">
           <div onClick={(e) => e.stopPropagation()} className="w-full max-w-sm rounded-3xl border border-rose-500/20 bg-white p-6 text-center shadow-2xl dark:bg-slate-900">
             <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-rose-500/10 text-rose-500"><HiExclamationTriangle className="h-7 w-7" /></div>
             <h3 className="mt-4 text-lg font-black text-slate-900 dark:text-white">Delete this story?</h3>
@@ -1720,14 +1722,14 @@ const Storys = () => {
             <div className="flex items-center gap-3.5">
               <div className="relative flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-amber-400/30 bg-gradient-to-br from-amber-400/20 to-orange-500/10 text-amber-500 shadow-inner"><HiFire className="h-6 w-6" /><span className="absolute -right-1 -top-1 h-3 w-3 rounded-full border-2 border-white bg-emerald-500 dark:border-slate-900" /></div>
               <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-2"><p className="text-[10px] font-black uppercase tracking-[.2em] text-amber-600 dark:text-amber-400">Bati City Administration</p><span className="rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[9px] font-extrabold uppercase tracking-wider text-emerald-700 dark:border-emerald-500/20 dark:bg-emerald-500/10 dark:text-emerald-400">Live hub</span></div>
-                <h1 className="mt-0.5 text-xl font-black tracking-tight text-slate-900 dark:text-white sm:text-2xl">Flash Stories</h1>
-                <p className="mt-0.5 max-w-xl text-xs leading-5 text-slate-500 dark:text-slate-400">Monitor short-form updates, public engagement and media shared across city bureaus.</p>
+                <div className="flex flex-wrap items-center gap-2"><p className="text-[10px] font-black uppercase tracking-[.2em] text-amber-600 dark:text-amber-400">{t('sidebar.brand')}</p><span className="rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[9px] font-extrabold uppercase tracking-wider text-emerald-700 dark:border-emerald-500/20 dark:bg-emerald-500/10 dark:text-emerald-400">{t('storys.liveHub')}</span></div>
+                <h1 className="mt-0.5 text-xl font-black tracking-tight text-slate-900 dark:text-white sm:text-2xl">{t('storys.title')}</h1>
+                <p className="mt-0.5 max-w-xl text-xs leading-5 text-slate-500 dark:text-slate-400">{t('storys.subtitle')}</p>
               </div>
             </div>
             <div className="flex flex-wrap items-center gap-2 xl:justify-end">
-              <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 dark:border-slate-700 dark:bg-slate-950"><p className="text-[9px] font-bold uppercase tracking-widest text-slate-400">Viewing scope</p><p className="mt-0.5 max-w-[230px] truncate text-xs font-bold text-slate-700 dark:text-slate-200">{isSuperAdmin ? 'All city bureaus' : userSector}</p></div>
-              <button type="button" onClick={() => fetchStoriesStats(true)} disabled={refreshing} className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-3 text-xs font-bold text-white shadow-lg shadow-indigo-600/20 transition hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-60"><HiArrowPath className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} />{refreshing ? 'Syncing...' : 'Refresh data'}</button>
+              <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 dark:border-slate-700 dark:bg-slate-950"><p className="text-[9px] font-bold uppercase tracking-widest text-slate-400">{t('storys.viewingScope')}</p><p className="mt-0.5 max-w-[230px] truncate text-xs font-bold text-slate-700 dark:text-slate-200">{isSuperAdmin ? t('storys.allBureaus') : userSector}</p></div>
+              <button type="button" onClick={() => fetchStoriesStats(true)} disabled={refreshing} className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-3 text-xs font-bold text-white shadow-lg shadow-indigo-600/20 transition hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-60"><HiArrowPath className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} />{refreshing ? t('team.syncing') : t('storys.refreshData')}</button>
             </div>
           </div>
 
@@ -1736,30 +1738,30 @@ const Storys = () => {
             <div className="grid grid-cols-2 divide-x divide-y divide-slate-200/80 dark:divide-slate-800 sm:grid-cols-4 sm:divide-y-0">
               {[
                 {
-                  label: 'Active stories',
+                  label: t('storys.activeStories'),
                   value: statsSummary.totalActiveStories,
-                  caption: 'Published updates',
+                  caption: t('storys.publishedUpdates'),
                   icon: <HiFire className="h-[17px] w-[17px]" />,
                   tone: 'amber'
                 },
                 {
-                  label: 'Total views',
+                  label: t('storys.totalViews'),
                   value: statsSummary.totalStoryViews,
-                  caption: 'Audience reach',
+                  caption: t('storys.audienceReach'),
                   icon: <HiEye className="h-[17px] w-[17px]" />,
                   tone: 'indigo'
                 },
                 {
-                  label: 'Total likes',
+                  label: t('storys.totalLikes'),
                   value: statsSummary.totalStoryLikes,
-                  caption: 'Public reactions',
+                  caption: t('storys.publicReactions'),
                   icon: <HiHeart className="h-[17px] w-[17px]" />,
                   tone: 'rose'
                 },
                 {
-                  label: 'Like rate',
+                  label: t('storys.likeRate'),
                   value: `${avgLikeRate}%`,
-                  caption: 'Views to likes',
+                  caption: t('storys.viewsToLikes'),
                   icon: <TrendingUp className="h-[17px] w-[17px]" />,
                   tone: 'emerald'
                 }
@@ -1804,9 +1806,9 @@ const Storys = () => {
 
         {/* Filters */}
         <section className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-4">
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><div><h2 className="text-sm font-black text-slate-900 dark:text-white">Story library</h2><p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">Search and filter published flash updates</p></div><span className="rounded-full bg-indigo-50 px-3 py-1.5 text-[10px] font-bold text-indigo-700 dark:bg-indigo-500/10 dark:text-indigo-300">{filteredStoriesList.length} {filteredStoriesList.length === 1 ? 'result' : 'results'}</span></div>
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><div><h2 className="text-sm font-black text-slate-900 dark:text-white">{t('storys.libraryTitle')}</h2><p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">{t('storys.librarySubtitle')}</p></div><span className="rounded-full bg-indigo-50 px-3 py-1.5 text-[10px] font-bold text-indigo-700 dark:bg-indigo-500/10 dark:text-indigo-300">{filteredStoriesList.length} {t('storys.results')}</span></div>
           <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center">
-            <div className="relative min-w-0 flex-1"><HiMagnifyingGlass className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" /><input type="search" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} placeholder="Search by title, bureau or content..." className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 sm:py-3 pl-10 pr-10 text-xs text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-indigo-400 focus:bg-white focus:ring-4 focus:ring-indigo-500/10 dark:border-slate-700 dark:bg-slate-950 dark:text-white dark:focus:border-indigo-500 dark:focus:bg-slate-950" />{searchQuery && <button type="button" aria-label="Clear search" onClick={() => setSearchQuery('')} className="absolute right-3 top-1/2 -translate-y-1/2 cursor-pointer text-slate-400 hover:text-slate-700 dark:hover:text-white"><HiXMark className="h-4 w-4" /></button>}</div>
+            <div className="relative min-w-0 flex-1"><HiMagnifyingGlass className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" /><input type="search" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} placeholder={t('storys.searchPlaceholder')} className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 sm:py-3 pl-10 pr-10 text-xs text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-indigo-400 focus:bg-white focus:ring-4 focus:ring-indigo-500/10 dark:border-slate-700 dark:bg-slate-950 dark:text-white dark:focus:border-indigo-500 dark:focus:bg-slate-950" />{searchQuery && <button type="button" aria-label="Clear search" onClick={() => setSearchQuery('')} className="absolute right-3 top-1/2 -translate-y-1/2 cursor-pointer text-slate-400 hover:text-slate-700 dark:hover:text-white"><HiXMark className="h-4 w-4" /></button>}</div>
             <div className="flex flex-wrap items-center gap-2">
               {/* Compact Clickable Time Filter Icon Dropdown */}
               <div className="relative" ref={timeDropdownRef}>

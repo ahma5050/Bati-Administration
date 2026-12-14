@@ -105,7 +105,7 @@ const Navbar = () => {
     <nav className="w-full bg-white/95 dark:bg-slate-950/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800/80 text-slate-900 dark:text-slate-100 sticky top-0 z-50 shadow-sm dark:shadow-lg transition-colors">
       <div className="max-w-7xl mx-auto px-3 sm:px-6 h-16 flex justify-between items-center gap-2 sm:gap-4 min-w-0">
         {/* LOGO */}
-        <Link to="/" className="group font-bold tracking-tight flex items-center gap-2 sm:gap-3 min-w-0">
+        <Link to="/" className="group font-bold tracking-tight flex items-center gap-2 sm:gap-3 shrink-0 max-w-[185px] sm:max-w-[235px] min-w-0">
           <div className="relative flex items-center justify-center w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-br from-amber-500/20 via-indigo-600/20 to-indigo-900/30 dark:from-amber-500/20 dark:via-indigo-600/30 dark:to-indigo-950 border border-amber-500/40 dark:border-amber-500/30 shadow-md group-hover:border-amber-500/70 transition-all duration-300 shrink-0">
             <HiBuildingLibrary className="w-4 h-4 sm:w-5 sm:h-5 text-amber-600 dark:text-amber-400 relative z-10 transform group-hover:scale-105 transition-transform" />
           </div>
@@ -126,14 +126,14 @@ const Navbar = () => {
         </Link>
 
         {/* DESKTOP PUBLIC NAVIGATION */}
-        <div className="hidden lg:flex items-center space-x-5 xl:space-x-7 text-xs font-semibold tracking-wide shrink-0">
+        <div className="hidden xl:flex flex-1 min-w-0 items-center justify-center gap-1.5 2xl:gap-4 text-xs font-semibold tracking-wide overflow-x-auto no-scrollbar px-2">
           {navLinks.map((item) => {
             const isActive = item.match.includes(currentPath);
             return (
               <Link
                 key={item.to}
                 to={item.to}
-                className={`py-1.5 px-2 rounded-lg transition ${isActive
+                className={`py-1.5 px-2.5 rounded-lg transition whitespace-nowrap shrink-0 ${isActive
                   ? 'text-indigo-700 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-500/10 font-bold'
                   : item.highlight
                     ? 'text-indigo-700 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-500/10'
@@ -356,7 +356,7 @@ const Navbar = () => {
             type="button"
             onClick={() => setIsMenuOpen(!isMenuOpen)}
             aria-label="Toggle Menu"
-            className="lg:hidden p-1.5 sm:p-2 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white focus:outline-none rounded-lg hover:bg-slate-100 dark:hover:bg-slate-900 transition cursor-pointer shrink-0"
+            className="xl:hidden p-1.5 sm:p-2 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white focus:outline-none rounded-lg hover:bg-slate-100 dark:hover:bg-slate-900 transition cursor-pointer shrink-0"
           >
             <svg className="w-5 h-5 sm:w-6 sm:h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               {isMenuOpen ? (
@@ -371,7 +371,7 @@ const Navbar = () => {
 
       {/* MOBILE & IPAD NAVIGATION MENU */}
       {isMenuOpen && (
-        <div className="lg:hidden bg-white dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800/80 px-4 pt-2 pb-4 space-y-1 flex flex-col text-xs font-semibold max-h-[calc(100dvh-4rem)] overflow-y-auto overscroll-contain">
+        <div className="xl:hidden bg-white dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800/80 px-4 pt-2 pb-4 space-y-1 flex flex-col text-xs font-semibold max-h-[calc(100dvh-4rem)] overflow-y-auto overscroll-contain">
           {navLinks.map((item) => {
             const isActive = item.match.includes(currentPath);
             return (

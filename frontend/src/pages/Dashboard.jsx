@@ -2,6 +2,7 @@ import { Suspense, lazy, useEffect, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { useLocation } from 'react-router-dom';
 import { HiBars3 } from 'react-icons/hi2';
+import { useTranslation } from 'react-i18next';
 import SideBar from '@/components/SideBar';
 import BackButton from '@/components/BackButton';
 import { withRBAC } from '@/components/withRBAC';
@@ -38,19 +39,12 @@ const TabFallback = () => (
 );
 
 const Dashboard = () => {
+  const { t } = useTranslation();
   const location = useLocation();
   const { currentUser } = useSelector((state) => state.user);
   const isStandardUser = !currentUser || currentUser.role === 'user';
   const isStaffOnly = currentUser?.role === 'sector_staff';
-  const defaultTab = isStandardUser
-    ? 'profile'
-    : isStaffOnly
-      ? currentUser?.permissions?.canManageTickets
-        ? 'tickets'
-        : currentUser?.permissions?.canPublishPosts
-          ? 'create-post'
-          : 'profile'
-      : 'dash';
+  const defaultTab = isStandardUser || isStaffOnly ? 'profile' : 'dash';
 
   const paramsValue = new URLSearchParams(location.search).get('tab');
   const tab = isStandardUser ? 'profile' : paramsValue || defaultTab;
@@ -72,7 +66,7 @@ const Dashboard = () => {
           className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-bold text-slate-800 dark:text-slate-200 hover:text-slate-950 dark:hover:text-white cursor-pointer"
         >
           <HiBars3 className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
-          <span>Menu</span>
+          <span>{t('common.menu')}</span>
         </button>
         <span className="text-xs font-mono uppercase tracking-wider text-slate-500 dark:text-slate-400 truncate max-w-[160px]">
           {tab}

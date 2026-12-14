@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { HiChevronLeft, HiChevronRight } from 'react-icons/hi2';
 
 /**
@@ -13,9 +14,9 @@ export default function PaginatedListContainer({
   toolbar = null,
   loading = false,
   loadingContent = null,
-  loadingText = 'Loading records...',
+  loadingText,
   emptyContent = null,
-  emptyTitle = 'No matching entries found.',
+  emptyTitle,
   emptyDescription = '',
   renderDesktop,
   renderMobile,
@@ -25,6 +26,9 @@ export default function PaginatedListContainer({
   alwaysShowFooter = true,
   footerLeftExtra = null,
 }) {
+  const { t } = useTranslation();
+  const resolvedLoadingText = loadingText || t('pagination.loadingRecords');
+  const resolvedEmptyTitle = emptyTitle || t('pagination.emptyTitle');
   const safeItems = Array.isArray(items) ? items : [];
   const normalizedSize =
     pageSize === 'all' ? Math.max(1, safeItems.length) : Math.max(1, Number(pageSize) || 8);
@@ -56,13 +60,13 @@ export default function PaginatedListContainer({
           loadingContent || (
             <div className="px-6 py-14 text-center text-slate-400">
               <div className="w-7 h-7 border-2 border-indigo-500 border-t-transparent rounded-full animate-spin mx-auto mb-2.5" />
-              <span className="text-xs font-mono">{loadingText}</span>
+              <span className="text-xs font-mono">{resolvedLoadingText}</span>
             </div>
           )
         ) : safeItems.length === 0 ? (
           emptyContent || (
             <div className="px-6 py-12 text-center space-y-1.5">
-              <p className="text-sm font-bold text-slate-200">{emptyTitle}</p>
+              <p className="text-sm font-bold text-slate-200">{resolvedEmptyTitle}</p>
               {emptyDescription && (
                 <p className="text-xs text-slate-500 max-w-md mx-auto">{emptyDescription}</p>
               )}
@@ -90,11 +94,11 @@ export default function PaginatedListContainer({
           <div className="flex flex-col sm:flex-row items-center justify-between gap-3 px-4 sm:px-6 py-3.5 bg-white dark:bg-slate-950/75 border-t border-slate-200 dark:border-slate-800/80 text-xs text-slate-600 dark:text-slate-400">
             <div className="flex flex-wrap items-center gap-2">
               <span>
-                Showing <span className="text-slate-900 dark:text-white font-semibold tabular-nums">{startIndex + 1}</span> to{' '}
+                {t('pagination.showing')} <span className="text-slate-900 dark:text-white font-semibold tabular-nums">{startIndex + 1}</span> {t('pagination.to')}{' '}
                 <span className="text-slate-900 dark:text-white font-semibold tabular-nums">
                   {Math.min(endIndex, safeItems.length)}
                 </span>{' '}
-                of <span className="text-slate-900 dark:text-white font-semibold tabular-nums">{safeItems.length}</span> entries
+                {t('pagination.of')} <span className="text-slate-900 dark:text-white font-semibold tabular-nums">{safeItems.length}</span> {t('pagination.entries')}
               </span>
               {footerLeftExtra}
             </div>
@@ -102,27 +106,27 @@ export default function PaginatedListContainer({
             <div className="flex flex-wrap items-center justify-center gap-2">
               <button
                 type="button"
-                aria-label="Previous page"
+                aria-label={t('pagination.previous')}
                 onClick={() => goToPage(currentPage - 1)}
                 disabled={currentPage === 1}
                 className="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-200 dark:hover:bg-slate-800 transition inline-flex items-center gap-1 cursor-pointer"
               >
                 <HiChevronLeft className="w-4 h-4" />
-                <span className="hidden xs:inline">Previous</span>
+                <span className="hidden xs:inline">{t('pagination.previous')}</span>
               </button>
 
               <span className="px-3 py-1.5 bg-indigo-50 dark:bg-indigo-600/10 border border-indigo-200 dark:border-indigo-500/20 rounded-xl text-indigo-700 dark:text-indigo-300 font-semibold tabular-nums">
-                Page {currentPage} of {totalPages}
+                {t('pagination.page')} {currentPage} {t('pagination.of')} {totalPages}
               </span>
 
               <button
                 type="button"
-                aria-label="Next page"
+                aria-label={t('pagination.next')}
                 onClick={() => goToPage(currentPage + 1)}
                 disabled={currentPage === totalPages}
                 className="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-200 dark:hover:bg-slate-800 transition inline-flex items-center gap-1 cursor-pointer"
               >
-                <span className="hidden xs:inline">Next</span>
+                <span className="hidden xs:inline">{t('pagination.next')}</span>
                 <HiChevronRight className="w-4 h-4" />
               </button>
             </div>
