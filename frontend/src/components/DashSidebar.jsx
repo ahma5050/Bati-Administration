@@ -637,7 +637,7 @@ const Dash = () => {
   };
 
   return (
-    <div className="bati-dashboard-motion w-full min-w-0 bg-slate-950 p-3 sm:p-4 flex flex-col gap-5 text-white select-none pb-16">
+    <div className="bati-dashboard-motion w-full min-w-0 bg-slate-950 px-1.5 py-2.5 sm:p-4 flex flex-col gap-4 sm:gap-5 text-white select-none pb-16">
       <style>{`
         /* Bati dashboard entrance: visual-only, scoped, and played once per mount */
         .bati-dashboard-motion > header,
@@ -1160,7 +1160,7 @@ const Dash = () => {
             </div>
           </div>
 
-          <Box className="w-full h-72 pt-1 flex items-center justify-center overflow-hidden">
+          <Box className="w-full min-w-0 h-72 pt-1 block overflow-hidden">
             {activeGraphConfig.kind === 'horizontal-bar' && (
               <BarChart
                 layout="horizontal"
@@ -1174,7 +1174,7 @@ const Dash = () => {
                   {
                     scaleType: 'band',
                     data: activeGraphConfig.labels,
-                    width: 105,
+                    width: 92,
                     tickLabelStyle: { fill: axisPrimaryFill, fontSize: 11, fontWeight: 600 }
                   }
                 ]}
@@ -1183,12 +1183,12 @@ const Dash = () => {
                     tickLabelStyle: { fill: axisSecondaryFill, fontSize: 11 }
                   }
                 ]}
-                margin={{ top: 12, bottom: 28, left: 8, right: 16 }}
+                margin={{ top: 10, bottom: 26, left: 4, right: 10 }}
               />
             )}
 
             {activeGraphConfig.kind === 'grouped-comparison' && (
-              <div className="w-full h-full flex flex-col">
+              <div className="w-full h-full flex flex-col min-w-0">
                 <div className="flex items-center justify-end gap-1.5 pb-1 shrink-0">
                   {[
                     { id: 'all', label: `All (${metrics.msriLeaderboard?.length || 0})` },
@@ -1208,14 +1208,27 @@ const Dash = () => {
                     </button>
                   ))}
                 </div>
-                <div className="w-full flex-1 overflow-x-auto overflow-y-hidden">
+                <div
+                  className="w-full flex-1 min-w-0 overflow-x-auto overflow-y-hidden"
+                  style={{ WebkitOverflowScrolling: 'touch', touchAction: 'pan-x pan-y' }}
+                >
                   <div
                     style={{
-                      minWidth: `${Math.max(600, (activeGraphConfig.labels?.length || 1) * 92)}px`,
-                      height: '100%'
+                      width:
+                        (activeGraphConfig.labels?.length || 0) > 5
+                          ? `${Math.max(560, (activeGraphConfig.labels?.length || 1) * 72)}px`
+                          : '100%',
+                      minWidth: '100%',
+                      height: '100%',
                     }}
                   >
                     <BarChart
+                      width={
+                        (activeGraphConfig.labels?.length || 0) > 5
+                          ? Math.max(560, (activeGraphConfig.labels?.length || 1) * 72)
+                          : undefined
+                      }
+                      height={240}
                       series={activeGraphConfig.series}
                       xAxis={[
                         {
@@ -1226,10 +1239,11 @@ const Dash = () => {
                       ]}
                       yAxis={[
                         {
+                          width: 34,
                           tickLabelStyle: { fill: axisSecondaryFill, fontSize: 11 }
                         }
                       ]}
-                      margin={{ top: 16, bottom: 28, left: 38, right: 16 }}
+                      margin={{ top: 14, bottom: 26, left: 4, right: 10 }}
                     />
                   </div>
                 </div>
@@ -1256,11 +1270,12 @@ const Dash = () => {
                 ]}
                 yAxis={[
                   {
+                    width: 34,
                     tickLabelStyle: { fill: axisSecondaryFill, fontSize: 11 }
                   }
                 ]}
                 grid={{ horizontal: true, vertical: true }}
-                margin={{ top: 16, bottom: 28, left: 38, right: 16 }}
+                margin={{ top: 14, bottom: 26, left: 4, right: 10 }}
               />
             )}
 
@@ -1297,10 +1312,11 @@ const Dash = () => {
                 ]}
                 yAxis={[
                   {
+                    width: 34,
                     tickLabelStyle: { fill: axisSecondaryFill, fontSize: 11 }
                   }
                 ]}
-                margin={{ top: 14, bottom: 28, left: 38, right: 14 }}
+                margin={{ top: 14, bottom: 26, left: 4, right: 10 }}
               />
             )}
           </Box>

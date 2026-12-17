@@ -68,6 +68,19 @@ const ticketSchema = new mongoose.Schema(
             default: '',
             trim: true,
         },
+        attachments: [
+            {
+                url: { type: String, required: true, trim: true },
+                mediaType: {
+                    type: String,
+                    enum: ['image', 'video', 'audio', 'file'],
+                    default: 'file',
+                },
+                mimeType: { type: String, default: '' },
+                originalName: { type: String, default: '' },
+                size: { type: Number, default: 0 },
+            },
+        ],
         resolvedBy: {
             type: mongoose.Schema.Types.ObjectId,
             ref: 'UserModel',

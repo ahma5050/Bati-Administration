@@ -83,7 +83,7 @@ const Dashboard = () => {
       <div
         data-scroll-container="true"
         className={`flex-1 min-w-0 w-full md:h-full md:overflow-y-auto md:overscroll-contain relative ${
-          tab === 'Storys' ? 'px-2 py-2.5 sm:p-6' : 'p-2.5 sm:p-6'
+          tab === 'Storys' ? 'px-1.5 py-2 sm:p-6' : 'px-1.5 py-2 sm:p-6'
         }`}
       >
         <div className="hidden sm:flex mb-4 items-center justify-between">

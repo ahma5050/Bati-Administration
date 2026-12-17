@@ -8,6 +8,7 @@ export function useTicketsQuery(filters = {}) {
 
   return useQuery({
     queryKey: ['tickets', filters],
+    refetchOnWindowFocus: false,
     queryFn: async () => {
       const res = await fetch(`/api/tickets${queryString ? `?${queryString}` : ''}`, {
         credentials: 'include',
@@ -24,11 +25,12 @@ export function useCreateTicket() {
 
   return useMutation({
     mutationFn: async (payload) => {
+      const isFormData = typeof FormData !== 'undefined' && payload instanceof FormData;
       const res = await fetch('/api/tickets', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        ...(isFormData ? {} : { headers: { 'Content-Type': 'application/json' } }),
         credentials: 'include',
-        body: JSON.stringify(payload),
+        body: isFormData ? payload : JSON.stringify(payload),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.message || 'Failed to submit ticket.');

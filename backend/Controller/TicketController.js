@@ -1,9 +1,11 @@
 import crypto from 'node:crypto';
 import TicketModel from '../Model/TicketModel.js';
 import SectorModel from '../Model/SectorModel.js';
+import { UserModel } from '../Model/UserModel.js';
 import { emitSecurityAudit } from '../Utils/auditQueue.js';
 import { normalizeRole } from '../Middleware/rbacMiddleware.js';
-import { createNotification } from '../Utils/notify.js';
+import { createNotification, notifySectorAdmins } from '../Utils/notify.js';
+import { getTicketMediaType } from '../config/ticketUpload.js';
 
 const VALID_STATUSES = ['Open', 'In Progress', 'Resolved', 'Escalated'];
 const VALID_PRIORITIES = ['Low', 'Medium', 'High', 'Urgent'];
@@ -32,13 +34,23 @@ function normalizePriority(input) {
 export const createTicket = async (req, res, next) => {
     try {
         const { targetSectorID, sector, sectorName, title, description, location, priority } = req.body;
+        const uploadedFiles = Array.isArray(req.files) ? req.files : [];
+        const attachments = uploadedFiles.map((f) => ({
+            url: `/uploads/tickets/${f.filename}`,
+            mediaType: getTicketMediaType(f.mimetype, f.originalname),
+            mimeType: f.mimetype || '',
+            originalName: f.originalname || f.filename,
+            size: f.size || 0,
+        }));
 
-        if (!description || !String(description).trim()) {
+        const cleanDescription = String(description || '').trim();
+        if (!cleanDescription && attachments.length === 0) {
             return res.status(400).json({
                 success: false,
-                message: 'A detailed description is required to submit a civic ticket.',
+                message: 'A description or media attachment is required to submit a civic ticket.',
             });
         }
+        const finalDescription = cleanDescription || 'Media / voice evidence attached.';
 
         // Resolve target sector by sectorID, _id, or name
         let resolvedSector = null;
@@ -78,10 +90,11 @@ export const createTicket = async (req, res, next) => {
             citizenName: req.user?.userName || 'Bati Citizen',
             targetSectorID: String(finalSectorID),
             sectorName: finalSectorName,
-            title: String(title || description.slice(0, 72)).trim(),
-            description: String(description).trim(),
+            title: String(title || finalDescription.slice(0, 72)).trim(),
+            description: finalDescription,
             location: String(location || 'Bati City').trim(),
             priority: normalizePriority(priority),
+            attachments,
             status: 'Open',
         });
 
@@ -96,6 +109,59 @@ export const createTicket = async (req, res, next) => {
             ipAddress: req.ip,
             message: `Civic ticket ${ticket.trackingCode} created for ${finalSectorName}.`,
         });
+
+        const notifTitle = `New Ticket: ${ticket.title} (${ticket.trackingCode})`;
+        const notifMsg = `${ticket.citizenName} submitted a ${ticket.priority} ticket to ${finalSectorName}${attachments.length > 0 ? ` with ${attachments.length} attachment(s)` : ''}.`;
+        const notifUrl = `/dashboard?tab=tickets&ticketId=${encodeURIComponent(ticket.ticketID)}`;
+
+        await notifySectorAdmins({
+            sectorName: finalSectorName,
+            sectorId: resolvedSector?._id || null,
+            excludeUserId: citizenId,
+            type: 'TICKET_STATUS',
+            title: notifTitle,
+            message: notifMsg,
+            referenceId: ticket.ticketID,
+            referenceUrl: notifUrl,
+            actorName: ticket.citizenName,
+        });
+
+        // Also notify sector staff with ticket management permission (and superadmin if Mayor's Office)
+        const staffOrSuperFilters = [
+            {
+                role: 'sector_staff',
+                'permissions.canManageTickets': true,
+                $or: [
+                    ...(resolvedSector?._id ? [{ sectorId: resolvedSector._id }] : []),
+                    ...(resolvedSector?.sectorID ? [{ sectorID: resolvedSector.sectorID }] : []),
+                    { sector: finalSectorName },
+                ],
+            },
+        ];
+        if (String(finalSectorName).toLowerCase().includes('mayor')) {
+            staffOrSuperFilters.push({ role: 'superadmin' });
+        }
+        const extraRecipients = await UserModel.find({
+            isActive: { $ne: false },
+            $or: staffOrSuperFilters,
+        }).select('_id');
+
+        await Promise.all(
+            extraRecipients
+                .filter((u) => String(u._id) !== String(citizenId))
+                .map((u) =>
+                    createNotification({
+                        recipientId: u._id,
+                        sectorId: resolvedSector?._id || null,
+                        type: 'TICKET_STATUS',
+                        title: notifTitle,
+                        message: notifMsg,
+                        referenceId: ticket.ticketID,
+                        referenceUrl: notifUrl,
+                        actorName: ticket.citizenName,
+                    })
+                )
+        );
 
         return res.status(201).json({
             success: true,

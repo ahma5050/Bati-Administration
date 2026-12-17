@@ -3,3 +3,10 @@ git commit -m "chore(release): prepare Bati City Portal for production deploymen
 - Configure installable PWA with offline notice caching
 - Harden Express API with helmet, strict CORS, rate limiting, and /api/health"
 git push origin main
+
+
+
+
+
+poblem 1
+-dashbored chart don.t move horizehontal and let they take full width and when tixket vedio sent when sender and reciver open it it display in bade wey and still camera and vedio taking problem in samll screen it refrash and it remove what it recored 

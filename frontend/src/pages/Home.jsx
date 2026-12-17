@@ -528,6 +528,7 @@ const Home = () => {
   const [openMenuPostKey, setOpenMenuPostKey] = useState(null);
   const [openHoursPostKey, setOpenHoursPostKey] = useState(null);
   const [expandedPosts, setExpandedPosts] = useState({});
+  const [expandedReplyThreads, setExpandedReplyThreads] = useState({});
   const [articleModalPost, setArticleModalPost] = useState(null);
   const [highlightedPostId, setHighlightedPostId] = useState(null);
   const [sharedPostFetchState, setSharedPostFetchState] = useState({ id: '', post: null, error: false });
@@ -925,7 +926,6 @@ const Home = () => {
   const imageLongPressTimerRef = useRef(null);
   const imageLongPressTriggeredRef = useRef(false);
   const imageLongPressStartRef = useRef({ x: 0, y: 0 });
-  const [showScrollTopBtn, setShowScrollTopBtn] = useState(false);
 
   const startImageLongPress = (e, post, rawUrl, index = 0) => {
     if (imageLongPressTimerRef.current) clearTimeout(imageLongPressTimerRef.current);
@@ -964,14 +964,6 @@ const Home = () => {
       imageLongPressTimerRef.current = null;
     }
   };
-
-  useEffect(() => {
-    const onScroll = () => {
-      setShowScrollTopBtn(window.scrollY > 600);
-    };
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
-  }, []);
 
   useEffect(() => {
     if (!selectedImageMenu && !openCommentsPostId) return undefined;
@@ -9394,10 +9386,14 @@ const Home = () => {
                             </form>
                           )}
 
-                        {/* Threaded Replies */}
-                        {Array.isArray(c.replies) && c.replies.length > 0 && (
-                          <div className="mt-2.5 pl-3 border-l-2 border-indigo-500/30 space-y-2">
-                            {c.replies.map((r, rIdx) => {
+                        {/* YouTube-Style Curved Threaded Replies */}
+                        {Array.isArray(c.replies) && c.replies.length > 0 && (() => {
+                          const isThreadExpanded = Boolean(expandedReplyThreads[c._id]);
+                          const visibleReplies = isThreadExpanded ? c.replies : c.replies.slice(0, 1);
+                          const hiddenReplyCount = c.replies.length - visibleReplies.length;
+                          return (
+                          <div className="relative mt-2.5 ml-3 pl-5 border-l-2 border-slate-300 dark:border-slate-700 space-y-2.5">
+                            {visibleReplies.map((r, rIdx) => {
                               const replyLikes = Array.isArray(r.likes) ? r.likes : [];
                               const replyDislikes = Array.isArray(r.dislikes) ? r.dislikes : [];
                               const isReplyLiked =
@@ -9448,8 +9444,13 @@ const Home = () => {
                                   key={r._id || rIdx}
                                   {...getLongPressHandlers(replySheetPayload)}
                                   style={{ WebkitTouchCallout: 'none' }}
-                                  className="flex items-start gap-2 p-2 rounded-xl bg-slate-950/60 border border-slate-800/70 active:scale-[0.99] transition select-none sm:select-text"
+                                  className="relative flex items-start gap-2 p-2 rounded-xl bg-slate-950/60 border border-slate-800/70 active:scale-[0.99] transition select-none sm:select-text"
                                 >
+                                  {/* Curved YouTube-style branch connector into reply avatar */}
+                                  <span
+                                    aria-hidden="true"
+                                    className="absolute -left-[22px] -top-2.5 w-5 h-7 border-l-2 border-b-2 border-slate-300 dark:border-slate-700 rounded-bl-xl pointer-events-none"
+                                  />
                                   <CircularUserAvatar
                                     src={r.userAvatar}
                                     name={r.userName || 'User'}
@@ -9561,8 +9562,36 @@ const Home = () => {
                                 </div>
                               );
                             })}
+                            {c.replies.length > 1 && (
+                              <div className="relative pt-0.5">
+                                <span
+                                  aria-hidden="true"
+                                  className="absolute -left-[22px] -top-2 w-5 h-5 border-l-2 border-b-2 border-slate-300 dark:border-slate-700 rounded-bl-xl pointer-events-none"
+                                />
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setExpandedReplyThreads((prev) => ({
+                                      ...prev,
+                                      [c._id]: !prev[c._id],
+                                    }))
+                                  }
+                                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold text-indigo-500 dark:text-indigo-400 hover:bg-indigo-500/10 transition cursor-pointer"
+                                >
+                                  <span>
+                                    {isThreadExpanded
+                                      ? 'Hide replies'
+                                      : `${hiddenReplyCount} more ${hiddenReplyCount === 1 ? 'reply' : 'replies'}`}
+                                  </span>
+                                  <HiChevronDown
+                                    className={`w-3.5 h-3.5 transition-transform ${isThreadExpanded ? 'rotate-180' : ''}`}
+                                  />
+                                </button>
+                              </div>
+                            )}
                           </div>
-                        )}
+                          );
+                        })()}
                       </div>
                     </div>
                   );
@@ -9763,19 +9792,6 @@ const Home = () => {
           </div>
         );
       })()}
-
-      {/* Scroll-to-Top Floating Button */}
-      {showScrollTopBtn && !lightboxMedia && !activeStory && !openCommentsPostId && !selectedImageMenu && (
-        <button
-          type="button"
-          onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-          title="Back to top"
-          aria-label="Scroll to top"
-          className="fixed bottom-20 sm:bottom-6 right-4 sm:right-6 z-40 w-10 h-10 rounded-full bg-indigo-600 hover:bg-indigo-500 text-white shadow-xl border border-indigo-400/40 flex items-center justify-center transition-transform hover:scale-105 cursor-pointer"
-        >
-          <HiChevronUp className="w-5 h-5" />
-        </button>
-      )}
 
     </div>
   );
